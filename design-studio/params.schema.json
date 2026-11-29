@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SCOPE Mockup Parameters",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "default": 2
+    },
+    "branding": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
+    "logoPath": {
+      "type": "string",
+      "description": "Relative local image filename/path for folder edition; embedded PNG/JPEG/WebP/GIF data URI for standalone. Import Logo Image embeds bytes."
+    },
+    "applications": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "blos": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "visible": {
+              "type": "boolean",
+              "default": true
+            },
+            "tabs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "visible": {
+              "type": "boolean",
+              "default": true
+            },
+            "tabs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        "calibration": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "visible": {
+              "type": "boolean",
+              "default": true
+            },
+            "tabs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        "los": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "visible": {
+              "type": "boolean",
+              "default": true
+            },
+            "tabs": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "object",
+      "properties": {
+        "shells": {
+          "type": "object",
+          "properties": {
+            "aperture": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "mosaic": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "portal": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "deck": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      }
+    },
+    "initial": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string"
+        },
+        "navigation": {
+          "enum": [
+            "aperture",
+            "mosaic",
+            "portal",
+            "deck"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "single",
+            "split",
+            "stacked"
+          ]
+        },
+        "left": {
+          "enum": [
+            "blos",
+            "display",
+            "calibration",
+            "los"
+          ]
+        },
+        "right": {
+          "enum": [
+            "blos",
+            "display",
+            "calibration",
+            "los"
+          ]
+        },
+        "family": {
+          "enum": [
+            "professional",
+            "technical",
+            "field",
+            "glass",
+            "technical-workbench",
+            "field-operations",
+            "glass-experimental"
+          ],
+          "description": "Optional family constraint. Must match initial.theme when supplied; palette remains the canonical identifier."
+        }
+      }
+    },
+    "allowedModes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "single",
+          "split",
+          "stacked",
+          "popout"
+        ]
+      }
+    },
+    "buttonGeometry": {
+      "enum": [
+        "inherit",
+        "square",
+        "slight",
+        "rounded",
+        "pill"
+      ]
+    },
+    "componentStyles": {
+      "$ref": "component-styles.schema.json",
+      "description": "Inherited component defaults. Explicit design overrides have precedence at the same scope."
+    },
+    "workspace": {
+      "$ref": "workspace.schema.json",
+      "description": "Version 1 workspace defaults take precedence over legacy initial mode/apps and allowedModes. Runtime window identities are never exported."
+    },
+    "shellComponents": {
+      "$ref": "shell-components.schema.json",
+      "default": {}
+    }
+  }
+}

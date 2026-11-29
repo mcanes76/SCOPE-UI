@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="generator" content="SCOPE Markdown to HTML (Pandoc)"><title>Application Integration Contract — Reference v1</title><style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#172536;background:#edf1f6}
+*{box-sizing:border-box}body{max-width:1200px;margin:24px auto;padding:0 24px 40px;font-size:16px;line-height:1.65}
+main{background:#fff;border:1px solid #ccd5e0;border-radius:10px;padding:32px 40px}h1{font-size:30px;line-height:1.25;margin-top:0}h2{font-size:23px;margin-top:36px;line-height:1.35}h3{font-size:19px}a{color:#174e96;text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:3px solid #1551b0;outline-offset:3px}
+.document-tools,.document-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.document-links a{padding:5px 9px;background:#fff;border:1px solid #ccd5e0;border-radius:5px;font-size:13px}.document-links [aria-current]{font-weight:700;border-color:#174e96}.document-tools button{font:inherit;padding:8px 13px;border:1px solid #61748b;border-radius:5px;background:#fff;cursor:pointer}.source-note,footer{font-size:13px;color:#405164}.toc{border:1px solid #ccd5e0;background:#f5f8fc;padding:14px 20px;margin:24px 0}.toc ul{margin:8px 0;padding-left:22px}
+p,li{overflow-wrap:anywhere}code{font:0.88em ui-monospace,Consolas,monospace;background:#edf2f7;border-radius:4px;padding:2px 5px}pre{background:#edf2f7;border:1px solid #ccd5e0;border-radius:7px;padding:16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0;font-size:13px;white-space:pre}blockquote{border-left:4px solid #61748b;margin:20px 0;padding:4px 20px;background:#f5f8fc}.table-scroll{overflow-x:auto;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #ccd5e0;padding:10px 12px;text-align:left;vertical-align:top;min-width:130px}th{background:#e8eef6}tbody tr:nth-child(even){background:#f8fafc}ul,ol{padding-left:26px}.task-list-item{list-style:none;margin-left:-20px}.task-list-item input{margin-right:8px;accent-color:#174e96}
+.diagram{margin:24px 0;border:1px solid #ccd5e0;border-radius:7px;padding:16px;background:#f8fafc}.diagram svg{display:block;width:100%;height:auto;min-width:0}.diagram figcaption{font-weight:600;margin:10px 0}.diagram details{margin-top:12px}.transition-list{font-size:13px;columns:2;column-gap:28px}.transition-list li{break-inside:avoid;margin-bottom:7px}footer{margin-top:20px}
+@media(max-width:700px){body{margin:8px auto;padding:0 10px 24px}main{padding:20px 16px}h1{font-size:25px}.transition-list{columns:1}}
+@media print{@page{margin:16mm}body{max-width:none;margin:0;padding:0;background:#fff;color:#172536;font-size:10pt}main{border:0;padding:0}.document-tools,.document-links,footer,.diagram details{display:none}.toc{background:white}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}pre code{white-space:pre-wrap;font-size:8pt}.table-scroll{overflow:visible}table{font-size:8pt}th,td{min-width:0;padding:6px}thead{display:table-header-group}tr,.diagram{break-inside:avoid}a{color:#172536}}
+</style></head><body>
+<nav class="document-links" aria-label="Documentation pages"><a href="SCOPE-Application-Integration-Architecture.html">Architecture</a><a href="SCOPE-Application-Integration-Change-Control.html">Change Control</a><a href="SCOPE-Application-Integration-Contract.html" aria-current="page">Contract</a><a href="SCOPE-Application-Integration-Plan.html">Plan</a><a href="SCOPE-Application-Onboarding-Checklist.html">Onboarding Checklist</a><a href="SCOPE-Phase-1-Component-Editor.html">Phase 1 Component Editor</a><a href="SCOPE-Phase-3-Window-Manager.html">Phase 3 Window Manager</a><a href="SCOPE-Phase-D-Preview-Resolution-and-Scaling.html">Phase D Preview Resolution and Scaling</a></nav>
+<div class="document-tools"><button type="button" onclick="window.print()">Print / Save PDF</button><a href="SCOPE-Application-Integration-Contract.md">Markdown source</a></div>
+<main><nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#registration-and-manifest">Registration and manifest</a></li><li><a href="#required-adapter-methods">Required adapter methods</a></li><li><a href="#optional-capabilities">Optional capabilities</a></li><li><a href="#lifecycle-and-recovery">Lifecycle and recovery</a></li><li><a href="#data-and-communication">Data and communication</a></li><li><a href="#optional-snapshot">Optional snapshot</a></li><li><a href="#proposed-iframe-transport-and-implemented-guard">Proposed iframe transport and implemented guard</a></li><li><a href="#optional-theme-exchange-contract-v1">Optional theme exchange contract v1</a></li></ul></nav><h1 id="application-integration-contract--reference-v1">Application Integration Contract — Reference v1</h1>
+<p>Status: <strong>implemented for a trusted, in-process synthetic reference</strong>. Iframe/service/native transports and real application adapters remain proposals. The runtime validator in <a href="../src/integration/contracts.js"><code>contracts.js</code></a> is authoritative for the executable reference. This contract does not change Design Studio schemas or application mockups.</p>
+<h2 id="registration-and-manifest">Registration and manifest</h2>
+<p>The host receives a manifest, a synchronous trusted factory and a separate host-owned capability grant. Registration validates data and approved schemas without executing the factory. Unknown fields, duplicate IDs and unsupported versions are rejected. No dynamic import URL or application-supplied executable entry is supported.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> host <span class="op">=</span> <span class="kw">new</span> <span class="fu">ScopeAdapterHost</span>({ <span class="dt">schemas</span><span class="op">:</span> ScopeReferenceApplication<span class="op">.</span><span class="at">schemas</span> })<span class="op">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>host<span class="op">.</span><span class="fu">register</span>(ScopeReferenceApplication<span class="op">.</span><span class="at">manifest</span><span class="op">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  ScopeReferenceApplication<span class="op">.</span><span class="at">create</span><span class="op">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  { <span class="dt">grants</span><span class="op">:</span> [<span class="st">&#39;state&#39;</span><span class="op">,</span> <span class="st">&#39;commands&#39;</span><span class="op">,</span> <span class="st">&#39;context&#39;</span>] })<span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> host<span class="op">.</span><span class="fu">launch</span>(<span class="st">&#39;reference.status&#39;</span><span class="op">,</span> shellOwnedContainer<span class="op">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  { <span class="dt">size</span><span class="op">:</span> { <span class="dt">width</span><span class="op">:</span> <span class="dv">640</span><span class="op">,</span> <span class="dt">height</span><span class="op">:</span> <span class="dv">480</span> } })<span class="op">;</span></span></code></pre></div>
+<p>See the <a href="../src/integration/reference.manifest.json">JSON manifest</a> and <a href="../src/integration/application-manifest.schema.json">schema</a>. The original fields are required (the optional <code>theme</code> extension is described below): <code>schemaVersion:1</code>, stable namespaced <code>id</code>, human-readable <code>name</code>, three-part numeric application <code>version</code>, <code>contractVersion:1</code>, <code>integration:'module'</code>, <code>singleton:true</code>, and arrays <code>capabilities</code>, <code>publishes</code>, <code>commands</code>, <code>contexts</code>. The arrays can be empty. Published events and commands must start with the application's ID plus a dot. Each event, command and context must also have a host-approved validator. Command request and response validators are both required. Merely declaring a capability never grants it.</p>
+<p>The host negotiates exact contract version 1 only. It does not silently downgrade or perform semver range negotiation. Snapshot restore requires the same application version. Future range negotiation or state migration requires a reviewed contract revision and application-owned migration logic.</p>
+<h2 id="required-adapter-methods">Required adapter methods</h2>
+<p>The factory must synchronously return an object with these methods. Acquire external resources during initialize/mount, after the host can register cleanup, rather than starting work in the factory constructor. Methods may return a value or a promise. The host serializes operations per application and applies its configured deadline (default 1500ms, configurable 1–30000ms).</p>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>initialize(context)</code></td>
+<td>Capture the narrow context, establish app-owned resources and register cleanup. Respect <code>context.signal</code>.</td>
+</tr>
+<tr>
+<td><code>mount(container)</code></td>
+<td>Mount only into the exclusive shell-owned container supplied for this instance. The application owns its descendants.</td>
+</tr>
+<tr>
+<td><code>activate()</code></td>
+<td>Resume app-owned work appropriate for a visible/active view. Must tolerate the documented lifecycle.</td>
+</tr>
+<tr>
+<td><code>deactivate()</code></td>
+<td>Pause visibility-dependent work without losing app-owned state.</td>
+</tr>
+<tr>
+<td><code>resize({width,height})</code></td>
+<td>Respond to non-negative bounded container pixel dimensions. The shell does not resize internal controls itself.</td>
+</tr>
+<tr>
+<td><code>dispose()</code></td>
+<td>Idempotently release DOM/listeners/timers/resources owned by this instance, including partially initialized mounts.</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>initialize</code> receives a frozen context containing only <code>appId</code>, <code>contractVersion</code>, an <code>AbortSignal</code>, <code>emit(topic,payload)</code>, <code>report(status)</code> and <code>onDispose(cleanup)</code>. It receives no shell registry, global store, credential, internal application object or DOM outside its mount. Up to 100 cleanup callbacks may be registered; the host runs them once in reverse order. Explicit adapter disposal remains responsible for its own resources. All callback promises are bounded and timers are cleared after completion.</p>
+<p>This narrow API does not prevent trusted same-realm code from using globals. It is an ownership contract, not isolation enforcement.</p>
+<h2 id="optional-capabilities">Optional capabilities</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Grant</th>
+<th>Required adapter methods</th>
+<th>Host operation and rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>state</code></td>
+<td><code>saveState()</code>, <code>restoreState(data)</code></td>
+<td><code>save(id)</code> returns a versioned bounded snapshot; <code>launch(...,{state})</code> checks identity/version and calls restore after mount, before activation. Application validates its own data shape.</td>
+</tr>
+<tr>
+<td><code>commands</code></td>
+<td><code>handleCommand(name,payload)</code></td>
+<td><code>command(id,name,payload)</code> checks the manifest allowlist and validates request and response. No automatic broadcast or direct app-to-app routing.</td>
+</tr>
+<tr>
+<td><code>context</code></td>
+<td><code>receiveContext(name,payload)</code></td>
+<td><code>context(id,name,payload)</code> accepts only declared, host-approved contexts. Context is advisory, never authorization.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Capability discovery uses <code>host.status(id)</code> or <code>host.list()</code>. Operations require a mounted active/inactive instance; unsupported operations reject. The sample disallows incrementing while inactive. A recoverable command or application validation error leaves the mounted lifecycle unchanged and records a sanitized diagnostic. A command deadline triggers cancellation, cleanup and quarantine.</p>
+<h2 id="lifecycle-and-recovery">Lifecycle and recovery</h2>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1210 650" role="img" aria-label="Application adapter lifecycle"><title>Application adapter lifecycle</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#405b7a"/></marker></defs><path d="M35,102.0 L87,102.0" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>[*] to registered</title></path><circle cx="61.0" cy="102.0" r="12" fill="white" stroke="#61748b"/><text x="61.0" y="106.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">1</text><path d="M230,102.0 L317,102.0" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>launch / trusted factory</title></path><circle cx="273.5" cy="102.0" r="12" fill="white" stroke="#61748b"/><text x="273.5" y="106.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">2</text><path d="M780,332.0 C715,332.0 390.0,332.0 390.0,137" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>explicit launch / fresh factory</title></path><circle cx="585.0" cy="234.5" r="12" fill="white" stroke="#61748b"/><text x="585.0" y="238.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">3</text><path d="M460,102.0 L547,102.0" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>initialize completes</title></path><circle cx="503.5" cy="102.0" r="12" fill="white" stroke="#61748b"/><text x="503.5" y="106.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">4</text><path d="M690,102.0 L777,102.0" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>mount + optional restore/resize</title></path><circle cx="733.5" cy="102.0" r="12" fill="white" stroke="#61748b"/><text x="733.5" y="106.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">5</text><path d="M920,102.0 L1007,102.0" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>activate</title></path><circle cx="963.5" cy="102.0" r="12" fill="white" stroke="#61748b"/><text x="963.5" y="106.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">6</text><path d="M1080.0,70 C1080.0,5 850.0,2 850.0,67" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>deactivate / minimize policy</title></path><circle cx="965.0" cy="19.5" r="12" fill="white" stroke="#61748b"/><text x="965.0" y="23.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">7</text><path d="M1080.0,134 C1080.0,215.5 1080.0,215.5 1080.0,297" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>close, deactivate then cleanup</title></path><circle cx="1080.0" cy="215.5" r="12" fill="white" stroke="#61748b"/><text x="1080.0" y="219.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">8</text><path d="M850.0,134 C850.0,215.5 1080.0,215.5 1080.0,297" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>close</title></path><circle cx="965.0" cy="215.5" r="12" fill="white" stroke="#61748b"/><text x="965.0" y="219.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">9</text><path d="M1080.0,300 C1080.0,235 850.0,232 850.0,297" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>cleanup confirmed</title></path><circle cx="965.0" cy="249.5" r="12" fill="white" stroke="#61748b"/><text x="965.0" y="253.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">10</text><path d="M390.0,134 C390.0,330.5 620.0,330.5 620.0,527" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>rejected operation</title></path><circle cx="505.0" cy="330.5" r="12" fill="white" stroke="#61748b"/><text x="505.0" y="334.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">11</text><path d="M620.0,134 C620.0,330.5 620.0,330.5 620.0,527" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>rejected operation</title></path><circle cx="620.0" cy="330.5" r="12" fill="white" stroke="#61748b"/><text x="620.0" y="334.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">12</text><path d="M1080.0,134 C1080.0,330.5 620.0,330.5 620.0,527" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>lifecycle operation failed</title></path><circle cx="850.0" cy="330.5" r="12" fill="white" stroke="#61748b"/><text x="850.0" y="334.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">13</text><path d="M850.0,134 C850.0,330.5 620.0,330.5 620.0,527" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>lifecycle operation failed</title></path><circle cx="735.0" cy="330.5" r="12" fill="white" stroke="#61748b"/><text x="735.0" y="334.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">14</text><path d="M550,562.0 C485,562.0 390.0,562.0 390.0,137" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>explicit retry after confirmed cleanup</title></path><circle cx="470.0" cy="349.5" r="12" fill="white" stroke="#61748b"/><text x="470.0" y="353.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">15</text><path d="M690,562.0 L1007,562.0" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>timeout or uncertain cleanup</title></path><circle cx="848.5" cy="562.0" r="12" fill="white" stroke="#61748b"/><text x="848.5" y="566.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">16</text><path d="M1080.0,364 C1080.0,445.5 1080.0,445.5 1080.0,527" fill="none" stroke="#405b7a" stroke-width="2" marker-end="url(#arrow)"><title>uncertain cleanup</title></path><circle cx="1080.0" cy="445.5" r="12" fill="white" stroke="#61748b"/><text x="1080.0" y="449.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#172536">17</text><circle cx="25" cy="102.0" r="10" fill="#405b7a"/><rect x="90" y="70" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="160.0" y="108.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">registered</text><rect x="320" y="70" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="390.0" y="108.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">initializing</text><rect x="550" y="70" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="620.0" y="108.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">mounting</text><rect x="780" y="70" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="850.0" y="108.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">inactive</text><rect x="1010" y="70" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="1080.0" y="108.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">active</text><rect x="1010" y="300" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="1080.0" y="338.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">disposing</text><rect x="780" y="300" width="140" height="64" rx="8" fill="#e8f0fa" stroke="#61748b"/><text x="850.0" y="338.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">disposed</text><rect x="550" y="530" width="140" height="64" rx="8" fill="#fff0ed" stroke="#61748b"/><text x="620.0" y="568.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">failed</text><rect x="1010" y="530" width="140" height="64" rx="8" fill="#fff0ed" stroke="#61748b"/><text x="1080.0" y="568.0" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="#172536">quarantined</text></svg><figcaption>Application adapter lifecycle — numbered transitions below</figcaption><ol class="transition-list"><li><strong>Start → registered</strong>: </li><li><strong>registered → initializing</strong>: launch / trusted factory</li><li><strong>disposed → initializing</strong>: explicit launch / fresh factory</li><li><strong>initializing → mounting</strong>: initialize completes</li><li><strong>mounting → inactive</strong>: mount + optional restore/resize</li><li><strong>inactive → active</strong>: activate</li><li><strong>active → inactive</strong>: deactivate / minimize policy</li><li><strong>active → disposing</strong>: close, deactivate then cleanup</li><li><strong>inactive → disposing</strong>: close</li><li><strong>disposing → disposed</strong>: cleanup confirmed</li><li><strong>initializing → failed</strong>: rejected operation</li><li><strong>mounting → failed</strong>: rejected operation</li><li><strong>active → failed</strong>: lifecycle operation failed</li><li><strong>inactive → failed</strong>: lifecycle operation failed</li><li><strong>failed → initializing</strong>: explicit retry after confirmed cleanup</li><li><strong>failed → quarantined</strong>: timeout or uncertain cleanup</li><li><strong>disposing → quarantined</strong>: uncertain cleanup</li></ol><details><summary>Original Mermaid source</summary><pre><code>stateDiagram-v2
+  [*] --&gt; registered
+  registered --&gt; initializing: launch / trusted factory
+  disposed --&gt; initializing: explicit launch / fresh factory
+  initializing --&gt; mounting: initialize completes
+  mounting --&gt; inactive: mount + optional restore/resize
+  inactive --&gt; active: activate
+  active --&gt; inactive: deactivate / minimize policy
+  active --&gt; disposing: close, deactivate then cleanup
+  inactive --&gt; disposing: close
+  disposing --&gt; disposed: cleanup confirmed
+  initializing --&gt; failed: rejected operation
+  mounting --&gt; failed: rejected operation
+  active --&gt; failed: lifecycle operation failed
+  inactive --&gt; failed: lifecycle operation failed
+  failed --&gt; initializing: explicit retry after confirmed cleanup
+  failed --&gt; quarantined: timeout or uncertain cleanup
+  disposing --&gt; quarantined: uncertain cleanup</code></pre></details></figure>
+<p>Repeated launch against the same mounted container returns the existing singleton. A different container is rejected; no duplicate mount is created. Activation/deactivation is idempotent at the host boundary. Close first deactivates an active instance, then aborts its context, disposes it and runs cleanup callbacks. Cleanup continues even after one callback fails. Repeated close on a disposed instance is harmless.</p>
+<p>On failed initialize/mount/activation/resize, the host attempts cleanup. A confirmed clean synchronous/rejected failure can be retried explicitly with a fresh factory. A timed-out operation or failed cleanup is quarantined. Old contexts cannot emit/report after abortion, including after a new instance is created. The host does not claim to kill blocked same-thread code or guarantee browser-unload cleanup. Production supervision/termination needs a suitable isolation boundary.</p>
+<p>The executable reference uses one explicit lifecycle operation at a time per application. It does not yet provide global scheduling across different applications or priority/coalescing for high-rate resize streams. Platform integrations should coalesce resize notifications and define startup/health policies during onboarding.</p>
+<h2 id="data-and-communication">Data and communication</h2>
+<p>Payloads are copied plain JSON only: finite numbers, strings, booleans, null, arrays and plain records. Prototype-sensitive keys, functions, symbols, class instances and cycles are rejected. Limits are 2000 visited values, nesting depth 10, 8192 UTF-16 units per string and 32768 UTF-8 bytes per complete JSON payload. Schema validation is applied before routing and to command results. No <code>eval</code>, markup execution or arbitrary remote loading is used.</p>
+<p><code>context.emit</code> may publish only manifest-declared, application-namespaced events with approved schemas. The shell explicitly subscribes through <code>host.subscribe</code>, which returns an unsubscribe function. Each listener receives a copied payload; listener failure cannot stop delivery to another listener. The shell decides whether and how an event becomes an approved context or command for another application. Operational command authorization remains an application/backend responsibility.</p>
+<p><code>report({level,code,message})</code> accepts <code>healthy</code>, <code>degraded</code> or <code>error</code>, a bounded machine code and bounded human-readable text. The host adds receipt time. A report is not a readiness guarantee, an authenticated backend health measurement or an authorization result. No heartbeat monitor is implemented. Diagnostics contain application ID, operation, lifecycle and a fixed error category; they omit raw payloads, credentials, stack traces and application exception messages. The reference lab may display the synthetic command's local error, using <code>textContent</code>.</p>
+<h2 id="optional-snapshot">Optional snapshot</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;schemaVersion&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;contractVersion&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;appId&quot;</span><span class="fu">:</span> <span class="st">&quot;reference.status&quot;</span><span class="fu">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;applicationVersion&quot;</span><span class="fu">:</span> <span class="st">&quot;0.1.0&quot;</span><span class="fu">,</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;data&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;count&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">&quot;selection&quot;</span><span class="fu">:</span> <span class="st">&quot;sample-a&quot;</span> <span class="fu">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>A snapshot belongs to its application. The shell checks envelope identity, size and version, but must not interpret domain state. Production storage, retention, encryption, migration and sensitive-data exclusions are not implemented. The lab retains an optional snapshot in memory only. Existing Studio JSON/CSS/HTML exports are untouched.</p>
+<h2 id="proposed-iframe-transport-and-implemented-guard">Proposed iframe transport and implemented guard</h2>
+<p>The pure <code>messageGuard</code> validates a future receive envelope. It requires a captured source object, exact non-opaque HTTP(S) origin, app ID, approved message schemas and session ID of at least 16 characters. It rejects source/origin mismatches, unknown fields/types/versions, wrong app/session, invalid payloads, non-increasing sequences and replay. Failed payload validation does not advance the accepted sequence.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;namespace&quot;</span><span class="fu">:</span> <span class="st">&quot;scope-integration&quot;</span><span class="fu">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;contractVersion&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;sessionId&quot;</span><span class="fu">:</span> <span class="st">&quot;host-generated-unpredictable-session&quot;</span><span class="fu">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;appId&quot;</span><span class="fu">:</span> <span class="st">&quot;reference.status&quot;</span><span class="fu">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;sequence&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;type&quot;</span><span class="fu">:</span> <span class="st">&quot;status&quot;</span><span class="fu">,</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;payload&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;level&quot;</span><span class="fu">:</span> <span class="st">&quot;healthy&quot;</span><span class="fu">,</span> <span class="dt">&quot;code&quot;</span><span class="fu">:</span> <span class="st">&quot;reference.ready&quot;</span><span class="fu">,</span> <span class="dt">&quot;message&quot;</span><span class="fu">:</span> <span class="st">&quot;Synthetic sample&quot;</span> <span class="fu">}</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>The guard is <strong>not a message listener, iframe adapter, authentication protocol or full transport</strong>. No iframe is mounted by the reference. Production must define unpredictable session generation, handshake, explicit <code>targetOrigin</code>, correlation IDs, request/reply errors, channel closure, sandbox/CSP policy, origin changes and authorization. The current Studio's opaque local-file preview channel is a prototype exception and is not imported into this proposed production protocol. Native IPC and service/API contracts remain application/platform-specific proposals.</p>
+<h2 id="optional-theme-exchange-contract-v1">Optional theme exchange contract v1</h2>
+<p><strong>Status:</strong> the optional manifest declaration and pure validation/negotiation helper are implemented in the isolated reference. The delivery protocol below is normative proposed architecture, not an implemented host operation, transport or application receiver. <code>ScopeAdapterHost</code> does not deliver themes. No <code>theme</code> grant has been added to its existing capability list. Production authorization must be defined before connecting delivery.</p>
+<h3 id="manifest-declaration-and-compatibility">Manifest declaration and compatibility</h3>
+<p>An optional <code>theme</code> member extends the existing manifest without changing lifecycle contract version 1. Omitting it means Level 0; the validator preserves old manifests unchanged. Explicit Level 0 requires empty versions/tokens and <code>dynamic:false</code>. Level 1 requires all eight basic tokens and permits only those tokens; <code>dynamic</code> may be false. Level 2 requires the same basic set, permits additional supported tokens and requires <code>dynamic:true</code>. Mode is always carried in the envelope, not listed as a token.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;theme&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;level&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;versions&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;tokens&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;color.canvas&quot;</span><span class="ot">,</span> <span class="st">&quot;color.surface&quot;</span><span class="ot">,</span> <span class="st">&quot;color.text&quot;</span><span class="ot">,</span> <span class="st">&quot;color.primary&quot;</span><span class="ot">,</span> <span class="st">&quot;color.onPrimary&quot;</span><span class="ot">,</span> <span class="st">&quot;type.family&quot;</span><span class="ot">,</span> <span class="st">&quot;type.baseSize&quot;</span><span class="ot">,</span> <span class="st">&quot;type.scale&quot;</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;dynamic&quot;</span><span class="fu">:</span> <span class="kw">false</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>This is a manifest <strong>fragment</strong>, not a standalone valid application manifest. Versions are positive integer major versions; exact version 1 is currently implemented. Future versions may be advertised for explicit incompatibility reporting. Token lists are unique, at most 128 entries, each a bounded dotted identifier. Unknown advertised token names are reported in negotiation's <code>unsupported</code> list; they are never delivered as arbitrary CSS. Older hosts that reject the new optional field require an owner-approved legacy manifest without it and operate at Level 0; do not send an extended manifest and assume it was accepted. Existing legacy application manifests require no migration.</p>
+<h3 id="portable-tokens-and-units">Portable tokens and units</h3>
+<p>The executable catalog is <a href="../src/integration/theme-contract.js"><code>theme-contract.js</code></a>. Names and types below are stable for major version 1. Tokens are presentation suggestions; none carry operational semantics.</p>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Token names (prefix each with the group and a dot)</th>
+<th>Type and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>color</code></td>
+<td><code>canvas</code>, <code>surface</code>, <code>raised</code>, <code>inset</code>, <code>text</code>, <code>secondary</code>, <code>border</code>, <code>primary</code>, <code>onPrimary</code></td>
+<td>Opaque sRGB <code>#RRGGBB</code>; neutral surfaces/text plus decorative primary palette. No alpha, CSS expressions or URLs</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td><code>family</code></td>
+<td><code>system</code>, <code>sans</code>, <code>serif</code>, <code>mono</code>; app maps to available local font stacks/resources, no font download</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td><code>baseSize</code>, <code>headingSize</code>, <code>scale</code>, <code>weight</code></td>
+<td>Sizes 8..128 logical pixels; scale 0.75..2; integer weight 100..900</td>
+</tr>
+<tr>
+<td><code>space</code></td>
+<td><code>unit</code>, <code>controlX</code>, <code>controlY</code>, <code>panel</code>, <code>gap</code></td>
+<td>Finite 0..128 logical pixels; unit is the spacing rhythm, other values are resolved dimensions</td>
+</tr>
+<tr>
+<td><code>layout</code></td>
+<td><code>density</code></td>
+<td><code>compact</code>, <code>comfortable</code>, <code>spacious</code>; advisory to app-owned responsive layout, never permission to hide required information</td>
+</tr>
+<tr>
+<td><code>border</code></td>
+<td><code>width</code>, <code>radius</code></td>
+<td>Finite 0..128 logical pixels, generic defaults</td>
+</tr>
+<tr>
+<td><code>focus</code></td>
+<td><code>color</code>, <code>width</code>, <code>offset</code></td>
+<td>Color as above; finite 0..128 logical pixels; app must enforce its visible-focus minimum</td>
+</tr>
+<tr>
+<td><code>accessibility</code></td>
+<td><code>reducedMotion</code></td>
+<td>Boolean; true requests reduced motion; false cannot cancel an OS/user preference</td>
+</tr>
+<tr>
+<td><code>button</code>, <code>tab</code>, <code>input</code></td>
+<td><code>background</code>, <code>text</code>, <code>border</code>, <code>hoverBackground</code>, <code>hoverText</code>, <code>activeBackground</code>, <code>activeText</code>, <code>disabledBackground</code>, <code>disabledText</code></td>
+<td>Color; each group is independently negotiable</td>
+</tr>
+<tr>
+<td><code>button</code>, <code>tab</code>, <code>input</code></td>
+<td><code>radius</code>, <code>borderWidth</code></td>
+<td>Finite 0..128 logical pixels</td>
+</tr>
+<tr>
+<td><code>tab</code></td>
+<td><code>selectedBackground</code>, <code>selectedText</code></td>
+<td>Color</td>
+</tr>
+<tr>
+<td><code>input</code></td>
+<td><code>focusBackground</code>, <code>focusText</code>, <code>focusBorder</code></td>
+<td>Color</td>
+</tr>
+</tbody>
+</table></div>
+<p>A logical pixel is a reference layout unit, equivalent to a CSS pixel before app/user font scaling, not a physical display pixel. Native adapters perform platform-specific conversion once. Font sizes are base values; multiply by <code>type.scale</code> once, then honor any additional platform accessibility scaling. Sizes elsewhere are resolved dimensions, not automatically scaled a second time. Unsupported weights/fonts fall back through the application's documented local mapping; report the mapping in adoption diagnostics. Do not claim exact font equivalence across platforms.</p>
+<p>The eight Level 1 tokens are the exact set in the manifest example. Full Level 2 means full integration of the <strong>declared supported subset</strong>, not an obligation to implement every possible control. Missing optional tokens retain app defaults on initial delivery and the previous accepted value on updates. Token payloads are deltas for optional values; all basic tokens and mode are required for every accepted delivery. To restore defaults explicitly, the host must send resolved default values; absence is not a reset command.</p>
+<h3 id="initial-delivery-and-changes">Initial delivery and changes</h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;type&quot;</span><span class="fu">:</span> <span class="st">&quot;scope.theme&quot;</span><span class="fu">,</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;version&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;revision&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;mode&quot;</span><span class="fu">:</span> <span class="st">&quot;dark&quot;</span><span class="fu">,</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;tokens&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;color.canvas&quot;</span><span class="fu">:</span> <span class="st">&quot;#101820&quot;</span><span class="fu">,</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;color.surface&quot;</span><span class="fu">:</span> <span class="st">&quot;#182638&quot;</span><span class="fu">,</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;color.text&quot;</span><span class="fu">:</span> <span class="st">&quot;#F4F7FA&quot;</span><span class="fu">,</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;color.primary&quot;</span><span class="fu">:</span> <span class="st">&quot;#175EA8&quot;</span><span class="fu">,</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;color.onPrimary&quot;</span><span class="fu">:</span> <span class="st">&quot;#FFFFFF&quot;</span><span class="fu">,</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;type.family&quot;</span><span class="fu">:</span> <span class="st">&quot;system&quot;</span><span class="fu">,</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;type.baseSize&quot;</span><span class="fu">:</span> <span class="dv">16</span><span class="fu">,</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;type.scale&quot;</span><span class="fu">:</span> <span class="dv">1</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<ol type="1">
+<li>Establish an authorized application session using the lifecycle/transport identity. Read and validate its theme declaration. Level 0 receives nothing. Negotiate exact major version 1 and intersect its token names with the catalog; report unsupported requested names. No common version means independent appearance.</li>
+<li>Resolve shell design suggestions and validate the entire source payload before filtering. Unknown or protected source tokens and invalid values reject the document; do not silently remove them. Require the basic set. A receiver must also reject tokens outside its negotiated subset.</li>
+<li>Deliver initial <code>scope.theme</code> after mount and before normal activation where feasible. Applications render their own defaults while waiting. Deliver through a proposed adapter <code>applyTheme(payload)</code> call or equivalent framed/native message; the helper itself performs no delivery. Use the existing serialized lifecycle queue and a bounded deadline in a future implementation.</li>
+<li>Application validates identity/session/version/revision, types, supported subset, accessibility and protected semantic boundaries, then applies changes atomically to its own presentation. It must not remount, reset forms/stores, replace operational palettes or lose keyboard focus. The shell must never apply CSS on the application's behalf.</li>
+<li>Proposed application acknowledgement is <code>{type:"scope.theme.result",version:1,revision:1,status:"applied",code:"theme.accepted"}</code>. Alternative statuses are <code>rejected</code> and <code>unsupported</code>; codes are bounded namespaced identifiers (max 100 characters), with no arbitrary exception text or operational data. Exact fields only; matching session and revision are required. Validate reply schemas before accepting them. The receiver acknowledges only after successful application; partial application requires rollback before rejection.</li>
+<li>Shell theme changes notify only receivers declaring <code>dynamic:true</code>. Reuse the same payload shape, increasing revision per session; coalesce rapid preview changes to the latest pending revision. Initial-only Level 1 receivers retain their accepted appearance until a normal remount; show bounded integration diagnostics, never force a remount. Level 2 supports changes without state loss. Duplicate/stale revisions do not apply. Acknowledgements for older revisions cannot mark a newer theme as accepted.</li>
+</ol>
+<p>For framed exchange, wrap payload and result in the existing pinned <code>scope-integration</code> envelope; add approved <code>theme.update</code> and <code>theme.result</code> schemas in a future transport. Envelope sequence protects channel ordering; theme revision identifies presentation state. Neither is authorization. Limit complete payloads to the existing 32 KB/2000-value/depth-10 JSON bounds and one in-flight update per app. Session replacement resets revisions and requires a fresh initial exchange; it does not import old acknowledgements. Native/service transports must preserve these meanings using typed messages, without a CSS dependency.</p>
+<h3 id="fallback-errors-and-evolution">Fallback, errors and evolution</h3>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Required outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No declaration, Level 0, delivery not granted, no common version or no approved channel</td>
+<td>Independent app appearance; no shell CSS fallback injection</td>
+</tr>
+<tr>
+<td>Missing basic tokens or malformed/protected/unknown source field</td>
+<td>Reject before delivery; retain last good theme or app defaults; report actionable bounded code</td>
+</tr>
+<tr>
+<td>Advertised optional token unknown to shell</td>
+<td>Report in <code>unsupported</code>; deliver only known intersection; do not misrepresent full adoption</td>
+</tr>
+<tr>
+<td>App refuses a combination, missing font mapping, inaccessible contrast or protected-color conflict</td>
+<td>Report supported mapping or explicit rejection; no partial unsafe adoption; retain last good/defaults</td>
+</tr>
+<tr>
+<td>Receiver rejects, disconnects or misses deadline</td>
+<td>Record app ID/revision and sanitized error; stop retries for that revision; retain last good/defaults and app state. Do not close/relaunch the app solely to recolor it</td>
+</tr>
+<tr>
+<td>A timed-out same-thread call may still run</td>
+<td>Do not claim cancellation/rollback. Suppress newer deliveries until receiver/session recovery confirms safety; application receiver must guard stale revisions and stage atomic application</td>
+</tr>
+<tr>
+<td>User resets shell theme or imports another design</td>
+<td>Resolve new suggestions as a new revision; do not clear application overrides, parameters, data or snapshots</td>
+</tr>
+<tr>
+<td>Unknown major version, envelope fields or source tokens</td>
+<td>Explicit incompatibility/rejection; no silent downgrade. Additive future tokens require explicit negotiation and catalog support</td>
+</tr>
+</tbody>
+</table></div>
+<p>Version 1 consumers may advertise tokens from a future catalog, but the v1 helper reports them unsupported. Changing meanings/types, protected semantics or required fields requires a new major contract. Transport/lifecycle versions remain separate from theme and Design Studio schema versions. No theme state is written into application snapshots by the shell. If apps persist their accepted presentation they own that schema and must reconcile it against a new negotiated session.</p>
+<h3 id="implemented-helper-and-limits">Implemented helper and limits</h3>
+<p><code>ScopeIntegrationTheme.declaration(manifest.theme)</code> validates declarations, <code>validate(payload)</code> validates a v1 source payload, and <code>negotiate(manifest.theme,payload)</code> returns <code>{status,unsupported,missing,theme}</code>. Successful <code>theme</code> is a copied supported subset; other statuses are <code>independent</code>, <code>unsupported-version</code> and <code>missing-required</code>. Malformed inputs throw an error. These functions perform no I/O, CSS injection, DOM access, acknowledgement tracking or persistence. Load the local helper before <code>contracts.js</code> when a browser manifest declares theme support; the offline lab does so. Node loads it on demand.</p>
+<p>The current synthetic manifest remains independent and the host's grants/lifecycle are unchanged. Production delivery, projection and app receivers require a separately reviewed implementation. The theme tests include a clearly labeled receiver-policy fixture to exercise ordering/fallback examples, not a hidden production receiver.</p>
+</main><footer>Generated from SCOPE-Application-Integration-Contract.md. All styling and diagrams are embedded; no server or external runtime is required.</footer>
+</body></html>

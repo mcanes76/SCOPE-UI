@@ -4,7 +4,41 @@ Design exploration and target architecture for a unified SCOPE operator console.
 
 The mockups use **simulated local data** and have no connection to operational systems. BLOS, Display, Sensor Calibration and Native LOS are abstract integration boundaries. The existing BLOS UI is not redesigned. This repository is not a production application or a phased implementation plan.
 
-## Open the demonstrator
+## SCOPE Design Studio
+
+Phase 3 adds **Managed Windows** for the operator workspace: move/resize, minimize/restore, explicit maximize, close/reopen, active stacking, docking, tile/cascade and Reset workspace. One stable managed view per application retains its DOM and drafts during window operations. The existing single/split/stacked layouts remain available. Shell dialogs are compact and viewport-constrained; application-owned dialogs are unchanged. All 31 restored themes and Phase 1 component controls remain. See the [Window Manager guide](docs/SCOPE-Phase-3-Window-Manager.md) and run `node docs/assets/validate-window-manager.cjs`.
+
+Phase 1 adds **Advanced ? Shell Component Editor** for buttons, tabs/navigation, panels/cards, typography, inputs/selects and semantic status indicators. Optional `shellComponents` inherit theme tokens and support property/category/all resets to theme. Shell overrides exclude application hosts and application action dialogs. Existing application Component Styles remain available. See the [Phase 1 guide](docs/SCOPE-Phase-1-Component-Editor.md) and run `node docs/assets/validate-phase1-component-editor.cjs`.
+
+Advanced → **Component Styles** now uses semantic control IDs, resolved inheritance/provenance, six presets, per-property/component/all resets, button geometry/appearance/type/state controls and contrast/semantic warnings. Guided component controls stay limited to shape, border style and sizing. Settings share history/candidates and all export paths. See the [component editor guide](docs/SCOPE-Component-Styles.html), [style schema](design-studio/component-styles.schema.json) and [parameter example](design-studio/params.example.json). Test with `node docs/assets/validate-component-styles.cjs`; validate temporary output before rebuilding `/dist`.
+
+The corrected offline Studio is synchronized back into its modular source, including all 14 font choices, operator-only export guards/filenames and pop-out toolbar cleanup. A source build reproduces the corrected distribution byte-for-byte. See [source synchronization and validation](docs/SCOPE-Source-Synchronization.html).
+
+To verify a candidate without overwriting `/dist`, run `node scripts/build-standalone.cjs --output .validation/source-sync/candidate.html` and `node docs/assets/validate-source-sync.cjs --reference dist/SCOPE-Design-Studio.html`. Packaging validation also uses temporary output. The normal `node scripts/build-standalone.cjs` command still generates the distribution after review.
+
+The latest extension adds Visual Family ? Palette ? Component customization, four families and 30 selectable palette IDs (DISCO derived from the supplied BLOS v11 visual reference). Actual application bodies and controls inherit the canonical theme. Advanced mode supports global/category/application/instance overrides, per-corner geometry, interaction states, Reset to Inherited Style, branding and logo import.
+
+The operator toolbar is included in exported mockups: single/split switching, independent app selectors, keyboard/pointer divider resizing, focus/expand/restore and pop-out/return. Detached data models remain independent; only design updates are messaged. Export either a standalone HTML with explicit Parameters JSON/logo import and Save Updated Mockup, or a configurable folder ZIP with params.json and local logo assets. See [Visual systems, windowing and parameters](docs/SCOPE-Visual-Systems.html) and [params.example.json](design-studio/params.example.json). Run `node docs/assets/validate-visual-systems.cjs` for the new subsystem checks.
+
+For customers, copy or extract [dist/SCOPE-Design-Studio.html](dist/SCOPE-Design-Studio.html) and double-click it in Edge or Chrome. The complete offline Studio embeds all scripts, styles, configuration, logos, Earth imagery and Help. It requires no server, installation, launcher, internet, extension or browser security changes. All four navigation modes, all 31 current presets/schemes, editing modes, history, candidates, comparison, notes and exports use the same source implementation.
+
+Developers regenerate the customer edition with `node scripts/build-standalone.cjs` and validate it with `node docs/assets/validate-standalone.cjs`. Node is a build-time requirement only. Distribute the generated HTML alone; rebuild after changing source, presets, startup configuration or logo assets. Do not hand-edit the bundle. The offline adapter uses sandboxed `iframe.srcdoc`, embedded resource acquisition and authenticated frame messages; independent windows and downloads use local Blob URLs. The source edition remains below.
+
+Open [Design Studio](design-studio/index.html) over local HTTP to run a 15-minute customer design workshop around the existing Electric Glass engine. Guided mode covers navigation, material, colors, typography, layout and final review. Advanced mode adds a selectable shell tree, live property inspector, bounded Command Deck rail resizing and preview scaling. Final presentation reveals the simulated applications and hides editor panels.
+
+For development, run `python -m http.server 8080 --bind 127.0.0.1` from the repository root, then visit `http://127.0.0.1:8080/design-studio/`. No build or package installation is required for that edition. Serve the repository root; direct `file://` launch uses the generated customer HTML instead of this modular entry.
+
+The new `design-studio/` directory separates shared state/schema and CSS compilation (`design-core.js`), workshop/editor (`studio.js`, `studio.css`, `index.html`), preview adapter (`preview-runtime.js`, `preview-bridge.js`), exports (`exports.js`), material defaults (`theme-presets.json`) and initial design (`design-config.json`). It reuses `mockups/params.json`, `styles.css` and logo assets. Rename applications/tab labels in `mockups/params.json`, keeping stable IDs; replace `mockups/assets/logo.png` or configure its relative `logoPath`. Missing logos fall back to the SVG crosshair and aspect ratios are preserved.
+
+Undo/redo tracks design changes; application operations remain independent. Save/restore Baseline and Candidate A/B/C, compare two candidates, record workshop notes, and export/import versioned design JSON. Checkpoints are session-only: export JSON before reloading. Other downloads include shell CSS overrides, a printable HTML decision summary, and a standalone final HTML mockup with CSS, configuration, logos, application code and Earth texture embedded. Application data starts fresh in exported and comparison previews.
+
+See the [complete Studio guide](design-studio/README.html) for the six-step workflow, editor ownership rules, configuration, exports, protocol, known limitations and future enhancements. Existing navigation rerenders retain model stores and per-slot view state, but transient focus/scroll/dialog state can reset when moving hosts. Appearance-only edits preserve application DOM. The Studio changes shell presentation; application internals remain protected. Current Chrome/Edge browser review remains necessary for native controls, layout, fullscreen and downloads when automation is unavailable.
+
+Run `node docs/assets/validate-design-studio.cjs` for the Studio checks, alongside the existing mockup validators. No earlier exploration has been replaced.
+
+Controlled Studio validators audit 124 navigation/preset combinations, deterministic generation, embedded resources and offline editor handlers. Phase D headless Chrome and Edge checks covered the offline bundle, scaled pointer interaction and standalone export parity at matched CSS viewport sizes. See the [preview sizing guide](docs/SCOPE-Phase-D-Preview-Resolution-and-Scaling.html) for the recorded browser coverage and remaining headed review.
+
+## Existing demonstrators
 
 For the customizable Electric Glass mockup, see [Customizing Electric Glass](#customizing-electric-glass) below. Keep its HTML, `styles.css`, `params.json`, and `assets/` together.
 
@@ -69,7 +103,9 @@ The concepts are Mission Control Console, Modern Engineering Dashboard, Gaming-I
 
 Open [SCOPE-UI-Documentation.html](docs/SCOPE-UI-Documentation.html) directly in a browser. Its four tabs contain Architecture, Design Requirements, Style Comparison and Validation. Each tab has section links; tab and section anchors support direct links. Left/Right and Home/End navigate the tabs. Print active tab / Save PDF prints only the selected document. The HTML includes all content and styling locally, including the architecture diagram; no server or external runtime is needed.
 
-Read [Architecture](docs/SCOPE-UI-Documentation.html#architecture) for the recommended framework-neutral shell, approved application registry, independent REST boundaries and integration options. Launch links and isolated frames preserve existing application independence; deeper runtime composition improves visual continuity while increasing trust and compatibility obligations. Shared tokens and component contracts do not require every stackup to use one framework.
+For the implemented prototype, start with [Studio architecture](docs/SCOPE-Design-Studio-Architecture.html), [Window Manager](docs/SCOPE-Phase-3-Window-Manager.html), [host-aware sizing](docs/SCOPE-Container-Aware-Window-Manager.html), [Context Panel](docs/SCOPE-Phase-C-Context-Panel.html) and [preview resolution and scaling](docs/SCOPE-Phase-D-Preview-Resolution-and-Scaling.html).
+
+For the proposed operational shell and the separate synthetic reference lab, see [Application Integration Architecture](docs/SCOPE-Application-Integration-Architecture.html) and the [implementation plan](docs/SCOPE-Application-Integration-Plan.html). The repository provides prototype and reference evidence. Operational deployment, application onboarding and framework selection remain open.
 
 [Design Requirements](docs/SCOPE-UI-Documentation.html#design-requirements) separates WHAT information is represented from HOW it is presented. [Style Comparison](docs/SCOPE-UI-Documentation.html#style-comparison) explains desktop layouts and tradeoffs. At smaller widths the layouts share a usable stacked fallback. The prototype's single-file packaging does not prescribe a monolithic production architecture.
 

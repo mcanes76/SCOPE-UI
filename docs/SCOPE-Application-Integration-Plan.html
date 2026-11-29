@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="generator" content="SCOPE Markdown to HTML (Pandoc)"><title>Application Integration Implementation Plan</title><style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#172536;background:#edf1f6}
+*{box-sizing:border-box}body{max-width:1200px;margin:24px auto;padding:0 24px 40px;font-size:16px;line-height:1.65}
+main{background:#fff;border:1px solid #ccd5e0;border-radius:10px;padding:32px 40px}h1{font-size:30px;line-height:1.25;margin-top:0}h2{font-size:23px;margin-top:36px;line-height:1.35}h3{font-size:19px}a{color:#174e96;text-underline-offset:3px}a:focus-visible,button:focus-visible{outline:3px solid #1551b0;outline-offset:3px}
+.document-tools,.document-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.document-links a{padding:5px 9px;background:#fff;border:1px solid #ccd5e0;border-radius:5px;font-size:13px}.document-links [aria-current]{font-weight:700;border-color:#174e96}.document-tools button{font:inherit;padding:8px 13px;border:1px solid #61748b;border-radius:5px;background:#fff;cursor:pointer}.source-note,footer{font-size:13px;color:#405164}.toc{border:1px solid #ccd5e0;background:#f5f8fc;padding:14px 20px;margin:24px 0}.toc ul{margin:8px 0;padding-left:22px}
+p,li{overflow-wrap:anywhere}code{font:0.88em ui-monospace,Consolas,monospace;background:#edf2f7;border-radius:4px;padding:2px 5px}pre{background:#edf2f7;border:1px solid #ccd5e0;border-radius:7px;padding:16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0;font-size:13px;white-space:pre}blockquote{border-left:4px solid #61748b;margin:20px 0;padding:4px 20px;background:#f5f8fc}.table-scroll{overflow-x:auto;margin:20px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #ccd5e0;padding:10px 12px;text-align:left;vertical-align:top;min-width:130px}th{background:#e8eef6}tbody tr:nth-child(even){background:#f8fafc}ul,ol{padding-left:26px}.task-list-item{list-style:none;margin-left:-20px}.task-list-item input{margin-right:8px;accent-color:#174e96}
+.diagram{margin:24px 0;border:1px solid #ccd5e0;border-radius:7px;padding:16px;background:#f8fafc}.diagram svg{display:block;width:100%;height:auto;min-width:0}.diagram figcaption{font-weight:600;margin:10px 0}.diagram details{margin-top:12px}.transition-list{font-size:13px;columns:2;column-gap:28px}.transition-list li{break-inside:avoid;margin-bottom:7px}footer{margin-top:20px}
+@media(max-width:700px){body{margin:8px auto;padding:0 10px 24px}main{padding:20px 16px}h1{font-size:25px}.transition-list{columns:1}}
+@media print{@page{margin:16mm}body{max-width:none;margin:0;padding:0;background:#fff;color:#172536;font-size:10pt}main{border:0;padding:0}.document-tools,.document-links,footer,.diagram details{display:none}.toc{background:white}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}pre code{white-space:pre-wrap;font-size:8pt}.table-scroll{overflow:visible}table{font-size:8pt}th,td{min-width:0;padding:6px}thead{display:table-header-group}tr,.diagram{break-inside:avoid}a{color:#172536}}
+</style></head><body>
+<nav class="document-links" aria-label="Documentation pages"><a href="SCOPE-Application-Integration-Architecture.html">Architecture</a><a href="SCOPE-Application-Integration-Change-Control.html">Change Control</a><a href="SCOPE-Application-Integration-Contract.html">Contract</a><a href="SCOPE-Application-Integration-Plan.html" aria-current="page">Plan</a><a href="SCOPE-Application-Onboarding-Checklist.html">Onboarding Checklist</a><a href="SCOPE-Phase-1-Component-Editor.html">Phase 1 Component Editor</a><a href="SCOPE-Phase-3-Window-Manager.html">Phase 3 Window Manager</a><a href="SCOPE-Phase-D-Preview-Resolution-and-Scaling.html">Phase D Preview Resolution and Scaling</a></nav>
+<div class="document-tools"><button type="button" onclick="window.print()">Print / Save PDF</button><a href="SCOPE-Application-Integration-Plan.md">Markdown source</a></div>
+<main><nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#proposed-production-stages-and-ownership">Proposed production stages and ownership</a></li><li><a href="#architecture-decisions-to-settle-before-production-implementation">Architecture decisions to settle before production implementation</a></li><li><a href="#design-studio-change-control">Design Studio change control</a></li><li><a href="#validation-and-conformance-matrix">Validation and conformance matrix</a></li><li><a href="#pending-production-decisions">Pending production decisions</a></li><li><a href="#optional-theme-conformance-extension">Optional theme conformance extension</a></li></ul></nav><h1 id="application-integration-implementation-plan">Application Integration Implementation Plan</h1>
+<p>This roadmap is for the proposed operational shell and is separate from Studio Phases B, C and D. Those prototype phases demonstrated container-aware sizing, optional Context and responsive preview fidelity. The reference lab supplies synthetic evidence. The repository establishes no real app onboarding or production deployment. See the <a href="SCOPE-Application-Integration-Architecture.html#product-maturity">maturity and ownership model</a>.</p>
+<h2 id="proposed-production-stages-and-ownership">Proposed production stages and ownership</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Entry criteria</th>
+<th>Deliverables and responsible owners</th>
+<th>Exit criteria</th>
+<th>Status here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A — Contracts and architecture</td>
+<td>Phase 2 reverted; Phase 1/3 committed; correct integration branch</td>
+<td>Repository assessment, ownership boundaries, options, versioned contracts and open decisions. Shell architect with platform/security and each app owner.</td>
+<td>App/platform/security review; required runtime and trust assumptions recorded.</td>
+<td>Documents and runtime reference contracts implemented; owner sign-off pending.</td>
+</tr>
+<tr>
+<td>B — Adapter framework</td>
+<td>Reviewed contract and one approved runtime/transport</td>
+<td>Registration/policy, lifecycle supervision, mount abstraction, cleanup, observability and required transport. Shell/platform team.</td>
+<td>Contract conformance, isolation/authorization review, resource/timeout/recovery tests for chosen runtime.</td>
+<td>Trusted in-process reference host implemented; production host and iframe/service/native transports not implemented.</td>
+</tr>
+<tr>
+<td>C — Reference application validation</td>
+<td>Reference host and synthetic fixture available</td>
+<td>Isolated offline lab; lifecycle, window resize, event/command/context, error, disposal and state tests. Shell test/accessibility owners.</td>
+<td>Automated suite passes, target-browser/manual review completed, known limitations accepted.</td>
+<td>Automated reference tests implemented. Native rendering and full operator acceptance remain unverified.</td>
+</tr>
+<tr>
+<td>D — Real application onboarding</td>
+<td>A/B approved; team checklist complete; one target explicitly chosen</td>
+<td>Application-owned adapter, approved manifest/topics, auth/backend boundaries, compatibility and rollback plan. App team owns adapter/domain state; shell team owns host integration.</td>
+<td>One application passes conformance, operational authorization and independent release/state tests without altering other Studio apps.</td>
+<td>Not started. No real application is represented as ready.</td>
+</tr>
+<tr>
+<td>E — End-to-end integration testing</td>
+<td>Approved real adapters and representative environments</td>
+<td>Multi-application journeys, failure isolation, version skew, operational command controls, performance, accessibility, persistence, deployment/rollback. Joint app/platform/security/operations QA.</td>
+<td>Agreed service/performance/accessibility/security criteria met on actual deployment/runtime.</td>
+<td>Not started; not validated by mock tests.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Stage D should onboard one application first, selected from owner readiness evidence rather than assuming BLOS or Display is easiest. Later applications must independently pass the same gates. Avoid rewriting the existing mock registry as an early prerequisite.</p>
+<h2 id="architecture-decisions-to-settle-before-production-implementation">Architecture decisions to settle before production implementation</h2>
+<ol type="1">
+<li>Confirm production runtime, OS/display hardware, deployment channels and offline expectations.</li>
+<li>Obtain each application's supported framework, mount/embed/native interface, authentication flow, CSP/frame restrictions, instance model, resize behavior and cleanup guarantees.</li>
+<li>Choose the required transport and trust boundary; approve origin/capability/command policy with security and domain owners.</li>
+<li>Decide hide versus disposal, pop-out lifecycle, cross-window data ownership and durable workspace/state policy.</li>
+<li>Define contract/application version support, migration and rollback behavior.</li>
+<li>Agree measured startup, responsiveness, memory, accessibility, audit and failure-recovery criteria. Do not invent operational thresholds from the synthetic demo.</li>
+</ol>
+<h2 id="design-studio-change-control">Design Studio change control</h2>
+<p>The original adapter reference checkpoint left the Studio and runtime files unchanged. Later user-scoped prototype updates are recorded in <a href="SCOPE-Application-Integration-Change-Control.html">change control</a>. Any work to connect the reference to the Studio should use a reviewed mount/lifecycle boundary and preserve the offline prototype. Document the exact file/function, rationale, alternatives, impact on all four mock applications, offline/export implications, ownership review and rollback. Do not add operator configuration merely to expose development settings. Keep integration lab controls outside the Studio.</p>
+<p>The baseline protection validator compares pre-existing tracked files against <code>30bf8d6</code>, enforces exact-file exceptions, verifies the Phase 2 revert tree and rejects new files under the protected Studio/runtime roots.</p>
+<h2 id="validation-and-conformance-matrix">Validation and conformance matrix</h2>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Contract or behavior</th>
+<th>Executable reference coverage</th>
+<th>Additional production evidence required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manifest identity, version and schema</td>
+<td>Reject unknown fields, versions, duplicates, invalid topics and undeclared/ungranted capabilities</td>
+<td>App-owned manifest, supply-chain and release review</td>
+</tr>
+<tr>
+<td>Singleton launch/mount</td>
+<td>Concurrent launch serialized, one mount, second container rejected</td>
+<td>Actual app's supported instance policy and mount behavior</td>
+</tr>
+<tr>
+<td>Activation/deactivation/resize</td>
+<td>Reference host methods and synthetic DOM state exercised using the shared geometry model</td>
+<td>Visibility, background work and target display behavior</td>
+</tr>
+<tr>
+<td>Event/command/context permissions</td>
+<td>Allowlisted schemas, response validation, payload copies and listener fault isolation</td>
+<td>Operational authorization, auditing and approved domain semantics</td>
+</tr>
+<tr>
+<td>Errors and health</td>
+<td>Recoverable synthetic error, failed startup, status envelopes and bounded diagnostics</td>
+<td>Backend health sources, liveness policy, observability/retention</td>
+</tr>
+<tr>
+<td>Cleanup/failure recovery</td>
+<td>Disposal, callbacks, cancellation, deadlines, quarantine and safe retry</td>
+<td>Frame/process termination, app resources and hostile/unresponsive cases</td>
+</tr>
+<tr>
+<td>Optional snapshots</td>
+<td>Envelope identity/version, save/restore and application validation</td>
+<td>Data classification, migration, persistence and privacy/security controls</td>
+</tr>
+<tr>
+<td>Future frame guard</td>
+<td>Source/origin/session/identity/version/schema/sequence/replay rejection</td>
+<td>Complete transport, handshake, correlation, policy and real origins</td>
+</tr>
+<tr>
+<td>Window operations</td>
+<td>Synthetic mount in isolated managed geometry. Studio Phase B and D validation is separate prototype evidence</td>
+<td>Actual applications under all layouts, sizes, close policies and pop-outs</td>
+</tr>
+<tr>
+<td>Studio preservation</td>
+<td>Baseline protection, source/distribution parity and scoped headless Chrome/Edge preview/export checks</td>
+<td>Headed focus/keyboard, pop-outs and target-workstation review. Operational acceptance remains separate</td>
+</tr>
+</tbody>
+</table></div>
+<p>Run:</p>
+<pre class="text"><code>node src/integration/tests/validate-integration.cjs
+node src/integration/tests/validate-studio-protection.cjs
+node docs/assets/validate-prototype.cjs
+node docs/assets/validate-integrated-demo.cjs
+node docs/assets/validate-electric-glass.cjs
+node docs/assets/validate-design-studio.cjs
+node docs/assets/validate-workspace.cjs
+node docs/assets/validate-visual-systems.cjs
+node docs/assets/validate-visual-families.cjs
+node docs/assets/validate-component-styles.cjs
+node docs/assets/validate-standalone.cjs
+node docs/assets/validate-phase1-component-editor.cjs
+node docs/assets/validate-window-manager.cjs
+node docs/assets/validate-source-sync.cjs
+git diff --check</code></pre>
+<p><code>validate-visual-families.cjs</code> is the <strong>pre-existing legacy material/theme regression test</strong>. Running it does not restore the rejected Phase 2 implementation. The standalone/source-sync validators build temporary artifacts; the checked-in Studio distribution is not regenerated or changed in this checkpoint.</p>
+<p>For a manual reference walkthrough, open <code>examples/app-integration/index.html</code> directly. Launch, increment inside the app, send a command/context, minimize/restore, move/resize, explicitly maximize/restore, save view state, simulate the error, close/dispose and relaunch. Confirm restored sample state and absence of duplicate mounts/listeners. This validates reference behavior only. The separate <a href="SCOPE-Phase-D-Preview-Resolution-and-Scaling.html#validation-and-remaining-limits">Studio browser suite</a> covers specific Chrome/Edge prototype flows. Review the reference lab and operational applications in their intended environments.</p>
+<h2 id="pending-production-decisions">Pending production decisions</h2>
+<p>Review the checklist with the four application owners. Choose the runtime, transport and first onboarding target based on owner readiness and platform/security review. Each real adapter and deployment must meet the operational acceptance gates above.</p>
+<h2 id="optional-theme-conformance-extension">Optional theme conformance extension</h2>
+<p>Run <code>node src/integration/tests/validate-theme-contract.cjs</code> alongside the existing integration/protection tests and the Studio regressions, including standalone design switching, managed pop-out, container-aware sizing and Context Panel. The <a href="SCOPE-Phase-D-Preview-Resolution-and-Scaling.html">Phase D browser check</a> takes an explicit Chrome or Edge executable. Run <code>python docs/assets/convert-markdown-to-html.py --check</code> after regenerating the documentation.</p>
+<div class="table-scroll" role="region" aria-label="Scrollable documentation table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Current executable evidence</th>
+<th>Production acceptance still required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Legacy manifest / explicit Level 0</td>
+<td>Validator preserves original manifests; independent negotiation</td>
+<td>Real app receives no theme and stays visually independent</td>
+</tr>
+<tr>
+<td>Level 1 / Level 2 / bad declaration</td>
+<td>Required basic set, level constraints, typed catalog and dynamic flag</td>
+<td>Per-app supported-token inventory matches actual controls</td>
+</tr>
+<tr>
+<td>Negotiation and version skew</td>
+<td>Supported intersection, unknown requested token reporting, missing basics, no common version</td>
+<td>Authorized session handshake and bounded diagnostics across chosen transport</td>
+</tr>
+<tr>
+<td>Malformed/unsafe/operational tokens</td>
+<td>Invalid values, CSS injection strings, protected/unknown source names rejected</td>
+<td>Protected alarms, maps, severity and data palettes remain unchanged during actual updates</td>
+</tr>
+<tr>
+<td>Initial/change/reset/stale/error</td>
+<td>Explicitly labeled receiver-policy fixture exercises revision ordering and last-good behavior</td>
+<td>Real receiver atomic rollback, acknowledgement schemas, delayed replies, disconnect and timeout recovery</td>
+</tr>
+<tr>
+<td>Serialization/offline/backward compatibility</td>
+<td>JSON round trip, Node/browser-global helper parity, no DOM/network calls; existing integration test checks local lab resources</td>
+<td>Independently deployed app/host release skew and approved older-host manifest fallback</td>
+</tr>
+<tr>
+<td>Application state and accessibility</td>
+<td>Fixture confirms helper does not mutate its inputs or unrelated sample state; Studio regression gate remains separate</td>
+<td>Real forms/stores/focus/instance identity, light/dark states, text/focus contrast, scaling, forced colors and reduced motion</td>
+</tr>
+</tbody>
+</table></div>
+<p>The receiver-policy fixture is not a transport, app adapter or visual rendering test. No theme receiver is attached to BLOS, Display, Sensor Calibration, Native LOS or the synthetic counter. Do not count proposed production cases as passing merely because the pure helper passes. The next implementation decision belongs to the application/platform owners; no further phase begins automatically.</p>
+</main><footer>Generated from SCOPE-Application-Integration-Plan.md. All styling and diagrams are embedded; no server or external runtime is required.</footer>
+</body></html>

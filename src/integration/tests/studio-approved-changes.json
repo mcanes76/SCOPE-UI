@@ -1,0 +1,226 @@
+{
+  "baseline": "30bf8d6f0c0ca38a38273fe99114fa0062c57f1b",
+  "feature": "SCOPE - Standalone Design JSON Switching",
+  "authorization": "Explicit user request dated 2026-11-16; exact feature changes only. The protected baseline is not replaced.",
+  "record": "docs/SCOPE-Standalone-Design-Switching.html",
+  "regression": "node docs/assets/validate-standalone-design-switching.cjs",
+  "files": [
+    {
+      "path": "design-studio/operator-runtime.js",
+      "gitBlob": "d11062210b304b0288290bc7b26517eafdd58271",
+      "purpose": "Reuse one shell Context Panel across layouts; accessible Show/Hide control in existing toolbar.",
+      "impact": "Reparents shell nodes without cloning applications; retains scroll/events and exports visibility through existing design flow."
+    },
+    {
+      "path": "design-studio/exports.js",
+      "gitBlob": "a22f908afaae2e7538553d516417daa5e3855ae2",
+      "purpose": "Embed standalone eligibility and an immutable-by-copy original design snapshot in new operator exports.",
+      "impact": "New standalone/folder exports carry the reset baseline; Studio preview controls stay unchanged."
+    },
+    {
+      "path": "design-studio/workspace-windows-runtime.js",
+      "gitBlob": "fe87991aff2b161d50a9fa40cb97b914422bf9a1",
+      "purpose": "DOM host budgeting and Phase B verification fixes: consistent iframe viewport coordinates, viewport scroll handling, idempotent sizing overrides and complete cleanup.",
+      "impact": "Preserves toolbar presentation and window intent; handles scrolling and visual viewport changes without reading parent geometry. Restores prior sizing CSS values/priorities on managed-mode exit."
+    },
+    {
+      "path": "design-studio/embedded-windows.js",
+      "gitBlob": "3550ca040ed90b6464a6c8e4fd09b55ee245ed51",
+      "purpose": "Use the preserving importer for authenticated standalone design-switch broadcasts.",
+      "impact": "Browser pop-outs retain independent parameters and their single application; report busy-state refusal."
+    },
+    {
+      "path": "dist/SCOPE-Design-Studio.html",
+      "gitBlob": "427ae1d0f92dfcba2aeeded72febcfc70f2ae96f",
+      "purpose": "Regenerate the standalone Design Studio with Phase D preview sizing.",
+      "impact": "Built Studio works offline with the same controls."
+    },
+    {
+      "path": "design-studio/workspace.js",
+      "gitBlob": "fe7fd9b7d9611c40f1e0d9778cb7090b0260fc3f",
+      "purpose": "Separate restorable intent from fitted rectangles; improve first managed-window sizing and preserve tiled placement across bounds changes.",
+      "impact": "Legacy window JSON remains valid; optional tile grid metadata is emitted for new Tile actions. App-specific preferences and existing browser Pop Out size requests remain supported."
+    },
+    {
+      "path": "design-studio/design-core.js",
+      "gitBlob": "6e6b5d7f1cb41cd4bd2529ad93d853a30163dd0d",
+      "purpose": "Shared shell Context Panel layout and backward-compatible collapsed defaults.",
+      "impact": "Existing saved visibility stays explicit; missing schema-1 visibility retains the old open default. CSS exports release the hidden panel track."
+    },
+    {
+      "path": "design-studio/design-config.json",
+      "gitBlob": "3957582d30ecb854ed36117ea0da05656f827188",
+      "purpose": "Initialize new designs with context collapsed.",
+      "impact": "Only new workspace defaults change; imported saved choices are preserved."
+    },
+    {
+      "path": "design-studio/studio.js",
+      "gitBlob": "5d29d6b688ce49e598e7b7a587873a2a99fd72ea",
+      "purpose": "Separate logical iframe dimensions from visual zoom in live, presentation, and checkpoint previews.",
+      "impact": "Zoom leaves shell breakpoints and design state intact."
+    },
+    {
+      "path": "design-studio/preview-runtime.js",
+      "gitBlob": "530db93952f1c8e841c8780311fd6bc669d3368e",
+      "purpose": "Retarget the existing Deck context-width drag handle to the shared context track.",
+      "impact": "Preserves native navigation resizing and existing inspector selection; no preview sizing/scaling change."
+    },
+    {
+      "path": "mockups/scope-integrated-electric-glass.html",
+      "gitBlob": "cec709e4ccc5b3f3857d5285ff13e1db6a3d784c",
+      "purpose": "Extract the existing shell-owned Context Panel contents into a reusable renderer.",
+      "impact": "Same inventory and event content; no application-owned rendering or logic changes."
+    },
+    {
+      "path": "docs/assets/validate-design-studio.cjs",
+      "gitBlob": "dd91aa482e20b4981de6cf1616f3603b893a41f5",
+      "purpose": "Supply box measurements and resize observer support to the Studio fixture.",
+      "impact": "Preserves the existing Studio interaction regression suite."
+    },
+    {
+      "path": "docs/assets/validate-window-manager.cjs",
+      "gitBlob": "bcd705f05c3ca20456f877edf2f062e213aa1026",
+      "purpose": "Add standard DOM before() reparenting to the controlled fixture.",
+      "impact": "Allows shared shell wrappers while preserving existing Window Manager tests."
+    },
+    {
+      "path": "design-studio/index.html",
+      "gitBlob": "deb5ca6f5cd00a3dd9580c60a24716ff0ea843b5",
+      "purpose": "Add logical resolution, visual zoom, and presentation sizing controls.",
+      "impact": "Exposes live and comparison viewport dimensions in CSS pixels."
+    },
+    {
+      "path": "design-studio/studio.css",
+      "gitBlob": "7e756620dde5de4a012af465b59ce017e8c1a410",
+      "purpose": "Size the Studio workspace from its available height and clip the scaled preview to its rendered bounds.",
+      "impact": "Keeps editor controls reachable and gives oversized manual previews a deliberate scroll area."
+    },
+    {
+      "path": "README.md",
+      "gitBlob": "43e26fc9479332509ff745a3dd1eaa5368654fde",
+      "purpose": "Index the current prototype guides and proposed production architecture.",
+      "impact": "Documentation only."
+    },
+    {
+      "path": "docs/SCOPE-Demo-Notes.html",
+      "gitBlob": "f0737d8a95b52269f7abe10ff56f91e1c5fdc68a",
+      "purpose": "Bring the Studio overview up to date while preserving the original demo evidence.",
+      "impact": "Documentation only."
+    },
+    {
+      "path": "docs/SCOPE-Design-Studio-Architecture.html",
+      "gitBlob": "59d2ed4b45783ac042955248d00380bab1382312",
+      "purpose": "Describe the implemented prototype workspace, context, preview and exports.",
+      "impact": "Documentation only."
+    },
+    {
+      "path": "docs/SCOPE-Phase-3-Window-Manager.md",
+      "gitBlob": "4b0c71e7833949f3cacf458d44c80ab8dcc67b48",
+      "purpose": "Describe actual managed geometry and later verification.",
+      "impact": "Documentation only."
+    },
+    {
+      "path": "docs/SCOPE-UI-Documentation.html",
+      "gitBlob": "0eefc6eb7e1b0aba7ca32de6ff9c28f34f27f9ae",
+      "purpose": "Separate implemented prototype and proposed operational architecture.",
+      "impact": "Documentation only."
+    },
+    {
+      "path": "docs/SCOPE-Visual-Systems.html",
+      "gitBlob": "8c32f11a1a278b351472973babc321244473db8e",
+      "purpose": "Correct the current preset count and scope the windowing and browser evidence.",
+      "impact": "Documentation only."
+    }
+  ],
+  "followUpApprovals": [
+    {
+      "feature": "SCOPE - Remove Duplicate Pop Out Controls",
+      "authorization": "Explicit user request to fix duplicate managed title-bar controls; no Window Manager redesign.",
+      "investigatedBaseline": "1c0264a",
+      "rootCause": "Managed windows share integration-pane styling. The legacy classic-pane decorator injected another shell Pop Out action and inferred a left/right application, which could open the wrong application. Both handlers use ScopeOperator detach; neither control comes from application-owned UI.",
+      "retainedHandler": "data-managed-action=popout -> ScopeOperator.detach(application index, managed application slot)",
+      "changes": [
+        "design-studio/operator-runtime.js",
+        "design-studio/workspace-windows-runtime.js",
+        "dist/SCOPE-Design-Studio.html"
+      ],
+      "regression": "node docs/assets/validate-managed-popout.cjs",
+      "evidence": "48 combinations: four applications, four navigation modes and three representative themes; actual baseline investigation opened Display from the managed button and BLOS from the legacy button. New rendering keeps one control; classic split buttons remain.",
+      "limitations": "Older exported HTML must be regenerated to embed the fix. Popup size/placement remain subject to browser/OS policy; native Chrome/Edge popup interaction is not asserted by controlled DOM tests."
+    },
+    {
+      "feature": "SCOPE - Container-Aware Window Manager Sizing",
+      "authorization": "Explicit Phase B request; container-aware sizing and restore semantics only, with no toolbar, Context Panel or preview-control redesign.",
+      "investigatedBaseline": "5b6aa8d",
+      "changes": [
+        "design-studio/workspace.js",
+        "design-studio/workspace-windows-runtime.js",
+        "dist/SCOPE-Design-Studio.html"
+      ],
+      "record": "docs/SCOPE-Container-Aware-Window-Manager.html",
+      "regression": "node docs/assets/validate-container-aware-sizing.cjs",
+      "limitations": "Browser measurement host unavailable. DOM fixtures exercise the measurement algorithm, but native rendering/screenshots remain unverified. Very short viewports can require scrolling to preserve usable controls. Previously lost geometry cannot be reconstructed."
+    },
+    {
+      "feature": "SCOPE - Phase B Sizing Verification Fixes",
+      "authorization": "Explicit verification request; make only confirmed sizing/cleanup corrections and preserve all UI behavior.",
+      "investigatedBaseline": "1433d40",
+      "changes": [
+        "design-studio/workspace-windows-runtime.js",
+        "dist/SCOPE-Design-Studio.html"
+      ],
+      "record": "docs/SCOPE-Container-Aware-Window-Manager.html",
+      "regression": "node docs/assets/validate-container-aware-sizing.cjs",
+      "findings": "Confirmed mixed viewport/document coordinate subtraction and incomplete cached sizing-style cleanup; no restore-model correction required.",
+      "limitations": "Browser geometry and screenshots unavailable. Controlled DOM fixtures are not visual validation."
+    },
+    {
+      "feature": "SCOPE - Phase C Context Panel",
+      "authorization": "Explicit user request to move to Phase C of container-aware workspace sizing and Context Panel refinement; Phase D is excluded.",
+      "investigatedBaseline": "91b7e59",
+      "changes": [
+        "design-studio/design-core.js",
+        "design-studio/design-config.json",
+        "design-studio/studio.js",
+        "design-studio/preview-runtime.js",
+        "mockups/scope-integrated-electric-glass.html",
+        "design-studio/operator-runtime.js",
+        "dist/SCOPE-Design-Studio.html",
+        "docs/assets/validate-design-studio.cjs",
+        "docs/assets/validate-window-manager.cjs",
+        "docs/assets/validate-container-aware-sizing.cjs",
+        "docs/assets/validate-context-panel.cjs"
+      ],
+      "regression": "node docs/assets/validate-context-panel.cjs",
+      "record": "docs/SCOPE-Phase-C-Context-Panel.html"
+    },
+    {
+      "feature": "SCOPE - Phase D Preview Resolution and Scaling",
+      "authorization": "Explicit Phase D request for Design Studio preview sizing, scaling, and regression tests.",
+      "investigatedBaseline": "d371e5b",
+      "changes": [
+        "design-studio/index.html",
+        "design-studio/studio.css",
+        "design-studio/studio.js",
+        "dist/SCOPE-Design-Studio.html",
+        "docs/assets/validate-design-studio.cjs",
+        "docs/assets/validate-preview-sizing.cjs"
+      ],
+      "regression": "node docs/assets/validate-preview-sizing.cjs \"<Chrome or Edge executable>\""
+    },
+    {
+      "feature": "SCOPE - Synchronize Documentation Through Phase D",
+      "authorization": "Request to synchronize documentation with the repository through Phase D and clarify product maturity.",
+      "investigatedBaseline": "edbba36",
+      "changes": [
+        "README.md",
+        "docs/SCOPE-Demo-Notes.html",
+        "docs/SCOPE-Design-Studio-Architecture.html",
+        "docs/SCOPE-Phase-3-Window-Manager.md",
+        "docs/SCOPE-UI-Documentation.html",
+        "docs/SCOPE-Visual-Systems.html"
+      ],
+      "scope": "Protected documentation paths only. No runtime, validator, or distribution changes."
+    }
+  ]
+}
