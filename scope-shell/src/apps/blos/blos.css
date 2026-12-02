@@ -1,0 +1,10 @@
+.members { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
+.members li { font-size: 11px; border: 1px solid var(--border); border-radius: 3px; padding: 1px 6px; display: inline-flex; gap: 6px; align-items: center; }
+.members button { border: 0; background: none; color: var(--muted); padding: 0 2px; font-size: 13px; line-height: 1; }
+.members button:hover { color: var(--error); }
+.assign { display: inline-flex; gap: 6px; align-items: center; }
+.assign select { min-height: 28px; padding: 2px 8px; font-size: 12px; max-width: 180px; }
+.small-text { font-size: 12px; }
+.rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.rename input { min-height: 28px; padding: 2px 8px; font-size: 13px; width: 180px; }
+.row-actions { flex-wrap: nowrap; }

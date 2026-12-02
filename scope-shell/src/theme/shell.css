@@ -1,0 +1,84 @@
+/* Shell frame: header, navigation, workspace, status pane. */
+.shell { height: 100vh; min-height: 480px; display: grid; grid-template-rows: var(--header-h) minmax(0, 1fr); background: var(--bg); overflow: hidden; }
+
+.shell-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; background: var(--header); border-bottom: 1px solid var(--border); }
+.shell-top .left, .shell-top .right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .14em; font-size: 16px; }
+.brand img { width: 34px; height: 34px; }
+.sep { width: 1px; height: 26px; background: var(--border); }
+.crumb { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.connection { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.connection::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.connection.on::before { background: var(--ready); }
+.connection.down { color: var(--unavailable); }
+.connection.down::before { background: var(--unavailable); }
+
+.shell-body { --nav-col: var(--nav-w); --status-col: var(--status-w); position: relative; display: grid; min-height: 0; grid-template-columns: var(--nav-col) minmax(0, 1fr) var(--status-col); transition: grid-template-columns .18s ease; }
+.shell[data-nav="rail"] .shell-body { --nav-col: var(--rail-w); }
+.shell[data-status="rail"] .shell-body { --status-col: var(--status-rail-w); }
+
+/* Side panes: expanded (docked) or collapsed to a rail */
+.side { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--nav); z-index: 5; }
+.side.left { border-right: 1px solid var(--border); }
+.side.right { border-left: 1px solid var(--border); background: var(--panel); }
+.side .expanded, .side .rail { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.side .rail { align-items: center; }
+
+/* Resize handle on each pane's inner edge. The grip with arrows appears on hover. */
+.pane-resizer { position: absolute; top: 0; bottom: 0; width: 10px; z-index: 6; cursor: col-resize; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.side.left .pane-resizer { right: -5px; }
+.side.right .pane-resizer { left: -5px; }
+.pane-resizer::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); background: var(--accent); opacity: 0; transition: opacity .12s; }
+.pane-resizer-grip { position: relative; display: flex; align-items: center; padding: 6px 2px; border: 1px solid var(--accent); border-radius: 12px; background: var(--raised); color: var(--accent); box-shadow: 0 4px 12px #0008; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.pane-resizer-grip .icon { width: 12px; height: 12px; stroke-width: 2.2; }
+.pane-resizer:hover::before, .side.is-resizing .pane-resizer::before { opacity: .7; }
+.pane-resizer:hover .pane-resizer-grip, .side.is-resizing .pane-resizer-grip { opacity: 1; }
+/* No animation while dragging, so the pane follows the pointer. */
+.shell:has(.side.is-resizing) .shell-body { transition: none; }
+.shell:has(.side.is-resizing) { cursor: col-resize; user-select: none; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border); min-height: 52px; }
+.pane-head .tools { display: flex; gap: 2px; }
+.pane-sub { font-size: 11px; color: var(--muted); }
+.rail-head { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--border); }
+
+/* Application navigation: scrolls when many applications are registered */
+.nav-list { list-style: none; margin: 0; padding: 6px 8px 10px; overflow-y: auto; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.rail .nav-list { padding: 8px 0; align-items: center; }
+.nav-app { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius); border: 1px solid transparent; color: var(--text); text-decoration: none; font-size: 14px; }
+.nav-app:hover { background: var(--hover); }
+.nav-app .icon { color: var(--app); }
+.nav-app .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-app .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--st); flex-shrink: 0; }
+.nav-app[aria-current="page"] { background: var(--selection); border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: inset 3px 0 var(--accent); }
+.rail .nav-app { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; position: relative; }
+.rail .nav-app .label { display: none; }
+.rail .nav-app .dot { position: absolute; right: 5px; top: 5px; width: 6px; height: 6px; }
+
+/* Workspace */
+.main { min-width: 0; min-height: 0; padding: var(--pad); background: var(--workspace); display: flex; flex-direction: column; gap: var(--gap); }
+.app-context { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; flex-shrink: 0; }
+.app-context h2 { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
+.app-host { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+
+/* Status pane */
+.status-scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 12px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); padding: 12px; }
+.card h3 { margin: 4px 0 10px; font-size: 13px; font-weight: 600; }
+.card-note { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
+.card-line { margin: 0 0 8px; font-size: 12px; }
+.ring-row { display: flex; align-items: center; gap: 12px; }
+.legend { display: flex; flex-direction: column; gap: 4px; }
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.events time { display: block; font-size: 10px; color: var(--muted); letter-spacing: .08em; }
+.rail-status { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; }
+.rail-badge { width: 34px; height: 34px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--raised); display: grid; place-items: center; font-size: 11px; position: relative; color: var(--secondary); }
+.rail-badge .icon { width: 17px; height: 17px; }
+.rail-badge i { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--st); border: 2px solid var(--panel); }
+
+@media (max-width: 900px) {
+  .shell-top .connection, .crumb { display: none; }
+}
+@media (max-width: 640px) {
+  .shell-top { padding: 0 12px; }
+  .shell-top .pill { display: none; }
+}

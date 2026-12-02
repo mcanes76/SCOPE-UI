@@ -1,0 +1,68 @@
+[
+  {
+    "id": "S1",
+    "name": "Sensor 1",
+    "revision": 2,
+    "lastRead": "2026-12-02T04:26:23.848Z",
+    "alignmentState": "aligned",
+    "values": {
+      "azimuth": 1.2,
+      "elevation": -0.5,
+      "roll": 0.2
+    },
+    "defaults": {
+      "azimuth": 1.2,
+      "elevation": -0.5,
+      "roll": 0.2
+    },
+    "limits": {
+      "azimuth": 180,
+      "elevation": 90,
+      "roll": 180
+    }
+  },
+  {
+    "id": "S2",
+    "name": "Sensor 2",
+    "revision": 0,
+    "lastRead": null,
+    "alignmentState": "aligned",
+    "values": {
+      "azimuth": -2.4,
+      "elevation": 0.8,
+      "roll": -0.3
+    },
+    "defaults": {
+      "azimuth": -2.4,
+      "elevation": 0.8,
+      "roll": -0.3
+    },
+    "limits": {
+      "azimuth": 180,
+      "elevation": 90,
+      "roll": 180
+    }
+  },
+  {
+    "id": "S3",
+    "name": "Sensor 3",
+    "revision": 0,
+    "lastRead": null,
+    "alignmentState": "aligned",
+    "values": {
+      "azimuth": 0.4,
+      "elevation": 1.1,
+      "roll": 0.6
+    },
+    "defaults": {
+      "azimuth": 0.4,
+      "elevation": 1.1,
+      "roll": 0.6
+    },
+    "limits": {
+      "azimuth": 180,
+      "elevation": 90,
+      "roll": 180
+    }
+  }
+]

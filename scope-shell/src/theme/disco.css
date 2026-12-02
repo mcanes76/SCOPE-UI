@@ -1,0 +1,51 @@
+/*
+ * DISCO palette (BLOS v11 reference) from _Architecture/SCOPE-Operator-Standalone-DISCO.html.
+ * Layout values from _Architecture/scope-design-DISCO.json.
+ */
+:root {
+  color-scheme: dark;
+
+  --bg: #0F172A;
+  --header: #0F172A;
+  --nav: #020617;
+  --workspace: #0F172A;
+  --panel: #020617;
+  --accent: #93C5FD;
+  --accent-strong: #BFDBFE;
+  --text: #E5E7EB;
+  --border: #334155;
+  --raised: #1F2937;
+  --inset: #0B1220;
+  --secondary: #CBD5E1;
+  --muted: #94A3B8;
+  --hover: #374151;
+  --pressed: #111827;
+  --selection: #164E63;
+  --disabled: #475569;
+  --row-line: #1E293B;
+
+  /* Status colors: always paired with a word or symbol. */
+  --ready: #00D96C;
+  --warning: #FFD000;
+  --unavailable: #F23545; /* app or service cannot be reached */
+  --error: #F23545;       /* validation errors and destructive hovers */
+  --error-text: #FF9AA4;
+
+  /* Application identity colors: category only, never severity. */
+  --id-0: #38E8F2;
+  --id-1: #82B2FF;
+  --id-2: #CEACFF;
+  --id-3: #49E2CD;
+
+  --header-h: 63px;
+  --nav-w: 225px;
+  --status-w: 250px;
+  --rail-w: 56px;
+  --status-rail-w: 48px;
+  --pad: 12px;
+  --gap: 8px;
+  --radius: 4px;
+  --btn-h: 36px;
+
+  font: 500 15px/1.45 "Segoe UI", system-ui, sans-serif;
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "id": "G01",
+    "name": "Group 01",
+    "members": [
+      "N01",
+      "N02"
+    ]
+  },
+  {
+    "id": "G02",
+    "name": "Group 02",
+    "members": [
+      "N03",
+      "N04"
+    ]
+  },
+  {
+    "id": "G03",
+    "name": "Group 03",
+    "members": []
+  },
+  {
+    "id": "G04",
+    "name": "Group 04",
+    "members": [
+      "N06",
+      "N09"
+    ]
+  },
+  {
+    "id": "G05",
+    "name": "Group 05",
+    "members": [
+      "N08",
+      "N07",
+      "N05"
+    ]
+  }
+]

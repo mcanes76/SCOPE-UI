@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>SCOPE Reference Architecture</title>
+<style>
+  /* Same DISCO tokens as scope-shell/src/theme/disco.css */
+  :root {
+    color-scheme: dark;
+    --bg: #0F172A; --header: #0F172A; --nav: #020617; --panel: #020617;
+    --accent: #93C5FD; --text: #E5E7EB; --border: #334155;
+    --raised: #1F2937; --inset: #0B1220; --secondary: #CBD5E1; --muted: #94A3B8;
+    --hover: #374151; --selection: #164E63; --row-line: #1E293B;
+    --ready: #00D96C; --warning: #FFD000; --unavailable: #F23545;
+    --id-0: #38E8F2; --id-1: #82B2FF; --id-2: #CEACFF; --id-3: #49E2CD;
+    --radius: 4px;
+    font: 500 15px/1.55 "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* Header, matching the app's shell-top */
+  .top { position: sticky; top: 0; z-index: 10; height: 63px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; background: var(--header); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .14em; font-size: 16px; }
+  .brand img { width: 34px; height: 34px; }
+  .top .left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .sep { width: 1px; height: 26px; background: var(--border); }
+  .crumb { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { border: 1px solid transparent; background: transparent; padding: 8px 14px; border-radius: var(--radius); font-size: 14px; color: var(--secondary); }
+  .tabs button:hover { background: var(--hover); color: var(--text); }
+  .tabs button[aria-selected="true"] { background: var(--selection); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+
+  /* Body: table of contents on the left, content in the middle */
+  .layout { display: grid; grid-template-columns: 225px minmax(0, 1fr); min-height: calc(100vh - 63px); }
+  .toc { position: sticky; top: 63px; align-self: start; height: calc(100vh - 63px); overflow-y: auto; background: var(--nav); border-right: 1px solid var(--border); padding: 14px 8px; }
+  .toc .eyebrow { padding: 0 10px 8px; }
+  .toc a { display: block; padding: 7px 10px; border-radius: var(--radius); color: var(--secondary); text-decoration: none; font-size: 13px; border: 1px solid transparent; }
+  .toc a:hover { background: var(--hover); color: var(--text); }
+  .toc a.current { background: var(--selection); border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: inset 3px 0 var(--accent); color: var(--text); }
+  main { padding: 12px; min-width: 0; }
+  .doc { max-width: 1020px; margin: 0 auto; padding: 24px 28px 80px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+
+  .eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: .16em; font-weight: 700; color: var(--muted); }
+  h1 { font-size: 26px; margin: 6px 0 8px; font-weight: 600; }
+  h2 { font-size: 19px; margin: 40px 0 10px; padding-top: 18px; border-top: 1px solid var(--border); font-weight: 600; scroll-margin-top: 80px; }
+  h3 { font-size: 15px; margin: 22px 0 6px; font-weight: 600; }
+  p, li { color: var(--secondary); }
+  p { max-width: 80ch; }
+  li { margin: 3px 0; }
+  .lead { font-size: 16px; color: var(--text); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--raised); padding: 1px 5px; border-radius: 3px; color: var(--text); }
+  pre { background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
+  pre code { background: none; padding: 0; }
+  .c { color: #64748B; }
+  .k { color: var(--accent); }
+  .s { color: #A7F3D0; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); margin: 10px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--secondary); background: var(--raised); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--row-line); vertical-align: top; color: var(--secondary); }
+  tr:last-child td { border-bottom: 0; }
+  td code { white-space: nowrap; }
+
+  .callout { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--raised); padding: 10px 14px; margin: 12px 0; font-size: 14px; color: var(--secondary); }
+  .callout.warn { border-left-color: var(--warning); }
+  .callout strong { color: var(--text); }
+
+  .stack { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .chip { font-size: 12px; border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; background: var(--raised); color: var(--secondary); }
+
+  /* Region diagram */
+  .regions { display: grid; grid-template-columns: 140px minmax(0, 1fr) 150px; grid-template-rows: 54px 220px; gap: 6px; margin: 14px 0; font-size: 12px; }
+  .regions > div { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; background: var(--raised); color: var(--secondary); }
+  .regions strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+  .regions .hdr { grid-column: 1 / -1; background: var(--header); }
+  .regions .nav { background: var(--nav); }
+  .regions .host { background: var(--bg); display: flex; flex-direction: column; gap: 6px; }
+  .regions .host .app { flex: 1; border: 1px dashed var(--accent); border-radius: var(--radius); padding: 8px; color: var(--muted); }
+  .regions .stat { background: var(--panel); }
+
+  /* Data flow diagram */
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: stretch; margin: 14px 0; }
+  .flow .box { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--raised); font-size: 12px; color: var(--secondary); position: relative; }
+  .flow .box strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+  .flow .box:not(:last-child)::after { content: '→'; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%); color: var(--accent); font-size: 16px; }
+  .flow .split { display: flex; flex-direction: column; gap: 6px; }
+  .flow .split > div { border: 1px dashed var(--border); border-radius: var(--radius); padding: 6px 8px; }
+
+  .apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+  .app-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); padding: 12px; font-size: 13px; }
+  .app-card h3 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .app-card svg { width: 20px; height: 20px; fill: none; stroke: var(--app); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .app-card ul { margin: 6px 0 0; padding-left: 18px; }
+
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 10px 0; }
+  .swatch { display: flex; align-items: center; gap: 10px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; background: var(--inset); color: var(--secondary); }
+  .swatch i { width: 26px; height: 26px; border-radius: 3px; background: var(--c); border: 1px solid #ffffff22; flex-shrink: 0; }
+  .swatch code { display: block; font-size: 11px; background: none; padding: 0; color: var(--muted); }
+
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 10px 0; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc { display: none; }
+    .apps, .flow { grid-template-columns: 1fr; }
+    .flow .box:not(:last-child)::after { content: '↓'; right: 50%; top: auto; bottom: -10px; transform: translate(50%, 50%); }
+    .regions { grid-template-columns: 90px minmax(0, 1fr) 90px; }
+    .crumb { display: none; }
+    .doc { padding: 16px 16px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="left">
+    <div class="brand"><img src="data:image/png;base64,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" alt=""><span>SCOPE</span></div>
+    <span class="sep"></span>
+    <span class="crumb">Reference architecture</span>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Document sections">
+    <button role="tab" id="tab-architecture" aria-controls="architecture" aria-selected="true" data-tab="architecture">Architecture</button>
+    <button role="tab" id="tab-developer-notes" aria-controls="developer-notes" aria-selected="false" data-tab="developer-notes">Developer Notes</button>
+  </nav>
+</header>
+
+<div class="layout">
+  <aside class="toc" aria-label="On this page"><div class="eyebrow">On this page</div><div id="toc-links"></div></aside>
+  <main>
+
+<!-- ============================ ARCHITECTURE ============================ -->
+<article class="doc" id="architecture" role="tabpanel" aria-labelledby="tab-architecture">
+  <div class="eyebrow">SCOPE-UI / scope-shell</div>
+  <h1>SCOPE shell architecture</h1>
+  <p class="lead">SCOPE is a single web application that hosts several independent operator applications. The shell owns the frame: header, application navigation, workspace and status pane. Each application owns only what it draws inside the workspace.</p>
+  <p>The implementation lives in <code>scope-shell/</code> at the repository root. The visual reference is <code>_Architecture/SCOPE-Operator-Standalone-DISCO.html</code> (Command Deck layout, DISCO palette).</p>
+  <div class="stack">
+    <span class="chip">React 19</span><span class="chip">TypeScript 6 (strict)</span><span class="chip">Vite 8</span><span class="chip">React Router 7</span><span class="chip">TanStack Query 5</span><span class="chip">d3-geo + topojson-client</span>
+  </div>
+
+  <h2 id="a-regions">Shell regions</h2>
+  <div class="regions" aria-label="Shell region diagram">
+    <div class="hdr"><strong>Header · 63px</strong>SCOPE brand, "Command Deck / current application", system connection, attention summary</div>
+    <div class="nav"><strong>App navigation</strong>225px docked<br>56px rail<br><br>Scrollable flat list. Status dot per app.</div>
+    <div class="host"><strong>Workspace</strong>Current application title and status, then the application host.<div class="app">Active application<br>(all apps start at load; inactive ones stay mounted and hidden)</div></div>
+    <div class="stat"><strong>Status pane</strong>250px docked<br>48px rail<br><br>Connection, app inventory, active app status, recent activity.</div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Region</th><th>Size</th><th>Owner</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Header</td><td>63px high</td><td>Shell</td><td><code>shell/ScopeShell.tsx</code></td></tr>
+      <tr><td>App navigation</td><td>225px docked, 56px rail</td><td>Shell</td><td><code>shell/AppNav.tsx</code></td></tr>
+      <tr><td>Workspace</td><td>Remaining width, 12px padding, 8px gap</td><td>Shell frame, app content</td><td><code>shell/AppHost.tsx</code></td></tr>
+      <tr><td>Status pane</td><td>250px docked, 48px rail</td><td>Shell (apps publish into it)</td><td><code>shell/StatusPane.tsx</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="a-panes">Collapsible, resizable side panes</h2>
+  <p>The navigation and status panes share one behavior (<code>shell/SidePane.tsx</code>, <code>shell/usePaneState.ts</code>). Each pane is either expanded or collapsed, and it changes on a mouse click.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>State</th><th>Result</th><th>Control</th></tr></thead>
+    <tbody>
+      <tr><td>Expanded</td><td>Full width. Takes space from the workspace. Default for both panes.</td><td>Arrow in the pane header collapses it</td></tr>
+      <tr><td>Collapsed</td><td>Icons only. App icons stay clickable; status badges stay visible.</td><td>Arrow at the top of the rail expands it</td></tr>
+      <tr><td>Expanded, widened</td><td>Wider than the default, up to the pane's maximum.</td><td>Drag the grip on the pane's inner edge; double-click it to reset</td></tr>
+    </tbody>
+  </table></div>
+  <p>Arrows point the way the pane will move: the navigation pane collapses with ◀ and expands with ▶, and the status pane the other way round.</p>
+  <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. Open state and width are saved per browser.</p>
+
+  <h2 id="a-apps">Application model</h2>
+  <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry finds every manifest at build time, so the shell never lists applications by name.</p>
+  <div class="apps">
+    <div class="app-card" style="--app:var(--id-0)">
+      <h3><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 7l3.8 9M17 7l-3.8 9M7.2 6h9.6"/></svg>BLOS</h3>
+      <ul><li>Multicast Groups: create, rename and delete groups (delete only when empty), remove members</li><li>Discovery Channel: assign any unassigned node to any group; Leave removes a node so it can be reassigned</li><li>Network Topology: one cluster per group with members; only members of the same group are linked; right-click a node to leave its group or assign it to one (with confirmation)</li><li>Status: Attention when any node needs attention</li></ul>
+    </div>
+    <div class="app-card" style="--app:var(--id-1)">
+      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.3 3 14.7 0 18M12 3c-3 3.3-3 14.7 0 18"/></svg>Display</h3>
+      <ul><li>Globe: full panel, real country outlines, nodes at their lat/lon, same group links as the BLOS topology</li><li>Drag to rotate, wheel to zoom, overlay rotate/tilt/zoom/reset, Connections and Labels toggles</li><li>Node Inventory: table with Center on globe</li><li>Status: Attention when any node needs attention</li></ul>
+    </div>
+    <div class="app-card" style="--app:var(--id-2)">
+      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Sensor Calibration</h3>
+      <ul><li>Each sensor is Aligned (green) or Out of alignment (yellow), from the API</li><li>Sensor cards select the sensor and show its state</li><li>Applied values shown apart from pending edits</li><li>Read, edit, validate, confirm, apply; Restore Defaults</li><li>Drafts kept per sensor; stale edits rejected by revision</li><li>Status: Attention while any sensor is out of alignment or has an unsaved draft</li></ul>
+    </div>
+  </div>
+
+  <h3>Contract</h3>
+  <p>The contract is deliberately small. The app tells the shell how to list and load it; the shell gives the app three functions. This is the only thing applications import from the shell (<code>src/shell/contracts.ts</code>).</p>
+<pre><code><span class="k">interface</span> ScopeAppManifest {
+  id: string;                 <span class="c">// stable, used in the URL: /apps/&lt;id&gt;</span>
+  name: string;               <span class="c">// label in the navigation</span>
+  order?: number;             <span class="c">// lower comes first; ties sort by name</span>
+  identityColor: string;      <span class="c">// category color for the icon, never a status color</span>
+  icon: ComponentType&lt;{ className?: string }&gt;;
+  load: () =&gt; Promise&lt;{ default: ComponentType&lt;ScopeAppProps&gt; }&gt;;
+}
+
+<span class="k">interface</span> ScopeAppProps { shell: ShellApi }
+
+<span class="k">interface</span> ShellApi {
+  setStatus(status: { level: 'ready' | 'warning' | 'unavailable'; summary: string; details?: Record&lt;string, string | number&gt; }): void;
+  logEvent(text: string): void;
+  confirm(options: { title: string; message: string; confirmLabel?: string }): Promise&lt;boolean&gt;;
+}</code></pre>
+
+  <h3>Lifecycle</h3>
+  <ul>
+    <li>The route <code>/apps/:appId</code> selects the active application. An unknown id shows a message with a link to the first app. Any other path, including <code>/</code>, redirects to the first app.</li>
+    <li>Every registered app starts in the background when SCOPE loads (<code>React.lazy</code> on <code>manifest.load</code>; each app is its own build chunk). Only the active app is visible.</li>
+    <li>Because every app is running, every app's status rolls up from the start: an issue in an app nobody has opened yet (for example a sensor out of alignment) still turns its nav dot, the header pill, the inventory ring and the status pane yellow.</li>
+    <li>Inactive apps stay mounted and hidden. Tabs, camera positions, selections and drafts survive switching.</li>
+    <li>Each app runs inside its own error boundary and Suspense fallback, so a failing app does not take down the shell. A crashed app shows "&lt;name&gt; stopped working" with a <strong>Reload application</strong> button, and in the dev server it retries after every hot update (<code>shell/ErrorBoundary.tsx</code>).</li>
+    <li>Until an app calls <code>setStatus</code> it is counted as Ready everywhere.</li>
+    <li>The shell itself logs "Opened &lt;app&gt;." to Recent activity when the route changes.</li>
+  </ul>
+
+  <h2 id="a-data">Data flow</h2>
+  <p>All data comes from a REST API that returns JSON. Until the API exists, the same calls are answered from local JSON files so the UI always has data.</p>
+  <div class="flow">
+    <div class="box"><strong>Application</strong>Hooks in the app's <code>api.ts</code> (TanStack Query: caching, loading, refetch)</div>
+    <div class="box"><strong>API client</strong><code>api.get / post / put / patch / delete</code> in <code>src/api/client.ts</code></div>
+    <div class="box split"><strong>HTTP /api</strong><div><code>mock</code>: answered by the Vite dev server</div><div><code>live</code>: forwarded to the REST service</div></div>
+    <div class="box split"><strong>Persistence</strong><div><code>mock-api/*.json</code>, read and written on disk</div><div>Backend database</div></div>
+  </div>
+  <ul>
+    <li>The browser always makes real HTTP requests to <code>VITE_API_BASE_URL</code> (default <code>/api</code>). <code>VITE_API_MODE</code> only decides who answers them, so applications never know which mode they are in.</li>
+    <li>In mock mode the dev server acts as the backend. A plain <code>GET</code> returns the JSON file with the same path. Writes go to small handlers that validate input, return the same status codes a real API would, and <strong>save the change to the JSON file</strong>. Data survives reloads and restarts, as it would with a real database.</li>
+    <li>The mock runs only in the dev server. Production builds contain no mock code and need the real API.</li>
+    <li>Data used by several apps goes through shared read-only services in <code>src/shared/api</code>: the node list, and the network connectivity that both the BLOS topology and the Display globe draw. Apps never read each other's data.</li>
+  </ul>
+
+  <h2 id="a-endpoints">REST endpoints</h2>
+  <p>These are the calls the UI makes today. Errors are expected as a non-2xx status with a JSON body <code>{ "message": "..." }</code>; the UI shows the message as is. Status codes below are the ones the mock returns, so the real API should match them.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Method</th><th>Path</th><th>Body</th><th>Returns</th><th>Used by, errors</th></tr></thead>
+    <tbody>
+      <tr><td>GET</td><td><code>/system/status</code></td><td></td><td><code>SystemStatus</code></td><td>Shell header and status pane, polled every 30 s</td></tr>
+      <tr><td>GET</td><td><code>/nodes</code></td><td></td><td><code>NodeRecord[]</code></td><td>BLOS, Display. Each node's <code>status</code> is <code>"ready"</code> or <code>"warning"</code> (attention). Nodes are never unavailable.</td></tr>
+      <tr><td>GET</td><td><code>/blos/groups</code></td><td></td><td><code>MulticastGroup[]</code></td><td>BLOS</td></tr>
+      <tr><td>POST</td><td><code>/blos/groups</code></td><td><code>{ name }</code></td><td>the new group</td><td>BLOS create. 400 for an empty or over-40-character name, 409 for a duplicate (ignoring case)</td></tr>
+      <tr><td>POST</td><td><code>/blos/groups/:groupId/members</code></td><td><code>{ nodeId }</code></td><td>the group</td><td>BLOS assign. 404 unknown group or node, 409 when the node is already in a group</td></tr>
+      <tr><td>DELETE</td><td><code>/blos/groups/:groupId/members/:nodeId</code></td><td></td><td>the group</td><td>BLOS leave. 404 unknown group or node not a member</td></tr>
+      <tr><td>PATCH</td><td><code>/blos/groups/:groupId</code></td><td><code>{ name }</code></td><td>the group</td><td>BLOS rename. 400 invalid name, 404 unknown group, 409 duplicate</td></tr>
+      <tr><td>DELETE</td><td><code>/blos/groups/:groupId</code></td><td></td><td><code>{ id }</code></td><td>BLOS delete. 404 unknown group, 409 while the group has members</td></tr>
+      <tr><td>GET</td><td><code>/network/connectivity</code></td><td></td><td><code>NetworkConnectivity</code></td><td>BLOS topology, Display globe. Links are derived from group membership.</td></tr>
+      <tr><td>GET</td><td><code>/calibration/sensors</code></td><td></td><td><code>Sensor[]</code></td><td>Sensor Calibration</td></tr>
+      <tr><td>POST</td><td><code>/calibration/sensors/:id/read</code></td><td></td><td>the sensor</td><td>Sensor Calibration. Updates <code>lastRead</code>. 404 unknown sensor</td></tr>
+      <tr><td>PUT</td><td><code>/calibration/sensors/:id/alignment</code></td><td><code>{ values, expectedRevision }</code></td><td>the sensor</td><td>Sensor Calibration apply. Increments <code>revision</code> and sets <code>alignmentState</code> to <code>"aligned"</code>. 400 missing or out-of-range values, 404 unknown sensor, 409 when the revision is stale</td></tr>
+      <tr><td>POST</td><td><code>/calibration/sensors/:id/restore</code></td><td></td><td>the sensor</td><td>Sensor Calibration. Copies <code>defaults</code> into <code>values</code> and increments <code>revision</code>; <code>alignmentState</code> is unchanged. 404 unknown sensor</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="a-models">Data models</h2>
+  <p>The TypeScript types are the response contract. The JSON files in <code>scope-shell/mock-api/</code> are working examples of each.</p>
+<pre><code><span class="c">// src/shell/systemApi.ts</span>
+<span class="k">interface</span> SystemStatus { connected: boolean; environment: string; message: string; serverTime: string | null }
+
+<span class="c">// src/shared/api/nodes.ts</span>
+<span class="k">interface</span> NodeRecord { id: string; label: string; lat: number; lon: number; status: <span class="s">'ready'</span> | <span class="s">'warning'</span> }
+<span class="c">// lat/lon are WGS84 degrees; negative longitude is west</span>
+
+<span class="c">// src/apps/blos/api.ts (same shape as NetworkGroup)</span>
+<span class="k">interface</span> MulticastGroup { id: string; name: string; members: string[] }   <span class="c">// members are node ids</span>
+
+<span class="c">// src/shared/api/network.ts</span>
+<span class="k">interface</span> NetworkConnectivity {
+  groups: NetworkGroup[];   <span class="c">// canonical order; a group's color comes from its position here</span>
+  links: { id: string; groupId: string; from: string; to: string }[];
+}
+
+<span class="c">// src/apps/calibration/api.ts</span>
+<span class="k">interface</span> Sensor {
+  id: string; name: string;
+  revision: number;                              <span class="c">// increments on every applied change</span>
+  lastRead: string | null;                       <span class="c">// ISO timestamp</span>
+  alignmentState: <span class="s">'aligned'</span> | <span class="s">'out-of-alignment'</span>;
+  values: Alignment; defaults: Alignment;
+  limits: Alignment;                             <span class="c">// each value must be within ±limit degrees</span>
+}
+<span class="k">type</span> Alignment = { azimuth: number; elevation: number; roll: number };</code></pre>
+  <ul>
+    <li>A node belongs to at most one group. Group order matters: both the topology and the globe color a group by its index in the list.</li>
+    <li>New groups get the next id in the form <code>G01</code>, <code>G02</code>… in the mock. The UI does not depend on that format.</li>
+  </ul>
+
+  <h2 id="a-boundaries">Decoupling rules</h2>
+  <p>These rules keep the shell and the applications independent. <code>npm run check:boundaries</code> enforces them and runs as part of every build.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Code in</th><th>May import</th><th>May not import</th></tr></thead>
+    <tbody>
+      <tr><td><code>src/apps/&lt;app&gt;</code></td><td>Its own folder, <code>src/shared</code>, <code>src/api</code>, <code>shell/contracts.ts</code> (types)</td><td>Any other app; any other shell file</td></tr>
+      <tr><td><code>src/shell</code></td><td><code>apps/registry.ts</code>, <code>src/shared</code>, <code>src/api</code></td><td>Application code</td></tr>
+      <tr><td><code>src/shared</code></td><td><code>src/api</code></td><td>The shell or any app</td></tr>
+    </tbody>
+  </table></div>
+  <p>The checker (<code>scripts/check-boundaries.mjs</code>) reads relative <code>import</code> and <code>export … from</code> statements in <code>src/</code>. It does not check <code>src/api</code>. The mock server there loads every <code>mock/routes.ts</code> through <code>import.meta.glob</code>, which is the one intended exception; nothing else in <code>src/api</code> should refer to apps.</p>
+
+  <h2 id="a-theme">Theme</h2>
+  <p>The DISCO palette is defined once as CSS custom properties in <code>src/theme/disco.css</code>. Category colors identify applications. Status has three levels, always shown with a word or symbol: green means ready, yellow means attention, and red means unavailable (an app or service cannot be reached or cannot load its data, for example when the REST API is down). Nodes and sensors use only ready and attention. Validation errors use the separate <code>--error</code> token.</p>
+  <div class="swatches" id="swatches"></div>
+
+  <h2 id="a-layout">Project layout</h2>
+<pre><code>SCOPE-UI/
+├─ _Architecture/           this document and the DISCO visual reference
+├─ scope-shell/             the application (below)
+└─ design-studio-shell/     earlier design-exploration studio; separate, not used by scope-shell
+
+scope-shell/
+├─ .env, .env.live          API mode, base URL, live proxy target
+├─ index.html               page shell; loads src/main.tsx
+├─ public/                  served as is (favicon)
+├─ mock-api/                JSON files the mock API reads and writes (mock mode's database)
+├─ scripts/
+│  ├─ mockApiPlugin.ts      serves the mock API on /api in the dev server
+│  └─ check-boundaries.mjs  import rules
+└─ src/
+   ├─ main.tsx              React Query, router and shell providers
+   ├─ vite-env.d.ts         types for VITE_ variables
+   ├─ assets/               header logo
+   ├─ api/                  REST client, errors, mock/ (server-side mock API)
+   ├─ shell/                frame, panes, nav, status, host, error boundary, confirm dialog, contract
+   ├─ apps/
+   │  ├─ registry.ts        finds apps/*/manifest.ts
+   │  ├─ blos/              groups, discovery, topology/
+   │  ├─ display/           globe/ (isolated component), inventory
+   │  └─ calibration/
+   ├─ shared/               api/ (nodes, network), mock/, ui/, status.ts, groupColors.ts
+   └─ theme/                disco.css, base.css, shell.css</code></pre>
+</article>
+
+<!-- ============================ DEVELOPER NOTES ============================ -->
+<article class="doc" id="developer-notes" role="tabpanel" aria-labelledby="tab-developer-notes" hidden>
+  <div class="eyebrow">SCOPE-UI / scope-shell</div>
+  <h1>Developer notes</h1>
+  <p class="lead">How to run, extend and integrate the SCOPE shell. These are the parts expected to change over time.</p>
+
+  <h2 id="d-prereqs">Prerequisites</h2>
+  <p>Install these once per machine. Everything else, including Vite and TypeScript, is installed per project by <code>npm install</code>, so no global packages are needed.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tool</th><th>Version</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Node.js</strong></td><td>22.12 or later (current LTS recommended). Developed on Node 26.8.</td><td>Runs the dev server, the mock API, the type check and the build. Vite 8 needs Node 20.19+ or 22.12+; the project asks for 22.12+ because Node 20 is end of life and is not tested. <code>package.json</code> declares <code>"engines": { "node": "&gt;=22.12.0" }</code>, so npm warns on an older version. Download from <a href="https://nodejs.org">nodejs.org</a>, or use a version manager such as nvm-windows, fnm or Volta.</td></tr>
+      <tr><td><strong>npm</strong></td><td>Comes with Node (npm 10 or later). Developed on npm 11.</td><td>Installs the dependencies listed in <code>package-lock.json</code>. Use <code>npm ci</code> for a clean, exact install.</td></tr>
+      <tr><td><strong>Git</strong></td><td>Any recent version</td><td>Cloning the repository, and resetting the mock data with <code>git checkout -- mock-api</code>.</td></tr>
+      <tr><td><strong>Web browser</strong></td><td>Current Microsoft Edge or Google Chrome (Firefox and Safari also work)</td><td>The UI uses modern browser features: <code>&lt;dialog&gt;</code>, CSS <code>color-mix()</code>, <code>ResizeObserver</code> and ES2022 JavaScript. Older browsers are not supported.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Also needed</h3>
+  <ul>
+    <li><strong>Access to the npm registry</strong> (or your organization's npm mirror) the first time you run <code>npm install</code>. After that the app runs offline: fonts, the globe's country outlines and all scripts are local, and nothing is loaded from a CDN.</li>
+    <li><strong>Port 5173</strong> for the dev server (set in <code>vite.config.ts</code>). If it is taken, Vite uses the next free port and prints it.</li>
+    <li><strong>For live mode only:</strong> a reachable SCOPE REST service. Set its address in <code>VITE_API_PROXY_TARGET</code> in <code>.env.live</code> (see <a href="#d-live">Connecting the real API</a>).</li>
+  </ul>
+  <h3>Optional</h3>
+  <ul>
+    <li>An editor with TypeScript support, such as Visual Studio Code. The project needs no editor plugins to build.</li>
+    <li>The UI font is Segoe UI, which comes with Windows. On macOS and Linux the browser's system font is used instead, so spacing may differ slightly.</li>
+  </ul>
+  <p>Check your setup with <code>node -v</code> (22.12 or later), <code>npm -v</code> and <code>git --version</code>.</p>
+
+  <h2 id="d-start">Getting started</h2>
+<pre><code>cd scope-shell
+npm install            <span class="c"># or npm ci for an exact, clean install</span>
+npm run dev            <span class="c"># http://localhost:5173, mock API on /api backed by mock-api/*.json</span>
+npm run dev:live       <span class="c"># same app, calls the real API (uses .env.live)</span>
+npm run check          <span class="c"># typecheck + check:boundaries</span>
+npm run typecheck      <span class="c"># tsc --noEmit only</span>
+npm run check:boundaries  <span class="c"># import rules only</span>
+npm run build          <span class="c"># check + production build into dist/</span>
+npm run preview        <span class="c"># serve the production build (no mock; needs a real API)</span></code></pre>
+  <div class="callout warn"><strong>No automated tests or linter yet.</strong> <code>npm run check</code> is the only gate. Check UI changes by hand in the browser, and see <a href="#d-checks">Checks before merging</a>.</div>
+
+  <h2 id="d-build">Build and deployment</h2>
+  <ul>
+    <li><code>npm run build</code> writes static files to <code>dist/</code> (ignored by git). Each application, and its CSS, is a separate chunk loaded at startup.</li>
+    <li>The app uses client-side routing (<code>/apps/&lt;id&gt;</code>). Whatever server hosts <code>dist/</code> must return <code>index.html</code> for unknown paths.</li>
+    <li><code>VITE_</code> variables are compiled into the bundle. Changing <code>VITE_API_BASE_URL</code> for a deployment means rebuilding with the new value (for example in a <code>.env.production.local</code>).</li>
+    <li>Production builds contain no mock code. Serve the REST API at <code>/api</code> on the same origin, or point <code>VITE_API_BASE_URL</code> at it and enable CORS.</li>
+    <li>The build is served from the site root. To host it under a sub-path, set Vite's <code>base</code> option and the router's <code>basename</code> together.</li>
+  </ul>
+
+  <h2 id="d-dev-behavior">Development behavior to know about</h2>
+  <ul>
+    <li><strong>React StrictMode is on</strong> (<code>src/main.tsx</code>). In development, components mount, unmount and mount again, so every effect runs twice. Effects must be safe to repeat and must clean up after themselves. Production runs them once.</li>
+    <li><strong>Hot updates keep app state.</strong> Editing a component updates it in place. A crashed app retries after the next hot update, so fixing the code usually clears the error screen without a reload.</li>
+    <li><strong>Mock data persists.</strong> Clicking around in mock mode changes the files in <code>mock-api/</code>. Check <code>git status</code> before committing.</li>
+  </ul>
+
+  <h2 id="d-add-app">Adding an application</h2>
+  <ol class="steps">
+    <li><strong>Create the folder</strong> <code>src/apps/&lt;id&gt;/</code>. Keep everything the app needs inside it.</li>
+    <li><strong>Add an icon</strong> in <code>icon.tsx</code>: a 24×24 outline SVG that accepts <code>className</code>. Use <code>stroke="currentColor"</code> via the shared <code>.icon</code> class so the nav can color it.</li>
+    <li><strong>Add the manifest</strong> in <code>manifest.ts</code>:
+<pre><code><span class="k">import type</span> { ScopeAppManifest } <span class="k">from</span> <span class="s">'../../shell/contracts'</span>;
+<span class="k">import</span> { MyIcon } <span class="k">from</span> <span class="s">'./icon'</span>;
+
+<span class="k">const</span> manifest: ScopeAppManifest = {
+  id: <span class="s">'my-app'</span>,              <span class="c">// never change once released: it is in URLs</span>
+  name: <span class="s">'My App'</span>,
+  order: 40,                   <span class="c">// BLOS 10, Display 20, Calibration 30</span>
+  identityColor: <span class="s">'#49E2CD'</span>,
+  icon: MyIcon,
+  load: () =&gt; <span class="k">import</span>(<span class="s">'./MyApp'</span>),
+};
+<span class="k">export default</span> manifest;</code></pre></li>
+    <li><strong>Write the root component</strong> <code>MyApp.tsx</code> with a default export:
+<pre><code><span class="k">export default function</span> MyApp({ shell }: ScopeAppProps) {
+  <span class="k">return</span> (
+    &lt;div className=<span class="s">"app-root"</span>&gt;
+      &lt;Tabs items={...} value={tab} onChange={setTab} /&gt;
+      &lt;div className=<span class="s">"tab-panel scroll"</span> hidden={tab !== <span class="s">'list'</span>}&gt;
+        &lt;div className=<span class="s">"app-body"</span>&gt;...&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre></li>
+    <li><strong>Publish a status</strong> with <code>shell.setStatus</code> once data loads, and <code>'unavailable'</code> when it fails (see <a href="#d-shell-api">Talking to the shell</a>). An app that never calls it is shown as Ready.</li>
+    <li><strong>Add its API calls</strong> in <code>api.ts</code>, its data files under <code>mock-api/&lt;id&gt;/</code>, and a <code>mock/routes.ts</code> if it writes data (see below).</li>
+    <li><strong>Update the docs</strong>: the endpoint table here and in <code>scope-shell/README.md</code>, the app card on the Architecture tab, and the <code>order</code> list in the manifest example.</li>
+    <li>Run <code>npm run check</code>. The app appears in the navigation with no shell changes.</li>
+  </ol>
+  <ul>
+    <li>The registry throws at startup if two manifests use the same <code>id</code>.</li>
+    <li>Apps without an <code>order</code> sort after the numbered ones (they are treated as 999), then by name.</li>
+    <li>Use <code>--id-3</code> (<code>#49E2CD</code>) for the fourth app. The palette has four identity colors; a fifth app needs a new token in <code>disco.css</code> that stays clear of the status colors.</li>
+    <li>An app with no tabs, like Sensor Calibration, uses one <code>.tab-panel.scroll</code> directly under <code>.app-root</code>.</li>
+  </ul>
+  <div class="callout"><strong>Removing an application</strong> is deleting its folder (and its <code>mock-api/&lt;id&gt;</code> data). Nothing else refers to it.</div>
+
+  <h2 id="d-shell-api">Talking to the shell</h2>
+  <p>The <code>shell</code> prop is the only connection to the shell. The object is stable for the life of the app, so it is safe in effect dependency lists.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Call</th><th>Use it for</th></tr></thead>
+    <tbody>
+      <tr><td><code>shell.setStatus({ level, summary, details })</code></td><td>Drives the status dot in the nav, the pill above the app, the inventory ring and the Active application card. Call it from an effect whenever the underlying data changes. Identical repeat calls are ignored.</td></tr>
+      <tr><td><code>shell.logEvent(text)</code></td><td>One line in Recent activity. Prefix with the app name, e.g. <code>"BLOS: N07 joined Group 01."</code> The shell keeps the last 50 events in memory and shows the newest 8. Events are not saved across reloads.</td></tr>
+      <tr><td><code>await shell.confirm({ title, message, confirmLabel })</code></td><td>The shell's modal confirmation. Resolves <code>true</code> or <code>false</code>; Escape counts as Cancel. Use it before destructive or applied changes. Only one confirmation can be open at a time: don't call it again before the first one settles, or the first promise never resolves.</td></tr>
+    </tbody>
+  </table></div>
+<pre><code>useEffect(() =&gt; {
+  <span class="k">if</span> (!data) <span class="k">return</span>;
+  shell.setStatus({
+    level: data.some((x) =&gt; x.status !== <span class="s">'ready'</span>) ? <span class="s">'warning'</span> : <span class="s">'ready'</span>,
+    summary: <span class="s">`${data.length} items`</span>,
+    details: { Items: data.length },
+  });
+}, [shell, data]);</code></pre>
+  <p>There are three levels: <code>'ready'</code> (green), <code>'warning'</code> (yellow, shown as Attention) and <code>'unavailable'</code> (red). Use <code>'unavailable'</code> when the app cannot reach the API or load its data, with a summary that says what failed. It shows red in the nav, the pill above the app, the header and the inventory ring. Use <code>'warning'</code> for conditions in the data, such as a node needing attention or a sensor out of alignment.</p>
+  <p>The shell also shows the REST API itself: when <code>GET /system/status</code> fails, the header and the Connection card say <strong>API unreachable</strong> in red. When it succeeds with <code>"connected": false</code>, as the mock file does, they say <strong>No system connection</strong>.</p>
+  <p>The header pill counts apps that are not Ready and turns red if any is unavailable. Status is compared as JSON, so build <code>details</code> in a stable key order to avoid needless updates.</p>
+  <div class="callout"><strong>Changing the contract.</strong> <code>contracts.ts</code> is imported by every app. Prefer adding optional fields and new <code>ShellApi</code> functions over changing existing ones, and update the contract block on the Architecture tab when you do.</div>
+
+  <h2 id="d-api">Calling the API</h2>
+  <p>Put every endpoint an app uses in its <code>api.ts</code> as a TanStack Query hook. Components call hooks, never <code>fetch</code>.</p>
+<pre><code><span class="c">// src/apps/my-app/api.ts</span>
+<span class="k">export function</span> useItems() {
+  <span class="k">return</span> useQuery({ queryKey: [<span class="s">'my-app'</span>, <span class="s">'items'</span>], queryFn: () =&gt; api.get&lt;Item[]&gt;(<span class="s">'/my-app/items'</span>) });
+}
+
+<span class="k">export function</span> useCreateItem() {
+  <span class="k">const</span> qc = useQueryClient();
+  <span class="k">return</span> useMutation({
+    mutationFn: (body: { name: string }) =&gt; api.post&lt;Item&gt;(<span class="s">'/my-app/items'</span>, body),
+    onSuccess: () =&gt; qc.invalidateQueries({ queryKey: [<span class="s">'my-app'</span>, <span class="s">'items'</span>] }),
+  });
+}</code></pre>
+  <ul>
+    <li>Start query keys with the app id so apps never clash in the shared cache.</li>
+    <li>After a write, either invalidate the list (BLOS does this) or put the returned record into the cache with <code>setQueryData</code> (Sensor Calibration does this).</li>
+    <li>Failed calls throw <code>ApiError</code> with <code>status</code> and <code>message</code>. Show <code>errorMessage(e)</code> from <code>src/api/errors.ts</code>.</li>
+    <li>The client sends and expects JSON. An empty response body (for example a <code>204</code>) resolves to <code>null</code>; a body that is not JSON throws <code>ApiError</code>. There are no request timeouts or cancellation yet.</li>
+    <li>Path parameters are inserted as is (<code>`/blos/groups/${id}`</code>). Wrap ids in <code>encodeURIComponent</code> if they can contain <code>/</code>, <code>?</code> or spaces.</li>
+    <li>Wrap data-dependent UI in <code>&lt;QueryGate&gt;</code> from <code>src/shared/ui</code> for the loading and error states.</li>
+    <li>Default query settings (30 s stale time, one retry, no refetch on focus) are in <code>src/main.tsx</code>.</li>
+  </ul>
+
+  <h2 id="d-mock">Mock API and data files</h2>
+  <p>In mock mode the Vite dev server is the backend. <code>scripts/mockApiPlugin.ts</code> sends every <code>/api</code> request to <code>src/api/mock/server.ts</code>, which runs in Node and uses the JSON files in <code>scope-shell/mock-api/</code> as its database.</p>
+  <ul>
+    <li><strong>Reads:</strong> add <code>mock-api/&lt;path&gt;.json</code>. <code>GET /my-app/items</code> returns <code>mock-api/my-app/items.json</code> with no code needed.</li>
+    <li><strong>Writes and computed reads:</strong> export <code>routes</code> from <code>src/apps/&lt;id&gt;/mock/routes.ts</code>. They are picked up automatically. Routes are checked before files, so a route can also replace a plain <code>GET</code>.</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Request</th><th>Mock response</th></tr></thead>
+    <tbody>
+      <tr><td>Matches a route, handler returns</td><td><code>200</code> with the returned value as JSON (<code>null</code> if it returns nothing). The mock never sends 201 or 204.</td></tr>
+      <tr><td>Handler throws <code>ApiError(status, message)</code></td><td>That status with <code>{ message }</code></td></tr>
+      <tr><td>Handler throws anything else</td><td><code>500</code> with <code>{ message }</code></td></tr>
+      <tr><td><code>GET</code> with no route</td><td>The file <code>mock-api/&lt;path&gt;.json</code>, or <code>404</code> if it does not exist</td></tr>
+      <tr><td>Other method with no route</td><td><code>404</code> "No mock route for …"</td></tr>
+      <tr><td>Body is not valid JSON</td><td><code>400</code></td></tr>
+      <tr><td>Path tries to leave <code>mock-api/</code> (<code>..</code>)</td><td><code>400</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Route paths use <code>:name</code> segments (<code>/blos/groups/:groupId</code>); values arrive URL-decoded in <code>params</code>. Query strings are ignored. Every response has <code>Cache-Control: no-store</code>.</p>
+<pre><code><span class="k">export const</span> routes: MockRoute[] = [{
+  method: <span class="s">'POST'</span>,
+  path: <span class="s">'/my-app/items'</span>,
+  <span class="k">async</span> handle({ body, db }) {
+    <span class="k">const</span> items = <span class="k">await</span> db.read&lt;Item[]&gt;(<span class="s">'my-app/items'</span>);
+    <span class="k">if</span> (!body?.name) <span class="k">throw new</span> ApiError(400, <span class="s">'Name is required.'</span>);
+    <span class="k">const</span> item = { id: crypto.randomUUID(), name: body.name };
+    <span class="k">await</span> db.write(<span class="s">'my-app/items'</span>, [...items, item]);   <span class="c">// saved to mock-api/my-app/items.json</span>
+    <span class="k">return</span> item;
+  },
+}];</code></pre>
+  <ul>
+    <li><strong>Writes are saved to disk.</strong> <code>db.write</code> rewrites the JSON file, so changes survive page reloads and dev-server restarts, like a real backend. Requests are handled one at a time, and each file is written to a temporary file and then renamed, so a file is never left half written.</li>
+    <li>Reset the sample data with <code>git checkout -- mock-api</code>. Don't commit data changed by test clicks unless you mean to change the seed data.</li>
+    <li>Saving a data file does not reload the page (the folder is excluded from Vite's file watcher). Edits to route code apply on the next request without a restart.</li>
+    <li>Mock responses wait 120–300 ms, so loading states are visible during development.</li>
+    <li>Make mock handlers validate and fail the way the real API will (400, 404, 409). The UI's error handling is only as good as what the mock exercises.</li>
+    <li>The JSON files double as the response contract for the backend team. Keep them in step with the real API.</li>
+  </ul>
+
+  <h2 id="d-live">Connecting the real API</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Variable</th><th>File</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>VITE_API_MODE</code></td><td><code>.env</code>, <code>.env.live</code></td><td><code>mock</code> (default) or <code>live</code></td></tr>
+      <tr><td><code>VITE_API_BASE_URL</code></td><td><code>.env</code>, <code>.env.live</code></td><td>Prefix for every call, in both modes. Default <code>/api</code>. In mock mode the mock answers under this prefix; in live mode the proxy forwards it.</td></tr>
+      <tr><td><code>VITE_API_PROXY_TARGET</code></td><td><code>.env.live</code></td><td>Dev server only: where <code>/api</code> is forwarded, so the browser sees same-origin requests. If it is empty in live mode, nothing is forwarded and calls fail.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><code>.env</code> and <code>.env.live</code> are committed and hold shared defaults. Keep machine-specific values in <code>.env.local</code> or <code>.env.live.local</code> (ignored by git).</li>
+    <li>A new variable must start with <code>VITE_</code> to reach the browser, and should be declared in <code>src/vite-env.d.ts</code> so it is typed. <code>VITE_API_PROXY_TARGET</code> is read only by <code>vite.config.ts</code>.</li>
+    <li>In production, serve the API under the same origin at <code>/api</code>, or set <code>VITE_API_BASE_URL</code> to the full URL and enable CORS on the API.</li>
+    <li>There is no authentication yet. When it is added, put it in <code>httpTransport</code> in <code>src/api/client.ts</code> (headers, token refresh, 401 handling) so applications do not change.</li>
+    <li><code>GET /system/status</code> is polled every 30 seconds and drives the header's connection label and the status pane's Connection card.</li>
+  </ul>
+
+  <h2 id="d-shared">Sharing data between applications</h2>
+  <p>Applications must not import each other. When two apps need the same data, add a read-only service to <code>src/shared/api/</code> (see <code>nodes.ts</code> and <code>network.ts</code>). Both apps then read the same cached query. Writes stay in the app that owns the data.</p>
+  <ul>
+    <li>When a write in one app changes shared data, invalidate the shared query key too. BLOS group changes invalidate <code>networkKeys.connectivity</code>, so the globe redraws its links even while Display is hidden.</li>
+    <li>Mock handlers for shared endpoints go in <code>src/shared/mock/routes.ts</code>.</li>
+    <li>Colors that mean the same thing across apps belong in <code>src/shared</code>. Group colors come from <code>src/shared/groupColors.ts</code>, so a group has the same color on the topology and the globe. A group's color is picked by its position in the group list from four colors, so the fifth group repeats the first color, and deleting a group can shift the colors of the groups after it.</li>
+  </ul>
+
+  <h2 id="d-styling">Styling</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>File</th><th>Contains</th><th>Change it to…</th></tr></thead>
+    <tbody>
+      <tr><td><code>src/theme/disco.css</code></td><td>Color, size and spacing tokens on <code>:root</code></td><td>Re-theme the whole app or adjust pane widths, header height, radius</td></tr>
+      <tr><td><code>src/theme/base.css</code></td><td>Buttons, inputs, tables, tabs, status tags, overlays, dialog, app layout classes</td><td>Change how shared controls look everywhere</td></tr>
+      <tr><td><code>src/theme/shell.css</code></td><td>Header, side panes, nav, workspace, status pane</td><td>Change the frame</td></tr>
+      <tr><td><code>src/apps/&lt;id&gt;/*.css</code></td><td>Styles only that app uses</td><td>Style one app. Loaded with the app's chunk.</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Use the tokens (<code>var(--border)</code>, <code>var(--raised)</code>, <code>var(--accent)</code>…) instead of hard-coded colors, so a future theme change reaches every app.</li>
+    <li>Status colors are for state only, and always next to a word or symbol. There are three: ready (green), attention (yellow) and unavailable (red). Identity colors (<code>--id-0</code> to <code>--id-3</code>) are for telling apps apart, never for severity.</li>
+    <li>App CSS is global once loaded. Prefix app-specific class names (e.g. <code>.topology-…</code>, <code>.globe-…</code>) to avoid collisions.</li>
+    <li>To support a second theme later, redefine the tokens under a selector such as <code>:root[data-theme="light"]</code> and switch the attribute on <code>&lt;html&gt;</code>. No component changes are needed if apps use tokens.</li>
+  </ul>
+  <h3>Shared classes</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Class</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td><code>.app-root</code></td><td>Root of every app. Column layout that fills the host.</td></tr>
+      <tr><td><code>.tab-panel</code> / <code>.tab-panel.scroll</code></td><td>Area under the tabs that fills the rest. Add <code>scroll</code> for forms and tables; leave it off for full-panel views.</td></tr>
+      <tr><td><code>.app-body</code></td><td>Padded column for forms and tables.</td></tr>
+      <tr><td><code>.btn</code>, <code>.btn.primary</code>, <code>.btn.small</code></td><td>Buttons. One primary action per area.</td></tr>
+      <tr><td><code>.table-wrap</code>, <code>tr.selectable</code>, <code>tr.selected</code></td><td>Scrolling table container and row selection.</td></tr>
+      <tr><td><code>.summary</code>, <code>.note</code>, <code>.error-text</code></td><td>Summary bar, small help text, inline error.</td></tr>
+      <tr><td><code>.overlay .overlay-top-right</code> (and other corners), <code>.overlay-group</code>, <code>.overlay-card</code>, <code>.overlay-hint</code></td><td>Floating controls and info cards on full-panel views.</td></tr>
+      <tr><td><code>&lt;StatusTag&gt;</code>, <code>&lt;Tabs&gt;</code>, <code>&lt;QueryGate&gt;</code></td><td>React pieces in <code>src/shared/ui</code>. <code>StatusTag</code> shows a colored dot and the status word (or your text). <code>QueryGate</code> shows Loading…, or the error with a Retry button when you pass <code>onRetry</code>.</td></tr>
+      <tr><td><code>&lt;OverlayControls position&gt;</code></td><td>Wrapper that renders <code>.overlay .overlay-&lt;corner&gt;</code>. The current apps write the classes by hand; either is fine.</td></tr>
+      <tr><td><code>&lt;ContextMenu&gt;</code>, <code>&lt;ContextMenuItem&gt;</code>, <code>&lt;ContextMenuLabel&gt;</code>, <code>&lt;ContextMenuNote&gt;</code></td><td>Right-click menu placed at the pointer (<code>src/shared/ui/ContextMenu.tsx</code>). Stays on screen near edges and closes on an outside click, scroll wheel, resize, window blur or Escape. BLOS uses it on topology nodes. Ask for confirmation with <code>shell.confirm</code> before any change it triggers.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="d-patterns">Layout patterns</h2>
+  <h3>Full-panel views</h3>
+  <p>The globe and the topology fill their tab. Put the view inside a <code>.tab-panel</code> without <code>scroll</code>, give the view <code>position: absolute; inset: 0</code>, and place controls in <code>.overlay</code> corners. Attach the wheel listener natively with <code>{ passive: false }</code> so <code>preventDefault()</code> stops the page from scrolling (see <code>Globe.tsx</code>).</p>
+  <h3>Click versus drag</h3>
+  <p>Both full-panel views only capture the pointer after it moves more than 3px, and ignore a click within 200 ms of a drag ending. Without this, clicking a node would either never register or would fire at the end of every drag.</p>
+  <h3>Tabs</h3>
+  <p>Keep every tab's panel mounted and hide inactive ones with the <code>hidden</code> attribute. That preserves scroll position, camera and form state when switching tabs, the same way the shell preserves whole apps.</p>
+
+  <h2 id="d-mounted">Apps stay mounted</h2>
+  <div class="callout warn"><strong>Hidden apps keep running.</strong> Every app starts when SCOPE loads and is hidden rather than unmounted while inactive. Timers, polling and animations keep going while another app is on screen.</div>
+  <ul>
+    <li>Stop expensive work while hidden. A hidden element reports zero size, which is a simple check (the globe skips drawing when its container is 0×0).</li>
+    <li>Use React Query's <code>refetchInterval</code> instead of hand-written timers where possible.</li>
+    <li>Cleanup still matters: return a cleanup function from every effect that adds a listener or timer.</li>
+  </ul>
+
+  <h2 id="d-globe">Replacing the globe</h2>
+  <p><code>src/apps/display/globe/</code> is a placeholder geospatial view. It depends only on <code>d3-geo</code>, <code>topojson-client</code> and the Natural Earth 1:110m country outlines in <code>globe/data/</code> (world-atlas, ISC license, included). It uses no SCOPE types.</p>
+<pre><code><span class="k">interface</span> GlobeProps {
+  markers: { id; lat; lon; label?; color }[];
+  arcs?: { id; from: { lat, lon }; to: { lat, lon }; color; dashed? }[];
+  selectedId?: string | null;
+  onSelect?: (id: string) =&gt; void;
+  showArcs?: boolean;
+  showLabels?: boolean;
+  initialView?: { lat; lon; zoom };   <span class="c">// also the Reset target</span>
+  focus?: { lat; lon } | null;        <span class="c">// pass a new object to fly the camera there</span>
+}</code></pre>
+  <p>Zoom runs from 0.8× to 14× (1× fits the globe in the panel), and the camera's latitude is held between −85° and 85°. Display opens it at 30.5°, −86°, 4.2× (<code>INITIAL_VIEW</code> in <code>DisplayApp.tsx</code>), which frames the sample nodes on the US Gulf coast.</p>
+  <p>To swap in a real engine, write a component with the same props and change the one import in <code>DisplayApp.tsx</code>. Coordinates are WGS84 degrees, negative longitude is west. Higher-detail outlines (50m, 10m) are available in the same world-atlas package if the placeholder needs more detail.</p>
+
+  <h2 id="d-topology">Topology view</h2>
+  <p>Connectivity is group membership. <code>GET /network/connectivity</code> returns the links: every member of a group is linked to every other member of the same group. Ungrouped nodes have no links, and groups never link to each other. The BLOS topology and the Display globe both draw this response in the group's color, so they always show the same connections. To change the rule, change the backend (the mock version is in <code>src/shared/mock/routes.ts</code>); neither view needs to change.</p>
+  <p><code>src/apps/blos/topology/TopologyView.tsx</code> draws each group that has members as its own cluster in a grid (empty groups are not drawn), with ungrouped nodes in an "Unassigned" cluster. Each ring is sized from its member count and label widths so neighbors stay at least 190 units apart; labels on the top part of a ring sit above the node. Clusters are 110 units apart, and the canvas grows to fit and is scaled to the panel. Spacing constants are at the top of the file. Zoom is 0.5× to 4× around the pointer, and Reset restores 1× and the original position. The view draws whatever <code>links</code> it is given; <code>BlosApp.tsx</code> maps the connectivity response into its props and assigns colors. The layout is recomputed on every render, which is fine at this size. For large groups, replace <code>layout()</code> with server positions or a force layout; the rest of the component does not change.</p>
+
+  <h2 id="d-panes">Pane state</h2>
+  <p>Pane state is stored in <code>localStorage</code> under <code>scope.shell.pane.nav</code> and <code>scope.shell.pane.status</code>. Clear those keys to reset a user's layout. Each key holds <code>{ "open": true | false, "width": number | null }</code>, where <code>null</code> means the default width. If storage is unavailable the panes start expanded and work for the session. Default and maximum widths are <code>NAV_SIZING</code> and <code>STATUS_SIZING</code> in <code>src/shell/ScopeShell.tsx</code>; the shell sets <code>--nav-w</code> and <code>--status-w</code> from them on the <code>.shell</code> element. Collapsed rail widths come from <code>--rail-w</code> and <code>--status-rail-w</code> in <code>disco.css</code>.</p>
+
+  <h2 id="d-checks">Checks before merging</h2>
+  <ul>
+    <li><code>npm run check</code> must pass: strict TypeScript (including no unused locals or parameters) and the boundary rules. <code>npm run build</code> should also pass.</li>
+    <li>If the boundary check fails, move the shared piece into <code>src/shared</code> instead of importing across apps.</li>
+    <li>Check the change in the browser in mock mode: the app you touched, switching between apps, both panes collapsed and widened, and an API failure (stop the dev server or point live mode at nothing) showing red rather than crashing.</li>
+    <li>Reset or review <code>mock-api/</code> so test clicks are not committed as seed data.</li>
+    <li>New or changed endpoints: update the endpoint table and data models on the Architecture tab, the table in <code>scope-shell/README.md</code>, and the JSON fixtures.</li>
+    <li>Changed behavior that a developer or operator would notice: update this document and the README in the same change.</li>
+  </ul>
+
+  <h2 id="d-placeholders">Known placeholders</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Today</th><th>Expected change</th></tr></thead>
+    <tbody>
+      <tr><td>Data</td><td>Fictional records in <code>mock-api/</code>, saved by the dev-server mock</td><td>Real REST API via <code>VITE_API_MODE=live</code></td></tr>
+      <tr><td>Globe</td><td>SVG orthographic sketch</td><td>Replace with a real geospatial engine behind <code>GlobeProps</code></td></tr>
+      <tr><td>Topology layout</td><td>Grid of group clusters</td><td>Server positions or a force layout</td></tr>
+      <tr><td>Authentication</td><td>None</td><td>Added in the HTTP transport</td></tr>
+      <tr><td>System status</td><td>Static mock file with <code>"connected": false</code>, so the header reads "No system connection"</td><td>Real health endpoint</td></tr>
+      <tr><td>Tests and linting</td><td>None. Type check and boundary check only.</td><td>Unit tests for API hooks and mock routes, and a linter, run by <code>npm run check</code></td></tr>
+      <tr><td>Error reporting</td><td>App crashes go to the browser console</td><td>Send them to a logging service from <code>shell/ErrorBoundary.tsx</code></td></tr>
+      <tr><td>Themes</td><td>DISCO dark only</td><td>More themes by redefining the tokens (see <a href="#d-styling">Styling</a>)</td></tr>
+      <tr><td>Sensor alignment state</td><td>Stored in <code>mock-api/calibration/sensors.json</code>. Set a sensor to <code>"out-of-alignment"</code> there to simulate drift.</td><td>Reported by the sensor hardware through the backend</td></tr>
+    </tbody>
+  </table></div>
+</article>
+
+  </main>
+</div>
+
+<script>
+(() => {
+  const tokens = [
+    ['bg / header / workspace', '#0F172A'], ['nav / panel', '#020617'], ['raised', '#1F2937'], ['inset', '#0B1220'],
+    ['border', '#334155'], ['text', '#E5E7EB'], ['secondary', '#CBD5E1'], ['muted', '#94A3B8'],
+    ['accent', '#93C5FD'], ['accent-strong', '#BFDBFE'], ['hover', '#374151'], ['pressed', '#111827'], ['selection', '#164E63'],
+    ['disabled', '#475569'], ['row-line', '#1E293B'],
+    ['ready', '#00D96C'], ['warning (attention)', '#FFD000'], ['unavailable', '#F23545'], ['error (validation)', '#F23545'], ['error-text', '#FF9AA4'],
+    ['BLOS (--id-0)', '#38E8F2'], ['Display (--id-1)', '#82B2FF'], ['Calibration (--id-2)', '#CEACFF'], ['next app (--id-3)', '#49E2CD'],
+  ];
+  document.getElementById('swatches').innerHTML = tokens.map(([n, c]) => `<div class="swatch"><i style="--c:${c}"></i><span>${n}<code>${c}</code></span></div>`).join('');
+
+  const tabs = [...document.querySelectorAll('[data-tab]')];
+  const toc = document.getElementById('toc-links');
+  let current = null;
+
+  function buildToc(panel) {
+    toc.innerHTML = [...panel.querySelectorAll('h2[id]')].map((h) => `<a href="#${h.id}" data-target="${h.id}">${h.textContent}</a>`).join('');
+  }
+
+  function show(id, scrollTo) {
+    const panel = document.getElementById(id);
+    if (!panel) return;
+    current = id;
+    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.tab === id));
+    for (const t of tabs) document.getElementById(t.dataset.tab).hidden = t.dataset.tab !== id;
+    buildToc(panel);
+    if (scrollTo) document.getElementById(scrollTo)?.scrollIntoView();
+    else window.scrollTo(0, 0);
+    highlight();
+  }
+
+  function highlight() {
+    const links = [...toc.querySelectorAll('a')];
+    let active = links[0];
+    for (const a of links) {
+      const h = document.getElementById(a.dataset.target);
+      if (h && h.getBoundingClientRect().top < 120) active = a;
+    }
+    links.forEach((a) => a.classList.toggle('current', a === active));
+  }
+
+  function fromHash() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (hash === 'architecture' || hash === 'developer-notes') return show(hash);
+    const target = hash ? document.getElementById(hash) : null;
+    const panel = target?.closest('[role="tabpanel"]');
+    show(panel ? panel.id : 'architecture', panel ? hash : null);
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => { history.replaceState(null, '', '#' + t.dataset.tab); show(t.dataset.tab); }));
+  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('scroll', highlight, { passive: true });
+  fromHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "connected": false,
+  "environment": "Local mock",
+  "message": "No system connection. The dev server is answering /api from the JSON files in mock-api/.",
+  "serverTime": null
+}

@@ -1,0 +1,12 @@
+[
+  { "id": "N01", "label": "West Gulf A",      "lat": 30.8, "lon": -92.4, "status": "ready" },
+  { "id": "N02", "label": "Inland West",      "lat": 32.5, "lon": -90.2, "status": "ready" },
+  { "id": "N03", "label": "Delta Sample",     "lat": 29.2, "lon": -90.0, "status": "ready" },
+  { "id": "N04", "label": "Central Gulf",     "lat": 31.2, "lon": -86.9, "status": "ready" },
+  { "id": "N05", "label": "Inland East",      "lat": 33.0, "lon": -84.6, "status": "ready" },
+  { "id": "N06", "label": "Eastern Gulf",     "lat": 30.5, "lon": -83.1, "status": "ready" },
+  { "id": "N07", "label": "Gulf Offshore A",  "lat": 28.1, "lon": -85.7, "status": "ready" },
+  { "id": "N08", "label": "Gulf Offshore B",  "lat": 26.8, "lon": -88.4, "status": "ready" },
+  { "id": "N09", "label": "Atlantic Sample",  "lat": 29.4, "lon": -80.2, "status": "warning" },
+  { "id": "N10", "label": "Coastal East",     "lat": 34.0, "lon": -78.9, "status": "warning" }
+]

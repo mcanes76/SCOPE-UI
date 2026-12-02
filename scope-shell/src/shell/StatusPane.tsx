@@ -1,0 +1,115 @@
+import { API_BASE_URL, API_MODE } from '../api/client';
+import { apps, findApp } from '../apps/registry';
+import { statusColor, type StatusLevel } from '../shared/status';
+import { StatusTag } from '../shared/ui';
+import { LinkIcon, ListIcon, PulseIcon } from './icons';
+import { useShellState } from './ShellContext';
+import { SidePane } from './SidePane';
+import { useSystemStatus } from './systemApi';
+import type { PaneController } from './usePaneState';
+
+function InventoryRing({ ready, warning, unavailable }: Record<StatusLevel, number>) {
+  const total = ready + warning + unavailable;
+  const circumference = 2 * Math.PI * 30;
+  let offset = 0;
+  const segment = (count: number, color: string) => {
+    const length = total ? (circumference * count) / total : 0;
+    const el = <circle key={color} cx="40" cy="40" r="30" fill="none" stroke={color} strokeWidth="9" strokeDasharray={`${length} ${circumference}`} strokeDashoffset={-offset} transform="rotate(-90 40 40)" />;
+    offset += length;
+    return el;
+  };
+  return (
+    <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`${ready} ready, ${warning} attention, ${unavailable} unavailable`}>
+      <circle cx="40" cy="40" r="30" fill="none" stroke="#1e293b" strokeWidth="9" />
+      {segment(ready, statusColor.ready)}
+      {segment(warning, statusColor.warning)}
+      {segment(unavailable, statusColor.unavailable)}
+      <text x="40" y="45" textAnchor="middle" fontSize="16" fill="#E5E7EB">{String(total).padStart(2, '0')}</text>
+    </svg>
+  );
+}
+
+export function StatusPane({ pane, activeId }: { pane: PaneController; activeId: string }) {
+  const { statuses, events } = useShellState();
+  const system = useSystemStatus();
+  const active = findApp(activeId);
+  const activeStatus = statuses[activeId];
+
+  const counts: Record<StatusLevel, number> = { ready: 0, warning: 0, unavailable: 0 };
+  for (const app of apps) counts[statuses[app.id]?.level ?? 'ready']++;
+  const attention = counts.warning + counts.unavailable;
+  const connected = system.data?.connected ?? false;
+
+  return (
+    <SidePane
+      side="right"
+      label="Status"
+      pane={pane}
+      heading={<><div className="eyebrow">Status</div><span className="pane-sub">Shell-owned</span></>}
+      rail={
+        <div className="rail-status">
+          <span className="rail-badge" style={{ ['--st' as string]: connected ? statusColor.ready : system.isError ? statusColor.unavailable : '#94A3B8' }} title={connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}><LinkIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: counts.unavailable ? statusColor.unavailable : attention ? statusColor.warning : statusColor.ready }} title={`${counts.ready} of ${apps.length} applications ready`}>{apps.length}<i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: statusColor[activeStatus?.level ?? 'ready'] }} title={`${active?.name ?? ''}: ${activeStatus?.summary ?? 'No status'}`}><PulseIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: '#93C5FD' }} title={`${events.length} recent events`}><ListIcon /><i /></span>
+        </div>
+      }
+    >
+      <div className="status-scroll">
+        <section className="card">
+          <div className="eyebrow">Connection</div>
+          <h3>System link</h3>
+          <dl className="kv">
+            <dt>Backend</dt>
+            <dd>{system.isLoading ? 'Checking…' : <StatusTag level={connected ? 'ready' : system.isError ? 'unavailable' : 'warning'}>{connected ? 'Connected' : system.isError ? 'API unreachable' : 'Not connected'}</StatusTag>}</dd>
+            <dt>Data source</dt>
+            <dd>{API_MODE === 'mock' ? 'Mock API (JSON files)' : 'Live REST'}</dd>
+            <dt>API root</dt>
+            <dd className="mono">{API_BASE_URL}</dd>
+          </dl>
+          {system.data?.message && <p className="card-note">{system.data.message}</p>}
+        </section>
+
+        <section className="card">
+          <div className="eyebrow">Inventory</div>
+          <h3>Applications</h3>
+          <div className="ring-row">
+            <InventoryRing {...counts} />
+            <div className="legend">
+              <StatusTag level="ready">{counts.ready} ready</StatusTag>
+              <StatusTag level="warning">{counts.warning} attention</StatusTag>
+              <StatusTag level="unavailable">{counts.unavailable} unavailable</StatusTag>
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="eyebrow">Active application</div>
+          <h3>{active?.name ?? 'None'}</h3>
+          {activeStatus ? (
+            <>
+              <p className="card-line"><StatusTag level={activeStatus.level} /> <span className="muted">· {activeStatus.summary}</span></p>
+              <dl className="kv">
+                {Object.entries(activeStatus.details ?? {}).map(([k, v]) => (
+                  <div key={k} className="kv-row"><dt>{k}</dt><dd className="mono">{v}</dd></div>
+                ))}
+              </dl>
+            </>
+          ) : (
+            <p className="card-note">No status published yet.</p>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="eyebrow">Shell events</div>
+          <h3>Recent activity</h3>
+          <ul className="events">
+            {events.slice(-8).reverse().map((e) => (
+              <li key={e.id}><time>{e.time.toLocaleTimeString()}</time>{e.text}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </SidePane>
+  );
+}
