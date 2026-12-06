@@ -144,7 +144,7 @@
   <p class="lead">SCOPE is a single web application that hosts several independent operator applications. The shell owns the frame: header, application navigation, workspace and status pane. Each application owns only what it draws inside the workspace.</p>
   <p>The implementation lives in <code>scope-shell/</code> at the repository root. The visual reference is <code>_Architecture/SCOPE-Operator-Standalone-DISCO.html</code> (Command Deck layout, DISCO palette).</p>
   <div class="stack">
-    <span class="chip">React 19</span><span class="chip">TypeScript 6 (strict)</span><span class="chip">Vite 8</span><span class="chip">React Router 7</span><span class="chip">TanStack Query 5</span><span class="chip">d3-geo + topojson-client</span>
+    <span class="chip">React 19</span><span class="chip">TypeScript 6 (strict)</span><span class="chip">Vite 8</span><span class="chip">React Router 7</span><span class="chip">TanStack Query 5</span><span class="chip">NASA Web WorldWind 0.11.0</span>
   </div>
 
   <h2 id="a-regions">Shell regions</h2>
@@ -186,7 +186,7 @@
     </div>
     <div class="app-card" style="--app:var(--id-1)">
       <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.3 3 14.7 0 18M12 3c-3 3.3-3 14.7 0 18"/></svg>Display</h3>
-      <ul><li>Globe: full panel, real country outlines, nodes at their lat/lon, same group links as the BLOS topology</li><li>Drag to rotate, wheel to zoom, overlay rotate/tilt/zoom/reset, Connections and Labels toggles</li><li>Node Inventory: table with Center on globe</li><li>Status: Attention when any node needs attention</li></ul>
+      <ul><li>Globe: full-panel WebGL with local NASA Blue Marble imagery, nodes at their latitude and longitude, and the same group links as the BLOS topology</li><li>Drag to rotate, wheel to zoom, and use the overlay to change the view or toggle connections, labels, country borders, and state and province borders</li><li>Node Inventory: table with Center on globe</li><li>Status: Attention when any node needs attention</li></ul>
     </div>
     <div class="app-card" style="--app:var(--id-2)">
       <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Sensor Calibration</h3>
@@ -357,7 +357,7 @@ scope-shell/
   </table></div>
   <h3>Also needed</h3>
   <ul>
-    <li><strong>Access to the npm registry</strong> (or your organization's npm mirror) the first time you run <code>npm install</code>. After that the app runs offline: fonts, the globe's country outlines and all scripts are local, and nothing is loaded from a CDN.</li>
+    <li><strong>Access to the npm registry</strong> (or your organization's npm mirror) the first time you run <code>npm install</code>. The mock setup then runs without public network access. Fonts, scripts, the WorldWind SDK, and the Blue Marble basemap are served with SCOPE.</li>
     <li><strong>Port 5173</strong> for the dev server (set in <code>vite.config.ts</code>). If it is taken, Vite uses the next free port and prints it.</li>
     <li><strong>For live mode only:</strong> a reachable SCOPE REST service. Set its address in <code>VITE_API_PROXY_TARGET</code> in <code>.env.live</code> (see <a href="#d-live">Connecting the real API</a>).</li>
   </ul>
@@ -543,7 +543,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <h2 id="d-shared">Sharing data between applications</h2>
   <p>Applications must not import each other. When two apps need the same data, add a read-only service to <code>src/shared/api/</code> (see <code>nodes.ts</code> and <code>network.ts</code>). Both apps then read the same cached query. Writes stay in the app that owns the data.</p>
   <ul>
-    <li>When a write in one app changes shared data, invalidate the shared query key too. BLOS group changes invalidate <code>networkKeys.connectivity</code>, so the globe redraws its links even while Display is hidden.</li>
+    <li>When a write in one app changes shared data, invalidate the shared query key too. BLOS group changes invalidate <code>networkKeys.connectivity</code>, so Display receives updated links even while hidden and draws them when it becomes visible.</li>
     <li>Mock handlers for shared endpoints go in <code>src/shared/mock/routes.ts</code>.</li>
     <li>Colors that mean the same thing across apps belong in <code>src/shared</code>. Group colors come from <code>src/shared/groupColors.ts</code>, so a group has the same color on the topology and the globe. A group's color is picked by its position in the group list from four colors, so the fifth group repeats the first color, and deleting a group can shift the colors of the groups after it.</li>
   </ul>
@@ -583,22 +583,22 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
 
   <h2 id="d-patterns">Layout patterns</h2>
   <h3>Full-panel views</h3>
-  <p>The globe and the topology fill their tab. Put the view inside a <code>.tab-panel</code> without <code>scroll</code>, give the view <code>position: absolute; inset: 0</code>, and place controls in <code>.overlay</code> corners. Attach the wheel listener natively with <code>{ passive: false }</code> so <code>preventDefault()</code> stops the page from scrolling (see <code>Globe.tsx</code>).</p>
+  <p>The globe and the topology fill their tab. Put the view inside a <code>.tab-panel</code> without <code>scroll</code>, give the view <code>position: absolute; inset: 0</code>, and place controls in <code>.overlay</code> corners. WorldWind handles wheel and pointer gestures on its canvas. The BLOS topology uses a native wheel listener with <code>{ passive: false }</code> so it can prevent the page from scrolling.</p>
   <h3>Click versus drag</h3>
-  <p>Both full-panel views only capture the pointer after it moves more than 3px, and ignore a click within 200 ms of a drag ending. Without this, clicking a node would either never register or would fire at the end of every drag.</p>
+  <p>WorldWind uses click and tap recognizers to pick node placemarks. The BLOS topology captures the pointer after it moves more than 3px and ignores the click that ends a drag.</p>
   <h3>Tabs</h3>
   <p>Keep every tab's panel mounted and hide inactive ones with the <code>hidden</code> attribute. That preserves scroll position, camera and form state when switching tabs, the same way the shell preserves whole apps.</p>
 
   <h2 id="d-mounted">Apps stay mounted</h2>
-  <div class="callout warn"><strong>Hidden apps keep running.</strong> Every app starts when SCOPE loads and is hidden rather than unmounted while inactive. Timers, polling and animations keep going while another app is on screen.</div>
+  <div class="callout warn"><strong>Hidden apps keep running.</strong> Every app starts when SCOPE loads and is hidden rather than unmounted while inactive. Data polling and status reporting can continue while another app is on screen.</div>
   <ul>
-    <li>Stop expensive work while hidden. A hidden element reports zero size, which is a simple check (the globe skips drawing when its container is 0×0).</li>
+    <li>Pause expensive rendering while hidden. Display observes the globe container and stops scheduling frames when either dimension is zero.</li>
     <li>Use React Query's <code>refetchInterval</code> instead of hand-written timers where possible.</li>
     <li>Cleanup still matters: return a cleanup function from every effect that adds a listener or timer.</li>
   </ul>
 
-  <h2 id="d-globe">Replacing the globe</h2>
-  <p><code>src/apps/display/globe/</code> is a placeholder geospatial view. It depends only on <code>d3-geo</code>, <code>topojson-client</code> and the Natural Earth 1:110m country outlines in <code>globe/data/</code> (world-atlas, ISC license, included). It uses no SCOPE types.</p>
+  <h2 id="d-globe">Display globe</h2>
+  <p><code>src/apps/display/globe/</code> wraps NASA Web WorldWind in a React component. <code>Globe.tsx</code> owns the controls, visibility and canvas lifecycle. <code>worldWind.ts</code> maps WGS84 positions to placemarks and group connections to great-circle lines. Display continues to own selection, focus and the REST data.</p>
 <pre><code><span class="k">interface</span> GlobeProps {
   markers: { id; lat; lon; label?; color }[];
   arcs?: { id; from: { lat, lon }; to: { lat, lon }; color; dashed? }[];
@@ -606,11 +606,15 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   onSelect?: (id: string) =&gt; void;
   showArcs?: boolean;
   showLabels?: boolean;
+  showCountryBorders?: boolean;
+  showStateBorders?: boolean;
   initialView?: { lat; lon; zoom };   <span class="c">// also the Reset target</span>
-  focus?: { lat; lon } | null;        <span class="c">// pass a new object to fly the camera there</span>
+  focus?: { lat; lon } | null;        <span class="c">// pass a new object to center the camera there</span>
 }</code></pre>
-  <p>Zoom runs from 0.8× to 14× (1× fits the globe in the panel), and the camera's latitude is held between −85° and 85°. Display opens it at 30.5°, −86°, 4.2× (<code>INITIAL_VIEW</code> in <code>DisplayApp.tsx</code>), which frames the sample nodes on the US Gulf coast.</p>
-  <p>To swap in a real engine, write a component with the same props and change the one import in <code>DisplayApp.tsx</code>. Coordinates are WGS84 degrees, negative longitude is west. Higher-detail outlines (50m, 10m) are available in the same world-atlas package if the placeholder needs more detail.</p>
+  <p>Zoom runs from 0.8× to 28×. Display opens at 30.5°, −86°, 4.2× (<code>INITIAL_VIEW</code>), which frames the sample nodes on the US Gulf coast. Reset restores the initial view and the default heading and tilt.</p>
+  <p>The first visible Globe tab loads the pinned SDK and its 2048×1024 Blue Marble overview from the SCOPE deployment. At 2× zoom and above, a WorldWind tiled image layer requests sharper imagery for the visible area. The finest tiles form a 16384×8192 global raster with about 2.4 km per pixel at the equator. The closest views magnify this imagery. The tiles are derived from NASA Earth Observatory's <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/#may">May 2004 Blue Marble global image</a> and ship under <code>public/imagery/blue-marble/</code>. The basemap uses a zero-elevation model and makes no public imagery or terrain requests. The SDK and third-party licenses ship under <code>public/licenses/worldwind/</code>.</p>
+  <p>Country land borders and first-level state and province borders are separate vector layers from <a href="https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson">Natural Earth v5.1.2</a>. SCOPE serves the simplified lines from <code>public/geodata/natural-earth-borders.json</code>. Both toggles are on by default. State and province lines appear from 3.5× zoom to keep the wider view readable.</p>
+  <p>WorldWind 0.11.0 registers window-level input listeners and has no public disposal method. Its canvas and SDK run in a same-origin iframe managed by the React wrapper. The wrapper pauses its frame loop while hidden, preserves the camera, and removes the frame on unmount. The adapter uses the pinned SDK's internal redraw step, so recheck frame scheduling, picking and disposal when upgrading. If WebGL is unavailable, Display shows a retry message and Node Inventory remains accessible.</p>
 
   <h2 id="d-topology">Topology view</h2>
   <p>Connectivity is group membership. <code>GET /network/connectivity</code> returns the links: every member of a group is linked to every other member of the same group. Ungrouped nodes have no links, and groups never link to each other. The BLOS topology and the Display globe both draw this response in the group's color, so they always show the same connections. To change the rule, change the backend (the mock version is in <code>src/shared/mock/routes.ts</code>); neither view needs to change.</p>
@@ -634,7 +638,6 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <thead><tr><th>Item</th><th>Today</th><th>Expected change</th></tr></thead>
     <tbody>
       <tr><td>Data</td><td>Fictional records in <code>mock-api/</code>, saved by the dev-server mock</td><td>Real REST API via <code>VITE_API_MODE=live</code></td></tr>
-      <tr><td>Globe</td><td>SVG orthographic sketch</td><td>Replace with a real geospatial engine behind <code>GlobeProps</code></td></tr>
       <tr><td>Topology layout</td><td>Grid of group clusters</td><td>Server positions or a force layout</td></tr>
       <tr><td>Authentication</td><td>None</td><td>Added in the HTTP transport</td></tr>
       <tr><td>System status</td><td>Static mock file with <code>"connected": false</code>, so the header reads "No system connection"</td><td>Real health endpoint</td></tr>

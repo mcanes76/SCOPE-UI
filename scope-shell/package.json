@@ -16,20 +16,16 @@
     "check": "npm run typecheck && npm run check:boundaries"
   },
   "dependencies": {
+    "@nasaworldwind/worldwind": "0.11.0",
     "@tanstack/react-query": "^5.108.4",
-    "d3-geo": "^3.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
-    "topojson-client": "^3.1.0"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
-    "@types/d3-geo": "^3.1.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/topojson-client": "^3.1.5",
-    "@types/topojson-specification": "^1.0.5",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "~6.0.3",
     "vite": "^8.4.0"

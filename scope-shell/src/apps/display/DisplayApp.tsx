@@ -20,6 +20,8 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
   const [focus, setFocus] = useState<{ lat: number; lon: number } | null>(null);
   const [showArcs, setShowArcs] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
+  const [showCountryBorders, setShowCountryBorders] = useState(true);
+  const [showStateBorders, setShowStateBorders] = useState(true);
 
   const nodeList = nodes.data ?? [];
   const selected = nodeList.find((n) => n.id === selectedId) ?? null;
@@ -79,13 +81,17 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
             onSelect={(id) => select(id)}
             showArcs={showArcs}
             showLabels={showLabels}
+            showCountryBorders={showCountryBorders}
+            showStateBorders={showStateBorders}
             initialView={INITIAL_VIEW}
             focus={focus}
           />
           <div className="overlay overlay-top-left">
-            <div className="overlay-toggles">
+            <div className="overlay-toggles globe-toggles">
               <label><input type="checkbox" checked={showArcs} onChange={(e) => setShowArcs(e.target.checked)} />Connections</label>
               <label><input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} />Labels</label>
+              <label><input type="checkbox" checked={showCountryBorders} onChange={(e) => setShowCountryBorders(e.target.checked)} />Country borders</label>
+              <label title="Shown at 3.5× zoom and closer"><input type="checkbox" checked={showStateBorders} onChange={(e) => setShowStateBorders(e.target.checked)} />States / provinces</label>
             </div>
             <span className="overlay-hint">Drag to rotate · scroll to zoom · click a node</span>
           </div>

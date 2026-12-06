@@ -2,16 +2,15 @@
   {
     "id": "G01",
     "name": "Group 01",
-    "members": [
-      "N01"
-    ]
+    "members": []
   },
   {
     "id": "G02",
     "name": "Group 02",
     "members": [
       "N03",
-      "N04"
+      "N04",
+      "N01"
     ]
   },
   {

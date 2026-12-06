@@ -9,7 +9,7 @@ The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standal
 - **Node.js 22.12 or later** (current LTS recommended), which includes npm 10 or later. `package.json` declares `"engines": { "node": ">=22.12.0" }`. Vite 8 itself also accepts Node 20.19, but Node 20 is end of life and the project is not tested on it.
 - **Git**, to clone the repo and reset the mock data (`git checkout -- mock-api`).
 - **A current browser**: Microsoft Edge or Google Chrome (Firefox and Safari also work).
-- Access to the npm registry (or your npm mirror) for the first `npm install`. After that the app runs offline.
+- Access to the npm registry (or your npm mirror) for the first `npm install`. The mock setup then runs without public network access. Vite serves the WorldWind SDK and basemap with SCOPE.
 
 No global packages are needed. Vite and TypeScript are installed into the project by `npm install`.
 
@@ -188,15 +188,13 @@ Whether each pane is open, and its width, are saved in `localStorage` under `sco
 
 ## The globe
 
-`src/apps/display/globe/` is a stand-in for a future geospatial view, and it is self-contained. It takes plain `{ lat, lon }` markers and arcs, draws Natural Earth 1:110m country outlines (`data/countries-110m.json`, from the ISC-licensed `world-atlas` package) with an orthographic d3-geo projection, and supports:
+`src/apps/display/globe/` wraps NASA Web WorldWind 0.11.0 in a React component. It draws status-colored node placemarks and group connections over NASA's bundled Blue Marble imagery. The first visible visit loads the SDK and the 2048×1024 overview image. From 2× zoom, WorldWind requests sharper tiles for the visible area from `public/imagery/blue-marble/`. The globe uses a zero-elevation model. SDK notices are in `public/licenses/worldwind/`.
 
-- dragging to rotate,
-- the scroll wheel to zoom (0.8× to 14×),
-- clicking a marker to select and center it,
-- overlay buttons for rotate, tilt, zoom and reset,
-- Connections and Labels toggles (in `DisplayApp.tsx`).
+The tiles come from NASA Earth Observatory's [May 2004 Blue Marble Next Generation global image, with topography and bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/#may). The finest bundled tiles are equivalent to a global 16384×8192 raster, about 2.4 km per pixel at the equator. Zoom runs from 0.8× to 28×. The closest views magnify the same imagery. To regenerate the tiles, download the 21600×10800 JPEG and run `python scripts/generate-blue-marble-tiles.py <jpeg-path>` with Pillow installed.
 
-To replace it, write a component with the same props (`GlobeProps`) and change the import in `DisplayApp.tsx`.
+**Country borders** and **States / provinces** are independent toggles. State and province lines appear at 3.5× zoom and closer. The offline vector data uses Natural Earth's 1:10 million-scale country land borders and first-level administrative boundaries. To regenerate it, run `python scripts/generate-boundaries.py <country-lines.geojson> <state-lines.geojson>` using `ne_10m_admin_0_boundary_lines_land.geojson` and `ne_10m_admin_1_states_provinces_lines.geojson` from the [Natural Earth v5.1.2 release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).
+
+Drag to rotate, scroll to zoom, or use the overlay controls. Click or tap a node to select and center it, or use **Center on globe** from Node Inventory. The camera is preserved when you switch tabs or applications, and the renderer pauses while hidden. If WebGL is unavailable, you can retry the globe or use Node Inventory.
 
 ## The BLOS topology
 
