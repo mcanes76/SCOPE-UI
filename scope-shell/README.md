@@ -30,6 +30,25 @@ If port 5173 is taken, Vite picks the next free port and prints it.
 
 There are no automated tests or linter yet. `npm run check` is the only gate, so check UI changes in the browser.
 
+## Application registration
+
+The shell discovers bundled apps through their manifests. To enable, disable, or reorder them for a deployment, edit `public/scope-apps.json` in development or replace `scope-apps.json` beside `index.html` in the deployed output. For example, this puts Display first and disables Calibration in the shell.
+
+```json
+{
+  "apps": {
+    "display": { "order": 5 },
+    "calibration": { "enabled": false }
+  }
+}
+```
+
+Unlisted apps use their manifest order and are enabled by default. The shell reads the file at startup and when its window regains focus. Ranking uses the lowest order first, then the app name. If the active app is disabled, the first enabled app opens. Reordering keeps enabled apps mounted. Disabling an app unmounts it, clears its status, and cancels any open confirmation it owns. Configuration errors appear in Recent activity. A failed read keeps the last valid list, or uses the bundled defaults on first load. A missing file uses the bundled defaults.
+
+### Standalone apps
+
+Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalone.html?app=calibration`. Each URL runs one app with its own React root, query client, status, and confirmation dialog. `/standalone.html` lists the available apps. Standalone entries use the same REST configuration as the shell. `scope-apps.json` controls shell visibility. Authorization belongs to the API or deployment host.
+
 ## API calls and mock data
 
 Every application talks to a REST API through `src/api/client.ts`:
@@ -91,13 +110,15 @@ Group names are 1–40 characters after trimming and unique ignoring case. Error
 scope-shell/
 ├─ .env, .env.live          API mode, base URL, live proxy target
 ├─ index.html               page shell; loads src/main.tsx
-├─ public/                  files served as is (scope-icon.png favicon)
+├─ standalone.html          single-app entry point
+├─ public/                  scope-apps.json, favicon, imagery and geodata
 ├─ mock-api/                JSON files the mock API reads and writes
 ├─ scripts/
 │  ├─ mockApiPlugin.ts      Vite plugin that serves the mock API on /api
 │  └─ check-boundaries.mjs  import rules, run by check and build
 └─ src/
    ├─ main.tsx              React Query, router and shell providers
+   ├─ standalone.tsx        hosts one app with its own providers
    ├─ vite-env.d.ts         types for the VITE_ environment variables
    ├─ assets/               SCOPE logo used in the header
    ├─ api/
@@ -109,16 +130,17 @@ scope-shell/
    │  ├─ ScopeShell.tsx     routes, header and the overall grid
    │  ├─ AppNav.tsx         scrollable app list
    │  ├─ StatusPane.tsx     connection, inventory, active app status, events
-   │  ├─ AppHost.tsx        starts every app at load, shows the active one
+   │  ├─ AppHost.tsx        mounts enabled apps, shows the active one
    │  ├─ ErrorBoundary.tsx  per-app crash screen with Reload application
    │  ├─ ConfirmDialog.tsx  the modal behind shell.confirm()
    │  ├─ SidePane.tsx       shared expand / collapse and drag-to-widen behavior
    │  ├─ usePaneState.ts    open/collapsed and width, saved to localStorage
    │  ├─ ShellContext.tsx   status, events, confirm dialog state
+   │  ├─ useRegisteredApps.ts   loads and refreshes the enabled app list
    │  ├─ systemApi.ts       GET /system/status
    │  └─ icons.tsx          shell-only icons
    ├─ apps/
-   │  ├─ registry.ts        finds every apps/*/manifest.ts
+   │  ├─ registry.ts        discovers bundled manifests and resolves deployment overrides
    │  ├─ blos/              groups, discovery, full-panel topology/
    │  ├─ display/           globe/ (isolated component) and node inventory
    │  └─ calibration/       read, edit, validate and apply alignment
@@ -156,7 +178,7 @@ scope-shell/
 5. Add any new endpoints to the table above and to the endpoint table in the reference architecture.
 6. Run `npm run check`.
 
-The app shows up in the navigation automatically. Each app is its own build chunk. Every app starts in the background when SCOPE loads, so its status reaches the nav, header and status pane even before anyone opens it. To remove an app, delete its folder and its `mock-api/<id>/` data.
+The next build adds the app to the catalog and makes it available through the shell and `/standalone.html?app=<id>`. Enabled apps start in the background so they can publish health before anyone opens them. To remove an app from subsequent builds, remove its folder, mock data, and any deployment override for its ID.
 
 ## Boundaries
 

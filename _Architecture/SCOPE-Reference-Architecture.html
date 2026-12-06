@@ -151,7 +151,7 @@
   <div class="regions" aria-label="Shell region diagram">
     <div class="hdr"><strong>Header · 63px</strong>SCOPE brand, "Command Deck / current application", system connection, attention summary</div>
     <div class="nav"><strong>App navigation</strong>225px docked<br>56px rail<br><br>Scrollable flat list. Status dot per app.</div>
-    <div class="host"><strong>Workspace</strong>Current application title and status, then the application host.<div class="app">Active application<br>(all apps start at load; inactive ones stay mounted and hidden)</div></div>
+    <div class="host"><strong>Workspace</strong>Current application title and status, then the application host.<div class="app">Active application<br>(enabled apps stay mounted)</div></div>
     <div class="stat"><strong>Status pane</strong>250px docked<br>48px rail<br><br>Connection, app inventory, active app status, recent activity.</div>
   </div>
   <div class="table-wrap"><table>
@@ -178,7 +178,7 @@
   <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. Open state and width are saved per browser.</p>
 
   <h2 id="a-apps">Application model</h2>
-  <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry finds every manifest at build time, so the shell never lists applications by name.</p>
+  <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> controls which apps the shell mounts and their order. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single bundled app with its own host and data providers.</p>
   <div class="apps">
     <div class="app-card" style="--app:var(--id-0)">
       <h3><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 7l3.8 9M17 7l-3.8 9M7.2 6h9.6"/></svg>BLOS</h3>
@@ -215,10 +215,10 @@
 
   <h3>Lifecycle</h3>
   <ul>
-    <li>The route <code>/apps/:appId</code> selects the active application. An unknown id shows a message with a link to the first app. Any other path, including <code>/</code>, redirects to the first app.</li>
-    <li>Every registered app starts in the background when SCOPE loads (<code>React.lazy</code> on <code>manifest.load</code>; each app is its own build chunk). Only the active app is visible.</li>
-    <li>Because every app is running, every app's status rolls up from the start: an issue in an app nobody has opened yet (for example a sensor out of alignment) still turns its nav dot, the header pill, the inventory ring and the status pane yellow.</li>
-    <li>Inactive apps stay mounted and hidden. Tabs, camera positions, selections and drafts survive switching.</li>
+    <li>The route <code>/apps/:appId</code> selects the active application. An unknown ID shows a message with a link to the first enabled app. A disabled app URL and the root URL redirect to the first enabled app. If the registry is empty, the shell shows an empty workspace.</li>
+    <li>Every enabled app starts when SCOPE loads or when the app is enabled. The host uses <code>React.lazy</code> with <code>manifest.load</code>. Only the active app is visible.</li>
+    <li>Enabled apps publish status in the background. For example, an out-of-alignment sensor updates the nav dot, header, inventory ring and status pane even before anyone opens Sensor Calibration.</li>
+    <li>Inactive apps stay mounted and hidden. Tabs, camera positions, selections and drafts survive navigation and registry reordering. Disabling an app unmounts it, clears its status, and cancels its open confirmation. Enabling it again mounts a fresh instance.</li>
     <li>Each app runs inside its own error boundary and Suspense fallback, so a failing app does not take down the shell. A crashed app shows "&lt;name&gt; stopped working" with a <strong>Reload application</strong> button, and in the dev server it retries after every hot update (<code>shell/ErrorBoundary.tsx</code>).</li>
     <li>Until an app calls <code>setStatus</code> it is counted as Ready everywhere.</li>
     <li>The shell itself logs "Opened &lt;app&gt;." to Recent activity when the route changes.</li>
@@ -330,7 +330,7 @@ scope-shell/
    ├─ api/                  REST client, errors, mock/ (server-side mock API)
    ├─ shell/                frame, panes, nav, status, host, error boundary, confirm dialog, contract
    ├─ apps/
-   │  ├─ registry.ts        finds apps/*/manifest.ts
+   │  ├─ registry.ts        discovers bundled manifests and resolves deployment overrides
    │  ├─ blos/              groups, discovery, topology/
    │  ├─ display/           globe/ (isolated component), inventory
    │  └─ calibration/
@@ -427,7 +427,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li><strong>Publish a status</strong> with <code>shell.setStatus</code> once data loads, and <code>'unavailable'</code> when it fails (see <a href="#d-shell-api">Talking to the shell</a>). An app that never calls it is shown as Ready.</li>
     <li><strong>Add its API calls</strong> in <code>api.ts</code>, its data files under <code>mock-api/&lt;id&gt;/</code>, and a <code>mock/routes.ts</code> if it writes data (see below).</li>
     <li><strong>Update the docs</strong>: the endpoint table here and in <code>scope-shell/README.md</code>, the app card on the Architecture tab, and the <code>order</code> list in the manifest example.</li>
-    <li>Run <code>npm run check</code>. The app appears in the navigation with no shell changes.</li>
+    <li>Run <code>npm run check</code>. The next build includes the manifest and makes the app available in the shell and standalone entry point.</li>
   </ol>
   <ul>
     <li>The registry throws at startup if two manifests use the same <code>id</code>.</li>
@@ -435,7 +435,16 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li>Use <code>--id-3</code> (<code>#49E2CD</code>) for the fourth app. The palette has four identity colors; a fifth app needs a new token in <code>disco.css</code> that stays clear of the status colors.</li>
     <li>An app with no tabs, like Sensor Calibration, uses one <code>.tab-panel.scroll</code> directly under <code>.app-root</code>.</li>
   </ul>
-  <div class="callout"><strong>Removing an application</strong> is deleting its folder (and its <code>mock-api/&lt;id&gt;</code> data). Nothing else refers to it.</div>
+  <h3>Deployment registration</h3>
+  <p>Vite serves <code>public/scope-apps.json</code> in development and copies it beside <code>index.html</code> in the production build. Each entry under <code>apps</code> uses the bundled app ID and can override <code>enabled</code> and integer <code>order</code>. Unlisted apps are enabled and keep their manifest order.</p>
+<pre><code>{
+  "apps": {
+    "display": { "order": 5 },
+    "calibration": { "enabled": false }
+  }
+}</code></pre>
+  <p>The shell reads the file at startup and when its window regains focus. Navigation, the app host, routing, and status counts use the resulting list. An invalid config or failed read is logged in Recent activity and retains the last valid list. The bundled defaults apply at startup if loading fails and whenever the file is missing. The file controls the shell interface. Access control is enforced by deployment hosting and the REST API.</p>
+  <p>To run BLOS, Display, or Sensor Calibration independently, open <code>standalone.html?app=blos</code>, <code>standalone.html?app=display</code>, or <code>standalone.html?app=calibration</code>. The standalone page mounts one app with the same <code>ShellApi</code> contract and its own React root and data provider. Removing an app from future builds means deleting its app folder and mock data, and clearing any deployment override for that ID.</p>
 
   <h2 id="d-shell-api">Talking to the shell</h2>
   <p>The <code>shell</code> prop is the only connection to the shell. The object is stable for the life of the app, so it is safe in effect dependency lists.</p>
@@ -444,7 +453,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <tbody>
       <tr><td><code>shell.setStatus({ level, summary, details })</code></td><td>Drives the status dot in the nav, the pill above the app, the inventory ring and the Active application card. Call it from an effect whenever the underlying data changes. Identical repeat calls are ignored.</td></tr>
       <tr><td><code>shell.logEvent(text)</code></td><td>One line in Recent activity. Prefix with the app name, e.g. <code>"BLOS: N07 joined Group 01."</code> The shell keeps the last 50 events in memory and shows the newest 8. Events are not saved across reloads.</td></tr>
-      <tr><td><code>await shell.confirm({ title, message, confirmLabel })</code></td><td>The shell's modal confirmation. Resolves <code>true</code> or <code>false</code>; Escape counts as Cancel. Use it before destructive or applied changes. Only one confirmation can be open at a time: don't call it again before the first one settles, or the first promise never resolves.</td></tr>
+      <tr><td><code>await shell.confirm({ title, message, confirmLabel })</code></td><td>The shell's modal confirmation. It resolves <code>false</code> on Escape or app removal. If a confirmation is already open, additional requests resolve <code>false</code>.</td></tr>
     </tbody>
   </table></div>
 <pre><code>useEffect(() =&gt; {
@@ -590,7 +599,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <p>Keep every tab's panel mounted and hide inactive ones with the <code>hidden</code> attribute. That preserves scroll position, camera and form state when switching tabs, the same way the shell preserves whole apps.</p>
 
   <h2 id="d-mounted">Apps stay mounted</h2>
-  <div class="callout warn"><strong>Hidden apps keep running.</strong> Every app starts when SCOPE loads and is hidden rather than unmounted while inactive. Data polling and status reporting can continue while another app is on screen.</div>
+  <div class="callout warn"><strong>Hidden apps keep running.</strong> Enabled apps stay mounted when inactive. Data polling and status reporting can continue while another app is on screen.</div>
   <ul>
     <li>Pause expensive rendering while hidden. Display observes the globe container and stops scheduling frames when either dimension is zero.</li>
     <li>Use React Query's <code>refetchInterval</code> instead of hand-written timers where possible.</li>

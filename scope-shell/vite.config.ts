@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { mockApi } from './scripts/mockApiPlugin.ts';
@@ -13,6 +14,14 @@ export default defineConfig(({ mode }) => {
       // Mock mode: the dev server answers /api from the JSON files in mock-api/.
       ...(live ? [] : [mockApi({ prefix: apiPrefix, dataDir: 'mock-api' })]),
     ],
+    build: {
+      rolldownOptions: {
+        input: {
+          shell: fileURLToPath(new URL('./index.html', import.meta.url)),
+          standalone: fileURLToPath(new URL('./standalone.html', import.meta.url)),
+        },
+      },
+    },
     server: {
       port: 5173,
       // Live mode: forward /api to the real REST service so the browser sees

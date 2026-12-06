@@ -1,20 +1,22 @@
 import { useEffect, useRef } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Link, Navigate, useMatch } from 'react-router-dom';
 import logo from '../assets/scope-logo.png';
-import { apps, findApp } from '../apps/registry';
+import { findBundledApp } from '../apps/registry';
 import { AppHost } from './AppHost';
 import { AppNav } from './AppNav';
+import type { ScopeAppManifest } from './contracts';
 import { useShellActions, useShellState } from './ShellContext';
 import { StatusPane } from './StatusPane';
 import { useSystemStatus } from './systemApi';
 import { usePaneState, type PaneSizing } from './usePaneState';
+import { useRegisteredApps } from './useRegisteredApps';
 
 // Default widths match --nav-w and --status-w in theme/disco.css. Panes can be
 // dragged wider (up to maxWidth, and never more than 40% of the window).
 const NAV_SIZING: PaneSizing = { defaultWidth: 225, maxWidth: 420 };
 const STATUS_SIZING: PaneSizing = { defaultWidth: 250, maxWidth: 480 };
 
-function ShellHeader({ activeName }: { activeName: string }) {
+function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; activeName?: string }) {
   const { statuses } = useShellState();
   const system = useSystemStatus();
   const attention = apps.filter((a) => (statuses[a.id]?.level ?? 'ready') !== 'ready').length;
@@ -24,19 +26,23 @@ function ShellHeader({ activeName }: { activeName: string }) {
       <div className="left">
         <div className="brand"><img src={logo} alt="" /><span>SCOPE</span></div>
         <span className="sep" />
-        <span className="crumb">Command Deck <span className="muted">/ {activeName}</span></span>
+        <span className="crumb">Command Deck {activeName && <span className="muted">/ {activeName}</span>}</span>
       </div>
       <div className="right">
         <span className={`connection ${system.data?.connected ? 'on' : system.isError ? 'down' : ''}`}>{system.data?.connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}</span>
-        <span className={`pill ${down ? 'down' : attention ? 'warn' : ''}`}>{attention ? `! ${attention} need${attention === 1 ? 's' : ''} attention` : '✓ All applications ready'}</span>
+        <span className={`pill ${down ? 'down' : attention ? 'warn' : ''}`}>
+          {apps.length === 0 ? 'No applications enabled' : attention ? `! ${attention} need${attention === 1 ? 's' : ''} attention` : '✓ All applications ready'}
+        </span>
       </div>
     </header>
   );
 }
 
-function ShellLayout() {
-  const { appId } = useParams();
-  const app = findApp(appId);
+function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
+  const appId = useMatch('/apps/:appId')?.params.appId;
+  const first = apps[0];
+  const app = apps.find((item) => item.id === appId);
+  const redirect = !app && (appId === undefined || findBundledApp(appId) !== undefined) ? first : undefined;
   const nav = usePaneState('nav', NAV_SIZING);
   const status = usePaneState('status', STATUS_SIZING);
   const { logEvent } = useShellActions();
@@ -44,22 +50,11 @@ function ShellLayout() {
 
   const lastLogged = useRef<string | null>(null);
   useEffect(() => {
-    if (app && lastLogged.current !== app.id) {
-      lastLogged.current = app.id;
-      logEvent(`Opened ${app.name}.`);
-    }
+    if (app && lastLogged.current !== app.id) logEvent(`Opened ${app.name}.`);
+    lastLogged.current = app?.id ?? null;
   }, [app, logEvent]);
 
-  if (!app) {
-    return (
-      <div className="query-state error-state full">
-        <strong>No application is registered as “{appId}”.</strong>
-        {apps[0] && <a href={`/apps/${apps[0].id}`}>Open {apps[0].name}</a>}
-      </div>
-    );
-  }
-
-  const level = statuses[app.id]?.level ?? 'ready';
+  const level = app ? statuses[app.id]?.level ?? 'ready' : 'ready';
   return (
     <div
       className="shell"
@@ -67,31 +62,39 @@ function ShellLayout() {
       data-status={status.mode}
       style={{ ['--nav-w' as string]: `${nav.width}px`, ['--status-w' as string]: `${status.width}px` }}
     >
-      <ShellHeader activeName={app.name} />
+      <ShellHeader apps={apps} activeName={app?.name} />
       <div className="shell-body">
-        <AppNav pane={nav} activeId={app.id} />
+        <AppNav apps={apps} pane={nav} activeId={app?.id} />
         <main className="main">
-          <header className="app-context">
-            <div>
-              <div className="eyebrow">Current application</div>
-              <h2>{app.name}</h2>
+          {app && (
+            <header className="app-context">
+              <div>
+                <div className="eyebrow">Current application</div>
+                <h2>{app.name}</h2>
+              </div>
+              <span className={`pill ${level === 'ready' ? '' : level === 'unavailable' ? 'down' : 'warn'}`}>{level === 'ready' ? '✓ Ready' : level === 'unavailable' ? '× Unavailable' : '! Attention'}</span>
+            </header>
+          )}
+          {redirect && <Navigate to={`/apps/${redirect.id}`} replace />}
+          {!app && !redirect && (
+            <div className="query-state">
+              {first ? (
+                <>
+                  <strong>No application is registered as “{appId}”.</strong>
+                  <Link to={`/apps/${first.id}`}>Open {first.name}</Link>
+                </>
+              ) : <strong>No applications are enabled.</strong>}
             </div>
-            <span className={`pill ${level === 'ready' ? '' : level === 'unavailable' ? 'down' : 'warn'}`}>{level === 'ready' ? '✓ Ready' : level === 'unavailable' ? '× Unavailable' : '! Attention'}</span>
-          </header>
-          <AppHost activeId={app.id} />
+          )}
+          <AppHost apps={apps} activeId={app?.id} />
         </main>
-        <StatusPane pane={status} activeId={app.id} />
+        <StatusPane apps={apps} pane={status} active={app} />
       </div>
     </div>
   );
 }
 
 export function ScopeShell() {
-  const first = apps[0];
-  return (
-    <Routes>
-      <Route path="/apps/:appId" element={<ShellLayout />} />
-      <Route path="*" element={first ? <Navigate to={`/apps/${first.id}`} replace /> : <div className="query-state full">No applications are registered.</div>} />
-    </Routes>
-  );
+  const apps = useRegisteredApps();
+  return apps ? <ShellLayout apps={apps} /> : <div className="query-state full" role="status">Loading applications…</div>;
 }

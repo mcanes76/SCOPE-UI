@@ -1,7 +1,7 @@
 import { API_BASE_URL, API_MODE } from '../api/client';
-import { apps, findApp } from '../apps/registry';
 import { statusColor, type StatusLevel } from '../shared/status';
 import { StatusTag } from '../shared/ui';
+import type { ScopeAppManifest } from './contracts';
 import { LinkIcon, ListIcon, PulseIcon } from './icons';
 import { useShellState } from './ShellContext';
 import { SidePane } from './SidePane';
@@ -29,11 +29,10 @@ function InventoryRing({ ready, warning, unavailable }: Record<StatusLevel, numb
   );
 }
 
-export function StatusPane({ pane, activeId }: { pane: PaneController; activeId: string }) {
+export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppManifest[]; pane: PaneController; active?: ScopeAppManifest }) {
   const { statuses, events } = useShellState();
   const system = useSystemStatus();
-  const active = findApp(activeId);
-  const activeStatus = statuses[activeId];
+  const activeStatus = active ? statuses[active.id] : undefined;
 
   const counts: Record<StatusLevel, number> = { ready: 0, warning: 0, unavailable: 0 };
   for (const app of apps) counts[statuses[app.id]?.level ?? 'ready']++;

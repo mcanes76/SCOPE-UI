@@ -1,8 +1,7 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
-import { apps } from '../apps/registry';
 import type { ScopeAppManifest, ScopeAppProps } from './contracts';
 import { AppErrorBoundary } from './ErrorBoundary';
-import { useShellActions } from './ShellContext';
+import { useAppShellApi } from './ShellContext';
 
 const components = new Map<string, LazyExoticComponent<ComponentType<ScopeAppProps>>>();
 function componentFor(app: ScopeAppManifest) {
@@ -14,28 +13,23 @@ function componentFor(app: ScopeAppManifest) {
   return component;
 }
 
-function HostedApp({ app }: { app: ScopeAppManifest }) {
-  const { apiFor } = useShellActions();
+export function HostedApp({ app }: { app: ScopeAppManifest }) {
+  const shellApi = useAppShellApi(app.id);
   const AppComponent = componentFor(app);
   return (
     <AppErrorBoundary appName={app.name}>
       <Suspense fallback={<div className="query-state">Loading {app.name}…</div>}>
-        <AppComponent shell={apiFor(app.id)} />
+        <AppComponent shell={shellApi} />
       </Suspense>
     </AppErrorBoundary>
   );
 }
 
 /**
- * Renders every registered application and shows only the active one.
- *
- * All applications start when SCOPE loads, not on first visit, so each one
- * publishes its status right away: a problem in an app nobody has opened yet
- * (for example a sensor out of alignment) still turns the nav, the header
- * and the status pane yellow. Inactive apps stay mounted and hidden, so tabs,
- * camera positions and drafts are still there when the user comes back.
+ * Mounts enabled apps so they can publish health before the operator opens them.
+ * Keeping inactive apps hidden preserves their tabs, camera positions and drafts.
  */
-export function AppHost({ activeId }: { activeId: string }) {
+export function AppHost({ apps, activeId }: { apps: readonly ScopeAppManifest[]; activeId?: string }) {
   return (
     <>
       {apps.map((app) => (

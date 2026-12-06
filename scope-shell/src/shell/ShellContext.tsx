@@ -3,7 +3,7 @@
  * the confirmation dialog. Applications reach this only through the ShellApi
  * object handed to them as a prop.
  */
-import { createContext, useCallback, useContext, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { AppStatus, ConfirmOptions, ShellApi } from './contracts';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -20,6 +20,7 @@ interface ShellState {
 
 type Action =
   | { type: 'status'; appId: string; status: AppStatus }
+  | { type: 'unregister'; appId: string }
   | { type: 'event'; text: string };
 
 const MAX_EVENTS = 50;
@@ -32,21 +33,33 @@ function reducer(state: ShellState, action: Action): ShellState {
       if (previous && JSON.stringify(previous) === JSON.stringify(action.status)) return state;
       return { ...state, statuses: { ...state.statuses, [action.appId]: action.status } };
     }
+    case 'unregister': {
+      if (!Object.hasOwn(state.statuses, action.appId)) return state;
+      const statuses = { ...state.statuses };
+      delete statuses[action.appId];
+      return { ...state, statuses };
+    }
     case 'event':
       return { ...state, events: [...state.events, { id: ++eventId, time: new Date(), text: action.text }].slice(-MAX_EVENTS) };
   }
 }
 
 interface ShellActions {
-  apiFor(appId: string): ShellApi;
+  createAppSession(appId: string): AppSession;
   logEvent(text: string): void;
+}
+
+interface AppSession {
+  api: ShellApi;
+  activate(): void;
+  dispose(): void;
 }
 
 const StateContext = createContext<ShellState | null>(null);
 const ActionsContext = createContext<ShellActions | null>(null);
 
 interface PendingConfirm {
-  options: ConfirmOptions;
+  owner: symbol;
   resolve: (ok: boolean) => void;
 }
 
@@ -55,41 +68,54 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     statuses: {},
     events: [{ id: ++eventId, time: new Date(), text: 'Shell started.' }],
   });
-  const [pending, setPending] = useState<PendingConfirm | null>(null);
-  const apis = useRef(new Map<string, ShellApi>());
-
-  const confirm = useCallback(
-    (options: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ options, resolve })),
-    [],
-  );
+  const [confirmOptions, setConfirmOptions] = useState<ConfirmOptions | null>(null);
+  const pending = useRef<PendingConfirm | null>(null);
+  const settle = useCallback((ok: boolean) => {
+    const current = pending.current;
+    if (!current) return;
+    pending.current = null;
+    setConfirmOptions(null);
+    current.resolve(ok);
+  }, []);
 
   const actions = useMemo<ShellActions>(() => ({
     logEvent: (text) => dispatch({ type: 'event', text }),
-    // One stable object per app, so apps can safely list it in effect dependencies.
-    apiFor(appId) {
-      let shellApi = apis.current.get(appId);
-      if (!shellApi) {
-        shellApi = {
-          setStatus: (status) => dispatch({ type: 'status', appId, status }),
-          logEvent: (text) => dispatch({ type: 'event', text }),
-          confirm,
-        };
-        apis.current.set(appId, shellApi);
-      }
-      return shellApi;
+    createAppSession(appId) {
+      const owner = Symbol(appId);
+      let active = false;
+      return {
+        api: {
+          setStatus(status) {
+            if (active) dispatch({ type: 'status', appId, status });
+          },
+          logEvent(text) {
+            if (active) dispatch({ type: 'event', text });
+          },
+          confirm(options) {
+            if (!active || pending.current) return Promise.resolve(false);
+            return new Promise<boolean>((resolve) => {
+              pending.current = { owner, resolve };
+              setConfirmOptions(options);
+            });
+          },
+        },
+        activate() {
+          active = true;
+        },
+        dispose() {
+          active = false;
+          if (pending.current?.owner === owner) settle(false);
+          dispatch({ type: 'unregister', appId });
+        },
+      };
     },
-  }), [confirm]);
-
-  const settle = (ok: boolean) => {
-    pending?.resolve(ok);
-    setPending(null);
-  };
+  }), [settle]);
 
   return (
     <ActionsContext.Provider value={actions}>
       <StateContext.Provider value={state}>
         {children}
-        <ConfirmDialog options={pending?.options ?? null} onSettle={settle} />
+        <ConfirmDialog options={confirmOptions} onSettle={settle} />
       </StateContext.Provider>
     </ActionsContext.Provider>
   );
@@ -105,4 +131,14 @@ export function useShellActions(): ShellActions {
   const value = useContext(ActionsContext);
   if (!value) throw new Error('useShellActions must be used inside ShellProvider');
   return value;
+}
+
+export function useAppShellApi(appId: string): ShellApi {
+  const { createAppSession } = useShellActions();
+  const session = useMemo(() => createAppSession(appId), [appId, createAppSession]);
+  useLayoutEffect(() => {
+    session.activate();
+    return session.dispose;
+  }, [session]);
+  return session.api;
 }

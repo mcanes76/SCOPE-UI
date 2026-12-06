@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { apps } from '../apps/registry';
 import { statusColor, statusWord } from '../shared/status';
 import type { ScopeAppManifest } from './contracts';
 import { useShellState } from './ShellContext';
@@ -28,7 +27,7 @@ function AppLink({ app, active, rail }: { app: ScopeAppManifest; active: boolean
   );
 }
 
-export function AppNav({ pane, activeId }: { pane: PaneController; activeId: string }) {
+export function AppNav({ apps, pane, activeId }: { apps: readonly ScopeAppManifest[]; pane: PaneController; activeId?: string }) {
   return (
     <SidePane
       side="left"
