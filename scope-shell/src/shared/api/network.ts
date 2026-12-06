@@ -6,8 +6,8 @@
  * group is linked to every other member of the same group. Ungrouped nodes
  * have no links, and groups are never linked to each other.
  */
-import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
+import { createResource, useResource } from '../../api/resource';
 
 export interface NetworkGroup {
   id: string;
@@ -28,9 +28,11 @@ export interface NetworkConnectivity {
   links: NetworkLink[];
 }
 
-export const networkKeys = { connectivity: ['network', 'connectivity'] as const };
+const connectivity = createResource((signal) => api.get<NetworkConnectivity>('/network/connectivity', signal));
+
+export const refreshConnectivity = connectivity.invalidate;
 
 /** GET /network/connectivity */
 export function useConnectivity() {
-  return useQuery({ queryKey: networkKeys.connectivity, queryFn: () => api.get<NetworkConnectivity>('/network/connectivity') });
+  return useResource(connectivity);
 }

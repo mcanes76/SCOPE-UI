@@ -45,7 +45,7 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
 
   useEffect(() => {
     if (nodes.isError || connectivity.isError) {
-      shell.setStatus({ level: 'unavailable', summary: 'Could not load node data' });
+      shell.setStatus({ level: 'unavailable', summary: nodes.isError ? 'Could not load node data' : 'Could not load connections' });
       return;
     }
     if (!nodes.data) return;
@@ -67,13 +67,18 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
     if (node && recenter) setFocus({ lat: node.lat, lon: node.lon });
   };
 
+  const retryNodes = () => {
+    void nodes.refetch();
+    if (connectivity.isError) void connectivity.refetch();
+  };
+
   return (
     <div className="app-root">
       <Tabs<Tab> items={[{ id: 'globe', label: 'Globe' }, { id: 'inventory', label: 'Node Inventory' }]} value={tab} onChange={setTab} />
 
       {/* Both tabs stay mounted so the camera keeps its position. */}
       <div className="tab-panel" hidden={tab !== 'globe'}>
-        <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={() => nodes.refetch()}>
+        <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
           <Globe
             markers={markers}
             arcs={arcs}
@@ -94,6 +99,12 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
               <label title="Shown at 3.5× zoom and closer"><input type="checkbox" checked={showStateBorders} onChange={(e) => setShowStateBorders(e.target.checked)} />States / provinces</label>
             </div>
             <span className="overlay-hint">Drag to rotate · scroll to zoom · click a node</span>
+            {connectivity.isError && (
+              <div className="overlay-error actions">
+                <span role="status">Could not load connections.</span>
+                <button className="btn small" type="button" onClick={() => void connectivity.refetch()}>Retry connections</button>
+              </div>
+            )}
           </div>
           {selected && (
             <div className="overlay overlay-bottom-left">
@@ -113,7 +124,7 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
       </div>
 
       <div className="tab-panel scroll" hidden={tab !== 'inventory'}>
-        <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={() => nodes.refetch()}>
+        <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
           <div className="app-body">
             <div className="table-wrap">
               <table>

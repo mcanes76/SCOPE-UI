@@ -144,7 +144,7 @@
   <p class="lead">SCOPE is a single web application that hosts several independent operator applications. The shell owns the frame: header, application navigation, workspace and status pane. Each application owns only what it draws inside the workspace.</p>
   <p>The implementation lives in <code>scope-shell/</code> at the repository root. The visual reference is <code>_Architecture/SCOPE-Operator-Standalone-DISCO.html</code> (Command Deck layout, DISCO palette).</p>
   <div class="stack">
-    <span class="chip">React 19</span><span class="chip">TypeScript 6 (strict)</span><span class="chip">Vite 8</span><span class="chip">React Router 7</span><span class="chip">TanStack Query 5</span><span class="chip">NASA Web WorldWind 0.11.0</span>
+    <span class="chip">React 19</span><span class="chip">TypeScript 6 (strict)</span><span class="chip">Vite 8</span><span class="chip">React Router 7</span><span class="chip">NASA Web WorldWind 0.11.0</span>
   </div>
 
   <h2 id="a-regions">Shell regions</h2>
@@ -227,7 +227,7 @@
   <h2 id="a-data">Data flow</h2>
   <p>All data comes from a REST API that returns JSON. Until the API exists, the same calls are answered from local JSON files so the UI always has data.</p>
   <div class="flow">
-    <div class="box"><strong>Application</strong>Hooks in the app's <code>api.ts</code> (TanStack Query: caching, loading, refetch)</div>
+    <div class="box"><strong>Application</strong>React hooks subscribe to shared resources for caching, loading and refresh</div>
     <div class="box"><strong>API client</strong><code>api.get / post / put / patch / delete</code> in <code>src/api/client.ts</code></div>
     <div class="box split"><strong>HTTP /api</strong><div><code>mock</code>: answered by the Vite dev server</div><div><code>live</code>: forwarded to the REST service</div></div>
     <div class="box split"><strong>Persistence</strong><div><code>mock-api/*.json</code>, read and written on disk</div><div>Backend database</div></div>
@@ -324,7 +324,7 @@ scope-shell/
 │  ├─ mockApiPlugin.ts      serves the mock API on /api in the dev server
 │  └─ check-boundaries.mjs  import rules
 └─ src/
-   ├─ main.tsx              React Query, router and shell providers
+   ├─ main.tsx              router and shell providers
    ├─ vite-env.d.ts         types for VITE_ variables
    ├─ assets/               header logo
    ├─ api/                  REST client, errors, mock/ (server-side mock API)
@@ -374,11 +374,12 @@ npm install            <span class="c"># or npm ci for an exact, clean install</
 npm run dev            <span class="c"># http://localhost:5173, mock API on /api backed by mock-api/*.json</span>
 npm run dev:live       <span class="c"># same app, calls the real API (uses .env.live)</span>
 npm run check          <span class="c"># typecheck + check:boundaries</span>
+npm run test:resources <span class="c"># shared data resource regression tests</span>
 npm run typecheck      <span class="c"># tsc --noEmit only</span>
 npm run check:boundaries  <span class="c"># import rules only</span>
 npm run build          <span class="c"># check + production build into dist/</span>
 npm run preview        <span class="c"># serve the production build (no mock; needs a real API)</span></code></pre>
-  <div class="callout warn"><strong>No automated tests or linter yet.</strong> <code>npm run check</code> is the only gate. Check UI changes by hand in the browser, and see <a href="#d-checks">Checks before merging</a>.</div>
+  <div class="callout">Run <code>npm run test:resources</code> for the shared data lifecycle tests. Check UI changes by hand in the browser, and see <a href="#d-checks">Checks before merging</a>.</div>
 
   <h2 id="d-build">Build and deployment</h2>
   <ul>
@@ -470,27 +471,29 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <div class="callout"><strong>Changing the contract.</strong> <code>contracts.ts</code> is imported by every app. Prefer adding optional fields and new <code>ShellApi</code> functions over changing existing ones, and update the contract block on the Architecture tab when you do.</div>
 
   <h2 id="d-api">Calling the API</h2>
-  <p>Put every endpoint an app uses in its <code>api.ts</code> as a TanStack Query hook. Components call hooks, never <code>fetch</code>.</p>
+  <p>Define each REST read in an API module with <code>createResource</code> and expose it through <code>useResource</code>. Each resource holds one snapshot per browser document. React's <code>useSyncExternalStore</code> updates every subscriber when that snapshot changes. Shared endpoints live in <code>src/shared/api</code>.</p>
 <pre><code><span class="c">// src/apps/my-app/api.ts</span>
+<span class="k">const</span> items = createResource((signal) =&gt; api.get&lt;Item[]&gt;(<span class="s">'/my-app/items'</span>, signal));
+
 <span class="k">export function</span> useItems() {
-  <span class="k">return</span> useQuery({ queryKey: [<span class="s">'my-app'</span>, <span class="s">'items'</span>], queryFn: () =&gt; api.get&lt;Item[]&gt;(<span class="s">'/my-app/items'</span>) });
+  <span class="k">return</span> useResource(items);
 }
 
 <span class="k">export function</span> useCreateItem() {
-  <span class="k">const</span> qc = useQueryClient();
-  <span class="k">return</span> useMutation({
-    mutationFn: (body: { name: string }) =&gt; api.post&lt;Item&gt;(<span class="s">'/my-app/items'</span>, body),
-    onSuccess: () =&gt; qc.invalidateQueries({ queryKey: [<span class="s">'my-app'</span>, <span class="s">'items'</span>] }),
+  <span class="k">return</span> useApiMutation(async (body: { name: string }) =&gt; {
+    <span class="k">const</span> item = await api.post&lt;Item&gt;(<span class="s">'/my-app/items'</span>, body);
+    await items.invalidate();
+    <span class="k">return</span> item;
   });
 }</code></pre>
   <ul>
-    <li>Start query keys with the app id so apps never clash in the shared cache.</li>
-    <li>After a write, either invalidate the list (BLOS does this) or put the returned record into the cache with <code>setQueryData</code> (Sensor Calibration does this).</li>
-    <li>Failed calls throw <code>ApiError</code> with <code>status</code> and <code>message</code>. Show <code>errorMessage(e)</code> from <code>src/api/errors.ts</code>.</li>
-    <li>The client sends and expects JSON. An empty response body (for example a <code>204</code>) resolves to <code>null</code>; a body that is not JSON throws <code>ApiError</code>. There are no request timeouts or cancellation yet.</li>
+    <li>Subscribers share concurrent reads and reuse successful data for 30 seconds on mount. A read retries once after a failure. The view can call <code>refetch()</code> to retry manually. The system status resource polls once every 30 seconds while observed and visible.</li>
+    <li>After a write, invalidate affected resources to reread the backend, or publish the returned record with <code>update</code>. Obsolete in-flight reads are canceled. BLOS refreshes groups and connectivity, and Sensor Calibration merges the returned sensor record. <code>useApiMutation</code> tracks pending writes and surfaces errors to the caller.</li>
+    <li>Failed HTTP calls throw <code>ApiError</code> with <code>status</code> and <code>message</code>. Show <code>errorMessage(e)</code> from <code>src/api/errors.ts</code>.</li>
+    <li>The client sends and expects JSON. An empty response body such as a <code>204</code> resolves to <code>null</code>. An invalid JSON body throws <code>ApiError</code>. Resource reads pass an <code>AbortSignal</code> to the client.</li>
     <li>Path parameters are inserted as is (<code>`/blos/groups/${id}`</code>). Wrap ids in <code>encodeURIComponent</code> if they can contain <code>/</code>, <code>?</code> or spaces.</li>
     <li>Wrap data-dependent UI in <code>&lt;QueryGate&gt;</code> from <code>src/shared/ui</code> for the loading and error states.</li>
-    <li>Default query settings (30 s stale time, one retry, no refetch on focus) are in <code>src/main.tsx</code>.</li>
+    <li>Cache and retry settings live in <code>src/api/resource.ts</code>. Run the resource regression tests with <code>npm run test:resources</code>.</li>
   </ul>
 
   <h2 id="d-mock">Mock API and data files</h2>
@@ -550,9 +553,9 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   </ul>
 
   <h2 id="d-shared">Sharing data between applications</h2>
-  <p>Applications must not import each other. When two apps need the same data, add a read-only service to <code>src/shared/api/</code> (see <code>nodes.ts</code> and <code>network.ts</code>). Both apps then read the same cached query. Writes stay in the app that owns the data.</p>
+  <p>Applications must not import each other. When two apps need the same data, add a read-only service to <code>src/shared/api/</code> (see <code>nodes.ts</code> and <code>network.ts</code>). Both apps then subscribe to the same resource. Writes stay in the app that owns the data.</p>
   <ul>
-    <li>When a write in one app changes shared data, invalidate the shared query key too. BLOS group changes invalidate <code>networkKeys.connectivity</code>, so Display receives updated links even while hidden and draws them when it becomes visible.</li>
+    <li>When a write changes shared data, refresh the shared resource too. BLOS group changes call <code>refreshConnectivity()</code>. The BLOS topology and Display use the same groups and links, including when one view is hidden.</li>
     <li>Mock handlers for shared endpoints go in <code>src/shared/mock/routes.ts</code>.</li>
     <li>Colors that mean the same thing across apps belong in <code>src/shared</code>. Group colors come from <code>src/shared/groupColors.ts</code>, so a group has the same color on the topology and the globe. A group's color is picked by its position in the group list from four colors, so the fifth group repeats the first color, and deleting a group can shift the colors of the groups after it.</li>
   </ul>
@@ -602,7 +605,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <div class="callout warn"><strong>Hidden apps keep running.</strong> Enabled apps stay mounted when inactive. Data polling and status reporting can continue while another app is on screen.</div>
   <ul>
     <li>Pause expensive rendering while hidden. Display observes the globe container and stops scheduling frames when either dimension is zero.</li>
-    <li>Use React Query's <code>refetchInterval</code> instead of hand-written timers where possible.</li>
+    <li>Use the resource's polling interval for periodic reads. One timer serves all subscribers and stops when the last subscriber leaves.</li>
     <li>Cleanup still matters: return a cleanup function from every effect that adds a listener or timer.</li>
   </ul>
 
@@ -635,6 +638,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <h2 id="d-checks">Checks before merging</h2>
   <ul>
     <li><code>npm run check</code> must pass: strict TypeScript (including no unused locals or parameters) and the boundary rules. <code>npm run build</code> should also pass.</li>
+    <li>Run <code>npm run test:resources</code> when changing how apps read, refresh or share data.</li>
     <li>If the boundary check fails, move the shared piece into <code>src/shared</code> instead of importing across apps.</li>
     <li>Check the change in the browser in mock mode: the app you touched, switching between apps, both panes collapsed and widened, and an API failure (stop the dev server or point live mode at nothing) showing red rather than crashing.</li>
     <li>Reset or review <code>mock-api/</code> so test clicks are not committed as seed data.</li>
@@ -650,7 +654,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
       <tr><td>Topology layout</td><td>Grid of group clusters</td><td>Server positions or a force layout</td></tr>
       <tr><td>Authentication</td><td>None</td><td>Added in the HTTP transport</td></tr>
       <tr><td>System status</td><td>Static mock file with <code>"connected": false</code>, so the header reads "No system connection"</td><td>Real health endpoint</td></tr>
-      <tr><td>Tests and linting</td><td>None. Type check and boundary check only.</td><td>Unit tests for API hooks and mock routes, and a linter, run by <code>npm run check</code></td></tr>
+      <tr><td>Tests and linting</td><td>Type check, boundary check and resource regression tests</td><td>Broader app and mock route tests, plus linting</td></tr>
       <tr><td>Error reporting</td><td>App crashes go to the browser console</td><td>Send them to a logging service from <code>shell/ErrorBoundary.tsx</code></td></tr>
       <tr><td>Themes</td><td>DISCO dark only</td><td>More themes by redefining the tokens (see <a href="#d-styling">Styling</a>)</td></tr>
       <tr><td>Sensor alignment state</td><td>Stored in <code>mock-api/calibration/sensors.json</code>. Set a sensor to <code>"out-of-alignment"</code> there to simulate drift.</td><td>Reported by the sensor hardware through the backend</td></tr>

@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import { networkKeys } from '../../shared/api/network';
+import { createResource, useResource } from '../../api/resource';
+import { useApiMutation } from '../../api/useApiMutation';
+import { refreshConnectivity } from '../../shared/api/network';
 
 export interface MulticastGroup {
   id: string;
@@ -8,24 +9,19 @@ export interface MulticastGroup {
   members: string[];
 }
 
-const keys = {
-  groups: ['blos', 'groups'] as const,
-};
+const groups = createResource((signal) => api.get<MulticastGroup[]>('/blos/groups', signal));
 
 /** GET /blos/groups */
 export function useGroups() {
-  return useQuery({ queryKey: keys.groups, queryFn: () => api.get<MulticastGroup[]>('/blos/groups') });
+  return useResource(groups);
 }
 
 function useGroupMutation<TVariables, TResult>(request: (variables: TVariables) => Promise<TResult>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: request,
+  return useApiMutation(async (variables: TVariables) => {
+    const result = await request(variables);
     // Group membership drives connectivity, so refresh both.
-    onSuccess: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: keys.groups }),
-      queryClient.invalidateQueries({ queryKey: networkKeys.connectivity }),
-    ]),
+    await Promise.all([groups.invalidate(), refreshConnectivity()]);
+    return result;
   });
 }
 

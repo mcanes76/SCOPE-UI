@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
+import { createResource, useResource } from '../../api/resource';
+import { useApiMutation } from '../../api/useApiMutation';
 import type { StatusLevel } from '../../shared/status';
 
 export type Axis = 'azimuth' | 'elevation' | 'roll';
@@ -32,19 +33,28 @@ export interface Sensor {
   limits: Alignment;
 }
 
-const keys = { sensors: ['calibration', 'sensors'] as const };
+const sensors = createResource((signal) => api.get<Sensor[]>('/calibration/sensors', signal));
 
 /** GET /calibration/sensors */
 export function useSensors() {
-  return useQuery({ queryKey: keys.sensors, queryFn: () => api.get<Sensor[]>('/calibration/sensors') });
+  return useResource(sensors);
+}
+
+function mergeSensor(current: Sensor, received: Sensor): Sensor {
+  const sensor = received.revision >= current.revision ? received : current;
+  // Reading alignment only updates the timestamp, so it can be newer even
+  // when the response represents an older applied revision.
+  const currentReadIsLater = current.lastRead &&
+    (!received.lastRead || Date.parse(current.lastRead) > Date.parse(received.lastRead));
+  const lastRead = currentReadIsLater ? current.lastRead : received.lastRead;
+  return sensor.lastRead === lastRead ? sensor : { ...sensor, lastRead };
 }
 
 function useSensorMutation<TVariables>(request: (variables: TVariables) => Promise<Sensor>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: request,
-    // Put the returned sensor straight into the cached list.
-    onSuccess: (sensor) => queryClient.setQueryData<Sensor[]>(keys.sensors, (list) => list?.map((s) => (s.id === sensor.id ? sensor : s))),
+  return useApiMutation(async (variables: TVariables) => {
+    const sensor = await request(variables);
+    await sensors.update((list) => list.map((current) => current.id === sensor.id ? mergeSensor(current, sensor) : current));
+    return sensor;
   });
 }
 

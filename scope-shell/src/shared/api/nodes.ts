@@ -1,6 +1,6 @@
 /** Read-only node service shared by applications (BLOS and Display both use it). */
-import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
+import { createResource, useResource } from '../../api/resource';
 import type { StatusLevel } from '../status';
 
 /**
@@ -19,10 +19,8 @@ export interface NodeRecord {
   status: NodeStatus;
 }
 
-export const nodeKeys = { all: ['nodes'] as const };
-
-export const getNodes = () => api.get<NodeRecord[]>('/nodes');
+const nodes = createResource((signal) => api.get<NodeRecord[]>('/nodes', signal));
 
 export function useNodes() {
-  return useQuery({ queryKey: nodeKeys.all, queryFn: getNodes });
+  return useResource(nodes);
 }

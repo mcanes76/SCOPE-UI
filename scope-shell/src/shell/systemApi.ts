@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { createResource, useResource } from '../api/resource';
 
 export interface SystemStatus {
   connected: boolean;
@@ -8,10 +8,8 @@ export interface SystemStatus {
   serverTime: string | null;
 }
 
+const systemStatus = createResource((signal) => api.get<SystemStatus>('/system/status', signal), 30_000);
+
 export function useSystemStatus() {
-  return useQuery({
-    queryKey: ['system', 'status'],
-    queryFn: () => api.get<SystemStatus>('/system/status'),
-    refetchInterval: 30_000,
-  });
+  return useResource(systemStatus);
 }

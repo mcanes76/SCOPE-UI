@@ -1,7 +1,5 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createScopeQueryClient } from './api/queryClient';
 import { defaultApps, findBundledApp } from './apps/registry';
 import logo from './assets/scope-logo.png';
 import { StatusTag } from './shared/ui';
@@ -51,9 +49,7 @@ import.meta.hot?.dispose(() => root.unmount());
 root.render(
   <StrictMode>
     {app ? (
-      <QueryClientProvider client={createScopeQueryClient()}>
-        <ShellProvider><StandaloneApp app={app} /></ShellProvider>
-      </QueryClientProvider>
+      <ShellProvider><StandaloneApp app={app} /></ShellProvider>
     ) : <SelectApp requestedId={requestedId} />}
   </StrictMode>,
 );

@@ -20,6 +20,7 @@ npm install            # or npm ci for an exact, clean install
 npm run dev            # http://localhost:5173, mock API on /api backed by mock-api/*.json
 npm run dev:live       # same app, /api forwarded to the real REST service (uses .env.live)
 npm run check          # typecheck + boundary check (no build)
+npm run test:resources # shared read, retry, write refresh and polling regression tests
 npm run build          # check + production build into dist/
 npm run preview        # serve the production build (no mock API, needs a real API)
 ```
@@ -28,7 +29,7 @@ npm run preview        # serve the production build (no mock API, needs a real A
 
 If port 5173 is taken, Vite picks the next free port and prints it.
 
-There are no automated tests or linter yet. `npm run check` is the only gate, so check UI changes in the browser.
+Resource tests use Node's built-in test runner. Check UI changes in the browser as well.
 
 ## Application registration
 
@@ -47,7 +48,7 @@ Unlisted apps use their manifest order and are enabled by default. The shell rea
 
 ### Standalone apps
 
-Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalone.html?app=calibration`. Each URL runs one app with its own React root, query client, status, and confirmation dialog. `/standalone.html` lists the available apps. Standalone entries use the same REST configuration as the shell. `scope-apps.json` controls shell visibility. Authorization belongs to the API or deployment host.
+Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalone.html?app=calibration`. Each URL runs one app with its own React root, page-local resource cache, status, and confirmation dialog. `/standalone.html` lists the available apps. Standalone entries use the same REST configuration as the shell. `scope-apps.json` controls shell visibility. Authorization belongs to the API or deployment host.
 
 ## API calls and mock data
 
@@ -57,6 +58,10 @@ Every application talks to a REST API through `src/api/client.ts`:
 api.get<NodeRecord[]>('/nodes');
 api.post('/blos/groups', { name: 'Group 04' });
 ```
+
+Each endpoint that supplies UI data has a shared resource in its API module. Components subscribe through React's `useSyncExternalStore`. Matching reads in one page share a request and reuse data for 30 seconds when a subscriber mounts. Failed reads retry once, and views can expose a manual retry. The header and status pane share one 30-second status poll while the page is visible.
+
+After a successful BLOS write, the group list and the connectivity resource refresh. BLOS topology and Display draw from the same connectivity snapshot. Calibration publishes the returned sensor record to its resource immediately. An older in-flight read cannot replace data after a write. Writes run once per action and keep their existing pending and error feedback.
 
 `VITE_API_MODE` decides who answers:
 
@@ -117,13 +122,15 @@ scope-shell/
 │  ├─ mockApiPlugin.ts      Vite plugin that serves the mock API on /api
 │  └─ check-boundaries.mjs  import rules, run by check and build
 └─ src/
-   ├─ main.tsx              React Query, router and shell providers
+   ├─ main.tsx              router and shell providers
    ├─ standalone.tsx        hosts one app with its own providers
    ├─ vite-env.d.ts         types for the VITE_ environment variables
    ├─ assets/               SCOPE logo used in the header
    ├─ api/
    │  ├─ client.ts          api.get/post/put/patch/delete (HTTP)
    │  ├─ errors.ts          ApiError, errorMessage()
+   │  ├─ resource.ts        cached reads, React subscriptions and polling
+   │  ├─ useApiMutation.ts  async writes with pending state
    │  └─ mock/              mock REST server (runs in the dev server): file db + route matching
    ├─ shell/
    │  ├─ contracts.ts       ScopeAppManifest, ShellApi (the app contract)
@@ -174,7 +181,7 @@ scope-shell/
 
 2. Add `icon.tsx`: a 24×24 outline SVG that takes `className` (default `'icon'`, so it picks up the shared stroke style).
 3. Write `MyApp.tsx` with a default export that takes `{ shell }: ScopeAppProps`. Use `shell.setStatus(...)` to feed the status pane, `shell.logEvent(...)` for the activity list, and `shell.confirm(...)` for confirmations. An app that never calls `setStatus` is counted as Ready.
-4. Put the app's endpoint calls in its own `api.ts` as TanStack Query hooks, with query keys that start with the app id. Add its data files under `mock-api/<id>/`, and add a `mock/routes.ts` if the app writes data. Routes read and save data with `await db.read(...)` and `await db.write(...)`.
+4. Put the app's endpoint calls in its own `api.ts`. Define a shared read with `createResource`, expose it through `useResource`, and use `useApiMutation` to track pending writes. Place endpoints used by multiple apps in `src/shared/api`. Add data files under `mock-api/<id>/` and `mock/routes.ts` for writes. Routes read and save data with `await db.read(...)` and `await db.write(...)`.
 5. Add any new endpoints to the table above and to the endpoint table in the reference architecture.
 6. Run `npm run check`.
 

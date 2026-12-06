@@ -140,19 +140,21 @@ export default function BlosApp({ shell }: ScopeAppProps) {
     void run(() => joinGroup.mutateAsync({ groupId: target.id, nodeId }), `${nodeId} joined ${target.name}.`);
   };
 
+  // Use the same group order and memberships as Display while group reads refresh.
+  const topologyGroupList = connectivity.data?.groups ?? groupList;
   const topologyGroups = useMemo<TopologyGroup[]>(
-    () => groupList.map((g, i) => ({ id: g.id, name: g.name, color: groupColor(i) })),
-    [groupList],
+    () => topologyGroupList.map((g, i) => ({ id: g.id, name: g.name, color: groupColor(i) })),
+    [topologyGroupList],
   );
   const topologyNodes = useMemo<TopologyNode[]>(
-    () => nodeList.map((n) => ({ id: n.id, label: n.label, color: statusColor[n.status], groupId: groupList.find((g) => g.members.includes(n.id))?.id ?? null })),
-    [nodeList, groupList],
+    () => nodeList.map((n) => ({ id: n.id, label: n.label, color: statusColor[n.status], groupId: topologyGroupList.find((g) => g.members.includes(n.id))?.id ?? null })),
+    [nodeList, topologyGroupList],
   );
   // Links come from GET /network/connectivity, the same data the Display globe draws.
   const topologyLinks = useMemo<TopologyLink[]>(() => {
-    const index = new Map(groupList.map((g, n) => [g.id, n]));
+    const index = new Map(topologyGroupList.map((g, n) => [g.id, n]));
     return (connectivity.data?.links ?? []).map((l) => ({ id: l.id, from: l.from, to: l.to, color: groupColor(index.get(l.groupId) ?? 0) }));
-  }, [connectivity.data, groupList]);
+  }, [connectivity.data, topologyGroupList]);
   const selectedNode = nodeList.find((n) => n.id === selectedNodeId) ?? null;
 
   const loading = nodes.isLoading || groups.isLoading;
@@ -308,7 +310,7 @@ export default function BlosApp({ shell }: ScopeAppProps) {
                 <h4>{selectedNode.id} · {selectedNode.label}</h4>
                 <dl className="kv">
                   <dt>Status</dt><dd><StatusTag level={selectedNode.status} /></dd>
-                  <dt>Group</dt><dd>{groupOf(selectedNode.id)?.name ?? 'Unassigned'}</dd>
+                  <dt>Group</dt><dd>{topologyGroupList.find((group) => group.members.includes(selectedNode.id))?.name ?? 'Unassigned'}</dd>
                   <dt>Latitude</dt><dd className="mono">{selectedNode.lat.toFixed(2)}°</dd>
                   <dt>Longitude</dt><dd className="mono">{selectedNode.lon.toFixed(2)}°</dd>
                   <dt>Group links</dt><dd className="mono">{topologyLinks.filter((l) => l.from === selectedNode.id || l.to === selectedNode.id).length}</dd>

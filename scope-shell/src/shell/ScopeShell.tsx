@@ -19,6 +19,7 @@ const STATUS_SIZING: PaneSizing = { defaultWidth: 250, maxWidth: 480 };
 function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; activeName?: string }) {
   const { statuses } = useShellState();
   const system = useSystemStatus();
+  const connected = system.data?.connected === true && !system.isError;
   const attention = apps.filter((a) => (statuses[a.id]?.level ?? 'ready') !== 'ready').length;
   const down = apps.some((a) => statuses[a.id]?.level === 'unavailable');
   return (
@@ -29,7 +30,7 @@ function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; 
         <span className="crumb">Command Deck {activeName && <span className="muted">/ {activeName}</span>}</span>
       </div>
       <div className="right">
-        <span className={`connection ${system.data?.connected ? 'on' : system.isError ? 'down' : ''}`}>{system.data?.connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}</span>
+        <span className={`connection ${connected ? 'on' : system.isError ? 'down' : ''}`}>{connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}</span>
         <span className={`pill ${down ? 'down' : attention ? 'warn' : ''}`}>
           {apps.length === 0 ? 'No applications enabled' : attention ? `! ${attention} need${attention === 1 ? 's' : ''} attention` : '✓ All applications ready'}
         </span>

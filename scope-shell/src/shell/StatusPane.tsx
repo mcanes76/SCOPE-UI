@@ -37,7 +37,7 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
   const counts: Record<StatusLevel, number> = { ready: 0, warning: 0, unavailable: 0 };
   for (const app of apps) counts[statuses[app.id]?.level ?? 'ready']++;
   const attention = counts.warning + counts.unavailable;
-  const connected = system.data?.connected ?? false;
+  const connected = system.data?.connected === true && !system.isError;
 
   return (
     <SidePane
