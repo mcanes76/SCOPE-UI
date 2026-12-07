@@ -1,2 +1,2 @@
 export { Globe } from './Globe';
-export type { GlobeArc, GlobeMarker, GlobeProps, GlobeView } from './types';
+export type { GlobeArc, GlobeHandle, GlobeMarker, GlobeProps, GlobeView } from './types';

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
+import { useAppView } from '../../shared/appView';
 import { QueryGate, StatusTag } from '../../shared/ui';
 import { alignmentLevel, alignmentWord, AXES, useApplyAlignment, useReadSensor, useRestoreDefaults, useSensors, validateAlignment, type Axis, type Sensor } from './api';
 import './calibration.css';
@@ -11,22 +12,31 @@ interface Draft {
   error: string;
 }
 
+interface CalibrationView {
+  sensorId: string | null;
+  drafts: Record<string, Draft>;
+}
+
 const toDraft = (sensor: Sensor): Draft => ({
   values: Object.fromEntries(AXES.map((a) => [a, String(sensor.values[a])])) as Record<Axis, string>,
   baseRevision: sensor.revision,
   error: '',
 });
 
-export default function CalibrationApp({ shell }: ScopeAppProps) {
+export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
+  const initial = viewTransfer?.initialState as CalibrationView | undefined;
   const sensors = useSensors();
   const read = useReadSensor();
   const apply = useApplyAlignment();
   const restore = useRestoreDefaults();
 
-  const [sensorId, setSensorId] = useState<string | null>(null);
+  const [sensorId, setSensorId] = useState<string | null>(initial?.sensorId ?? null);
   // Drafts are kept per sensor, so switching sensors does not lose edits.
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(initial?.drafts ?? {});
   const [message, setMessage] = useState('');
+  const busy = read.isPending || apply.isPending || restore.isPending;
+
+  useAppView(viewTransfer, () => ({ state: { sensorId, drafts } satisfies CalibrationView, busy }));
 
   const list = sensors.data ?? [];
   const sensor = list.find((s) => s.id === sensorId) ?? list[0] ?? null;
@@ -99,7 +109,6 @@ export default function CalibrationApp({ shell }: ScopeAppProps) {
 
   const changed = draft && AXES.some((a) => Number(draft.values[a]) !== sensor.values[a] || draft.values[a].trim() === '');
   const state = draft ? (draft.error ? 'Validation error' : changed ? 'Unsaved changes' : 'Editing, unchanged') : sensor.revision ? `✓ Updated · r${sensor.revision}` : 'Default values';
-  const busy = read.isPending || apply.isPending || restore.isPending;
 
   return (
     <div className="app-root">

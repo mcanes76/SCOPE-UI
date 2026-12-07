@@ -192,10 +192,12 @@ export function createWorldWindGlobe(
   const { navigator } = world;
   let showStates = true;
 
-  function setView({ lat, lon, zoom }: GlobeView) {
+  function setView({ lat, lon, zoom, heading, tilt }: GlobeView) {
     navigator.lookAtLocation.latitude = clampLat(lat);
     navigator.lookAtLocation.longitude = wrapLon(lon);
     navigator.range = rangeAtOne / Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    if (heading !== undefined) navigator.heading = heading;
+    if (tilt !== undefined) navigator.tilt = tilt;
     world.redraw();
   }
 
@@ -204,6 +206,8 @@ export function createWorldWindGlobe(
       lat: navigator.lookAtLocation.latitude,
       lon: navigator.lookAtLocation.longitude,
       zoom: rangeAtOne / navigator.range,
+      heading: navigator.heading,
+      tilt: navigator.tilt,
     };
   }
 

@@ -7,6 +7,7 @@
  * have no links, and groups are never linked to each other.
  */
 import { api } from '../../api/client';
+import { watchDataChanges } from '../../api/dataChanges';
 import { createResource, useResource } from '../../api/resource';
 
 export interface NetworkGroup {
@@ -29,6 +30,7 @@ export interface NetworkConnectivity {
 }
 
 const connectivity = createResource((signal) => api.get<NetworkConnectivity>('/network/connectivity', signal));
+watchDataChanges('connectivity', connectivity.invalidate);
 
 export const refreshConnectivity = connectivity.invalidate;
 

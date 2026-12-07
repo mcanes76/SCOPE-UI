@@ -7,7 +7,7 @@
  * right-click reports the node through onNodeContextMenu.
  * Overlay buttons zoom in, zoom out and reset.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import './TopologyView.css';
 
 export interface TopologyNode {
@@ -38,16 +38,18 @@ interface Props {
   groups: TopologyGroup[];
   links: TopologyLink[];
   selectedId: string | null;
+  camera: TopologyCamera;
+  setCamera: Dispatch<SetStateAction<TopologyCamera>>;
   onSelect: (id: string) => void;
   /** Right-click on a node. Coordinates are client (viewport) pixels for placing a menu. */
   onNodeContextMenu?: (id: string, clientX: number, clientY: number) => void;
 }
 
-interface Camera { k: number; x: number; y: number }
+export interface TopologyCamera { k: number; x: number; y: number }
 
 const MIN_K = 0.5;
 const MAX_K = 4;
-const IDENTITY: Camera = { k: 1, x: 0, y: 0 };
+export const DEFAULT_TOPOLOGY_CAMERA: TopologyCamera = { k: 1, x: 0, y: 0 };
 const clampK = (k: number) => Math.max(MIN_K, Math.min(MAX_K, k));
 
 const UNASSIGNED_COLOR = '#94A3B8';
@@ -140,11 +142,10 @@ function layout(nodes: TopologyNode[], groups: TopologyGroup[]) {
   return { positions, clusters, width, height };
 }
 
-export function TopologyView({ nodes, groups, links, selectedId, onSelect, onNodeContextMenu }: Props) {
+export function TopologyView({ nodes, groups, links, selectedId, camera, setCamera, onSelect, onNodeContextMenu }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [camera, setCamera] = useState<Camera>(IDENTITY);
   const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ x: number; y: number; camera: Camera; moved: boolean; pointerId: number; scale: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; camera: TopologyCamera; moved: boolean; pointerId: number; scale: number } | null>(null);
   const lastDragEnd = useRef(0);
   const { positions, clusters, width, height } = layout(nodes, groups);
   const size = useRef({ width, height });
@@ -176,7 +177,7 @@ export function TopologyView({ nodes, groups, links, selectedId, onSelect, onNod
     };
     svg.addEventListener('wheel', onWheel, { passive: false });
     return () => svg.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [setCamera]);
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
@@ -276,7 +277,7 @@ export function TopologyView({ nodes, groups, links, selectedId, onSelect, onNod
           <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoomAround(1 / 1.3)}>−</button>
         </div>
         <div className="overlay-group">
-          <button type="button" className="text" title="Reset view" onClick={() => setCamera(IDENTITY)}>Reset</button>
+          <button type="button" className="text" title="Reset view" onClick={() => setCamera(DEFAULT_TOPOLOGY_CAMERA)}>Reset</button>
         </div>
       </div>
       <div className="topology-readout mono">{camera.k.toFixed(2)}×</div>

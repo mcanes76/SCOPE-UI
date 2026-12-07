@@ -1,3 +1,5 @@
+import type { Ref } from 'react';
+
 export interface GlobeMarker {
   id: string;
   lat: number;
@@ -19,9 +21,16 @@ export interface GlobeView {
   lat: number;
   lon: number;
   zoom: number;
+  heading?: number;
+  tilt?: number;
+}
+
+export interface GlobeHandle {
+  getView(): GlobeView;
 }
 
 export interface GlobeProps {
+  ref?: Ref<GlobeHandle>;
   markers: GlobeMarker[];
   arcs?: GlobeArc[];
   selectedId?: string | null;
@@ -31,6 +40,7 @@ export interface GlobeProps {
   showCountryBorders?: boolean;
   showStateBorders?: boolean;
   initialView?: GlobeView;
+  restoredView?: GlobeView;
   /** Pass a new point to center the camera on it. */
   focus?: { lat: number; lon: number } | null;
 }

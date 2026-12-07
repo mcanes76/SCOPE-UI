@@ -6,6 +6,7 @@
  * Applications import types from this file and nothing else from src/shell.
  */
 import type { ComponentType } from 'react';
+import type { AppViewTransfer } from '../shared/appView';
 import type { StatusLevel } from '../shared/status';
 
 export interface ScopeAppManifest {
@@ -24,6 +25,7 @@ export interface ScopeAppManifest {
 
 export interface ScopeAppProps {
   shell: ShellApi;
+  viewTransfer?: AppViewTransfer;
 }
 
 export interface AppStatus {

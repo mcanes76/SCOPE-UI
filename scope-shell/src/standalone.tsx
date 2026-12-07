@@ -5,14 +5,19 @@ import logo from './assets/scope-logo.png';
 import { StatusTag } from './shared/ui';
 import { HostedApp } from './shell/AppHost';
 import type { ScopeAppManifest } from './shell/contracts';
+import { standaloneUrl } from './shell/popOutMessages';
 import { ShellProvider, useShellState } from './shell/ShellContext';
+import { usePopOut } from './shell/usePopOut';
 import './theme/disco.css';
 import './theme/base.css';
 import './theme/shell.css';
 
-function StandaloneApp({ app }: { app: ScopeAppManifest }) {
+function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | null }) {
   const { statuses, events } = useShellState();
   const status = statuses[app.id];
+  const popOut = usePopOut(token, status);
+  const managed = popOut.phase !== 'standalone';
+  const mounted = popOut.phase === 'standalone' || popOut.phase === 'active' || popOut.phase === 'requesting' || popOut.phase === 'returning';
   return (
     <div className="shell">
       <header className="shell-top">
@@ -23,8 +28,30 @@ function StandaloneApp({ app }: { app: ScopeAppManifest }) {
         {status && <StatusTag level={status.level} />}
       </header>
       <main className="main">
-        <div className="app-context"><h1>{app.name}</h1></div>
-        <section className="app-host" aria-label={app.name}><HostedApp app={app} /></section>
+        <div className="app-context">
+          <h1>{app.name}</h1>
+          {managed && mounted && (
+            <button className="btn small" type="button" onClick={popOut.requestReturn}
+              disabled={!popOut.appReady || popOut.phase === 'requesting' || (popOut.phase === 'returning' && !popOut.notice)}>
+              {popOut.phase === 'requesting' ? 'Contacting shell…' : popOut.phase === 'returning' ? 'Retry return' : 'Return to shell'}
+            </button>
+          )}
+        </div>
+        {popOut.notice && <div className="muted" role="status">{popOut.notice}</div>}
+        <section className="app-host" aria-label={app.name} inert={popOut.phase === 'returning'}>
+          {mounted && (
+            <HostedApp app={app} initialState={popOut.initialState}
+              registerView={managed ? popOut.registerView : undefined} onViewChange={popOut.checkpoint} />
+          )}
+          {popOut.phase === 'connecting' && <div className="query-state" role="status">Connecting to the SCOPE shell…</div>}
+          {popOut.phase === 'unavailable' && (
+            <div className="query-state">
+              <strong>Could not connect to the SCOPE shell.</strong>
+              <a href={standaloneUrl(app.id)}>Open standalone</a>
+            </div>
+          )}
+          {popOut.phase === 'returned' && <div className="query-state" role="status">Returned to the SCOPE shell. You can close this window.</div>}
+        </section>
       </main>
     </div>
   );
@@ -39,7 +66,8 @@ function SelectApp({ requestedId }: { requestedId: string | null }) {
   );
 }
 
-const requestedId = new URLSearchParams(window.location.search).get('app');
+const params = new URLSearchParams(window.location.search);
+const requestedId = params.get('app');
 const app = findBundledApp(requestedId ?? undefined);
 if (app) document.title = `${app.name} | SCOPE`;
 
@@ -49,7 +77,7 @@ import.meta.hot?.dispose(() => root.unmount());
 root.render(
   <StrictMode>
     {app ? (
-      <ShellProvider><StandaloneApp app={app} /></ShellProvider>
+      <ShellProvider><StandaloneApp app={app} token={params.get('popout')} /></ShellProvider>
     ) : <SelectApp requestedId={requestedId} />}
   </StrictMode>,
 );

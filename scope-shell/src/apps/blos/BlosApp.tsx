@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
+import { useAppView } from '../../shared/appView';
 import { useConnectivity } from '../../shared/api/network';
 import { useNodes } from '../../shared/api/nodes';
 import { groupColor } from '../../shared/groupColors';
 import { statusColor } from '../../shared/status';
 import { ContextMenu, ContextMenuItem, ContextMenuLabel, ContextMenuNote, QueryGate, StatusTag, Tabs } from '../../shared/ui';
 import { useCreateGroup, useDeleteGroup, useGroups, useJoinGroup, useLeaveGroup, useRenameGroup, type MulticastGroup } from './api';
-import { TopologyView, type TopologyGroup, type TopologyLink, type TopologyNode } from './topology/TopologyView';
+import { DEFAULT_TOPOLOGY_CAMERA, TopologyView, type TopologyCamera, type TopologyGroup, type TopologyLink, type TopologyNode } from './topology/TopologyView';
 import './blos.css';
 
 type Tab = 'groups' | 'discovery' | 'topology';
+interface BlosView {
+  tab: Tab;
+  selectedGroupId: string | null;
+  selectedNodeId: string | null;
+  newName: string;
+  assignTo: Record<string, string>;
+  renaming: { id: string; name: string } | null;
+  topologyCamera: TopologyCamera;
+}
 
-
-export default function BlosApp({ shell }: ScopeAppProps) {
+export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
+  const initial = viewTransfer?.initialState as BlosView | undefined;
   const nodes = useNodes();
   const groups = useGroups();
   const connectivity = useConnectivity();
@@ -23,18 +33,24 @@ export default function BlosApp({ shell }: ScopeAppProps) {
   const renameGroup = useRenameGroup();
   const deleteGroup = useDeleteGroup();
 
-  const [tab, setTab] = useState<Tab>('groups');
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [newName, setNewName] = useState('');
+  const [tab, setTab] = useState<Tab>(initial?.tab ?? 'groups');
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(initial?.selectedGroupId ?? null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initial?.selectedNodeId ?? null);
+  const [newName, setNewName] = useState(initial?.newName ?? '');
   const [error, setError] = useState('');
   // Target group chosen in each Discovery row's dropdown, keyed by node id.
-  const [assignTo, setAssignTo] = useState<Record<string, string>>({});
+  const [assignTo, setAssignTo] = useState<Record<string, string>>(initial?.assignTo ?? {});
   // Group being renamed on the Multicast Groups tab, with the name being typed.
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [renaming, setRenaming] = useState<BlosView['renaming']>(initial?.renaming ?? null);
+  const [topologyCamera, setTopologyCamera] = useState(initial?.topologyCamera ?? DEFAULT_TOPOLOGY_CAMERA);
   // Right-click menu on the Network Topology tab.
   const [menu, setMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+
+  useAppView(viewTransfer, () => ({
+    state: { tab, selectedGroupId, selectedNodeId, newName, assignTo, renaming, topologyCamera } satisfies BlosView,
+    busy: createGroup.isPending || joinGroup.isPending || leaveGroup.isPending || renameGroup.isPending || deleteGroup.isPending,
+  }));
 
   const groupList = groups.data ?? [];
   const nodeList = nodes.data ?? [];
@@ -297,6 +313,8 @@ export default function BlosApp({ shell }: ScopeAppProps) {
             groups={topologyGroups}
             links={topologyLinks}
             selectedId={selectedNodeId}
+            camera={topologyCamera}
+            setCamera={setTopologyCamera}
             onSelect={setSelectedNodeId}
             onNodeContextMenu={(nodeId, x, y) => { setSelectedNodeId(nodeId); setError(''); setMenu({ nodeId, x, y }); }}
           />

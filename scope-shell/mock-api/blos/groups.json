@@ -20,14 +20,14 @@
     "members": [
       "N08",
       "N07",
-      "N05"
+      "N05",
+      "N06"
     ]
   },
   {
     "id": "G06",
     "name": "ME_Battlegroup",
     "members": [
-      "N06",
       "N09",
       "N10"
     ]

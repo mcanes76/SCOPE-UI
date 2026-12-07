@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 import type { GlobeProps, GlobeView } from './types';
 import type { createWorldWindGlobe, WorldWindGlobe, WorldWindSdk } from './worldWind';
 import './Globe.css';
@@ -11,19 +11,26 @@ function readout(view: GlobeView) {
 }
 
 export function Globe({
-  markers, arcs = EMPTY_ARCS, selectedId, onSelect, showArcs = true, showLabels = true,
+  ref, markers, arcs = EMPTY_ARCS, selectedId, onSelect, showArcs = true, showLabels = true,
   showCountryBorders = true, showStateBorders = true,
-  initialView = DEFAULT_VIEW, focus,
+  initialView = DEFAULT_VIEW, restoredView, focus,
 }: GlobeProps) {
   const container = useRef<HTMLDivElement>(null);
   const [globe, setGlobe] = useState<WorldWindGlobe | null>(null);
   const [error, setError] = useState(false);
   const [bordersUnavailable, setBordersUnavailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [camera, setCamera] = useState(() => readout(initialView));
+  const [camera, setCamera] = useState(() => readout(restoredView ?? initialView));
   const selectMarker = useEffectEvent((id: string) => onSelect?.(id));
-  const createGlobe = useEffectEvent((create: typeof createWorldWindGlobe, sdk: WorldWindSdk, canvas: HTMLCanvasElement) =>
-    create(sdk, canvas, initialView, (id) => selectMarker(id)));
+  const createGlobe = useEffectEvent((create: typeof createWorldWindGlobe, sdk: WorldWindSdk, canvas: HTMLCanvasElement) => {
+    const globe = create(sdk, canvas, initialView, (id) => selectMarker(id));
+    if (restoredView) globe.setView(restoredView);
+    return globe;
+  });
+
+  useImperativeHandle(ref, () => ({
+    getView: () => globe?.getView() ?? { ...(restoredView ?? initialView), ...focus },
+  }), [globe, restoredView, initialView, focus]);
 
   useEffect(() => {
     const host = container.current;

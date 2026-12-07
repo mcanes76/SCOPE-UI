@@ -43,6 +43,7 @@ Run `npm run test:resources` and `npm run build`. Use a disposable copy of the m
 
 - Open `/apps/display` directly, switch apps, and use Back and Forward. Check that enabled apps report status in the background and keep their state when revisited.
 - Reorder and disable apps through `scope-apps.json`. Return focus to the shell and check the navigation and status count. Open each `standalone.html?app=<id>` entry directly to check that it runs only the selected app.
+- Pop out Display with a changed camera and Calibration with a draft. Change the view or draft in the pop-out, return to the shell, and verify that it picked up where you left off. Save a BLOS or Calibration change and verify that another same-origin window refreshes its data.
 - With public network requests blocked, open Display and verify imagery at close zoom, both border toggles, and marker selection. Switch tabs and apps and check that the globe restores its view.
 - Change a BLOS membership and verify that the topology and Display's connections both update without a page reload. Check Calibration read and write feedback, and verify recovery after a failed system status poll.
 
@@ -64,6 +65,14 @@ Unlisted apps use their manifest order and are enabled by default. The shell rea
 ### Standalone apps
 
 Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalone.html?app=calibration`. Each URL runs one app with its own React root, page-local resource cache, status, and confirmation dialog. `/standalone.html` lists the available apps. Standalone entries use the same REST configuration as the shell. `scope-apps.json` controls shell visibility. Authorization belongs to the API or deployment host.
+
+### Pop out and return
+
+**Pop out** in the application header opens that standalone app in a separate browser window. Keep both windows on the same origin and allow pop-ups for SCOPE. Once connected, the pop-out owns the app's view and unsaved edits. The shell shows a placeholder with **Focus pop-out**. **Return to shell** brings back the current state and closes the pop-out. Closing the pop-out directly restores its last captured state in the shell. If the browser blocks the pop-out, editing continues in the shell.
+
+Display carries its active tab, selection, camera, and overlay toggles. BLOS carries its tab, selections, topology camera, and unfinished group edits. Calibration carries the selected sensor and its outstanding drafts, including their original revisions. Wait for an in-progress write to complete before transferring. Draft checkpoints live in memory while the shell or the pop-out is open. Save your work before closing both windows.
+
+Completed BLOS writes trigger a refresh of group and connectivity data in other same-origin SCOPE windows. Calibration writes refresh the sensor list. This also works for independently opened standalone pages. Each editor retains its own draft unless it is transferred through the managed pop-out.
 
 ## API calls and mock data
 
@@ -143,6 +152,7 @@ scope-shell/
    ├─ assets/               SCOPE logo used in the header
    ├─ api/
    │  ├─ client.ts          api.get/post/put/patch/delete (HTTP)
+   │  ├─ dataChanges.ts     cross-window saved-data invalidation
    │  ├─ errors.ts          ApiError, errorMessage()
    │  ├─ resource.ts        cached reads, React subscriptions and polling
    │  ├─ useApiMutation.ts  async writes with pending state
@@ -153,6 +163,9 @@ scope-shell/
    │  ├─ AppNav.tsx         scrollable app list
    │  ├─ StatusPane.tsx     connection, inventory, active app status, events
    │  ├─ AppHost.tsx        mounts enabled apps, shows the active one
+   │  ├─ popOutMessages.ts  same-origin handoff message contract
+   │  ├─ useDetachedApps.ts manages pop-outs from the shell
+   │  ├─ usePopOut.ts       connects the standalone window and returns its state
    │  ├─ ErrorBoundary.tsx  per-app crash screen with Reload application
    │  ├─ ConfirmDialog.tsx  the modal behind shell.confirm()
    │  ├─ SidePane.tsx       shared expand / collapse and drag-to-widen behavior
@@ -167,6 +180,7 @@ scope-shell/
    │  ├─ display/           globe/ (isolated component) and node inventory
    │  └─ calibration/       read, edit, validate and apply alignment
    ├─ shared/
+   │  ├─ appView.ts         app snapshot registration for pop-outs
    │  ├─ api/               read-only services used by several apps (nodes, network)
    │  ├─ mock/routes.ts     mock handlers for shared endpoints
    │  ├─ ui/                StatusTag, Tabs, QueryGate, OverlayControls, ContextMenu
@@ -201,6 +215,8 @@ scope-shell/
 6. Run `npm run check`.
 
 The next build adds the app to the catalog and makes it available through the shell and `/standalone.html?app=<id>`. Enabled apps start in the background so they can publish health before anyone opens them. To remove an app from subsequent builds, remove its folder, mock data, and any deployment override for its ID.
+
+To enable **Pop out** for an app, initialize its view from `viewTransfer.initialState` and register its current view with `useAppView` from `src/shared/appView.ts`. Include any drafts and report pending writes through the snapshot's `busy` flag. See [Managed pop-outs](../_Architecture/SCOPE-Reference-Architecture.html#d-pop-outs) for the handoff lifecycle.
 
 ## Boundaries
 

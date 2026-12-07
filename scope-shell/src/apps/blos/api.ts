@@ -1,4 +1,5 @@
 import { api } from '../../api/client';
+import { publishDataChanges, watchDataChanges } from '../../api/dataChanges';
 import { createResource, useResource } from '../../api/resource';
 import { useApiMutation } from '../../api/useApiMutation';
 import { refreshConnectivity } from '../../shared/api/network';
@@ -10,6 +11,7 @@ export interface MulticastGroup {
 }
 
 const groups = createResource((signal) => api.get<MulticastGroup[]>('/blos/groups', signal));
+watchDataChanges('groups', groups.invalidate);
 
 /** GET /blos/groups */
 export function useGroups() {
@@ -20,6 +22,7 @@ function useGroupMutation<TVariables, TResult>(request: (variables: TVariables) 
   return useApiMutation(async (variables: TVariables) => {
     const result = await request(variables);
     // Group membership drives connectivity, so refresh both.
+    publishDataChanges('groups', 'connectivity');
     await Promise.all([groups.invalidate(), refreshConnectivity()]);
     return result;
   });

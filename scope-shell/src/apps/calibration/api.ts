@@ -1,4 +1,5 @@
 import { api } from '../../api/client';
+import { publishDataChanges, watchDataChanges } from '../../api/dataChanges';
 import { createResource, useResource } from '../../api/resource';
 import { useApiMutation } from '../../api/useApiMutation';
 import type { StatusLevel } from '../../shared/status';
@@ -34,6 +35,7 @@ export interface Sensor {
 }
 
 const sensors = createResource((signal) => api.get<Sensor[]>('/calibration/sensors', signal));
+watchDataChanges('sensors', sensors.invalidate);
 
 /** GET /calibration/sensors */
 export function useSensors() {
@@ -53,6 +55,7 @@ function mergeSensor(current: Sensor, received: Sensor): Sensor {
 function useSensorMutation<TVariables>(request: (variables: TVariables) => Promise<Sensor>) {
   return useApiMutation(async (variables: TVariables) => {
     const sensor = await request(variables);
+    publishDataChanges('sensors');
     await sensors.update((list) => list.map((current) => current.id === sensor.id ? mergeSensor(current, sensor) : current));
     return sensor;
   });

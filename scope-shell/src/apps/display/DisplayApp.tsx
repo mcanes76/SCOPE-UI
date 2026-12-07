@@ -1,27 +1,46 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScopeAppProps } from '../../shell/contracts';
+import { useAppView } from '../../shared/appView';
 import { useConnectivity } from '../../shared/api/network';
 import { useNodes } from '../../shared/api/nodes';
 import { groupColor } from '../../shared/groupColors';
 import { statusColor, statusWord } from '../../shared/status';
 import { QueryGate, StatusTag, Tabs } from '../../shared/ui';
-import { Globe, type GlobeArc, type GlobeMarker, type GlobeView } from './globe';
+import { Globe, type GlobeArc, type GlobeHandle, type GlobeMarker, type GlobeView } from './globe';
 
 type Tab = 'globe' | 'inventory';
+interface DisplayView {
+  tab: Tab;
+  selectedId: string | null;
+  camera: GlobeView;
+  showArcs: boolean;
+  showLabels: boolean;
+  showCountryBorders: boolean;
+  showStateBorders: boolean;
+}
 
 const INITIAL_VIEW: GlobeView = { lat: 30.5, lon: -86, zoom: 4.2 };
 
-export default function DisplayApp({ shell }: ScopeAppProps) {
+export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
+  const initial = viewTransfer?.initialState as DisplayView | undefined;
+  const globe = useRef<GlobeHandle>(null);
   const nodes = useNodes();
   // Same connectivity as the BLOS topology: links between members of the same group.
   const connectivity = useConnectivity();
-  const [tab, setTab] = useState<Tab>('globe');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(initial?.tab ?? 'globe');
+  const [selectedId, setSelectedId] = useState<string | null>(initial?.selectedId ?? null);
   const [focus, setFocus] = useState<{ lat: number; lon: number } | null>(null);
-  const [showArcs, setShowArcs] = useState(true);
-  const [showLabels, setShowLabels] = useState(true);
-  const [showCountryBorders, setShowCountryBorders] = useState(true);
-  const [showStateBorders, setShowStateBorders] = useState(true);
+  const [showArcs, setShowArcs] = useState(initial?.showArcs ?? true);
+  const [showLabels, setShowLabels] = useState(initial?.showLabels ?? true);
+  const [showCountryBorders, setShowCountryBorders] = useState(initial?.showCountryBorders ?? true);
+  const [showStateBorders, setShowStateBorders] = useState(initial?.showStateBorders ?? true);
+
+  useAppView(viewTransfer, () => ({
+    state: {
+      tab, selectedId, showArcs, showLabels, showCountryBorders, showStateBorders,
+      camera: globe.current?.getView() ?? { ...(initial?.camera ?? INITIAL_VIEW), ...focus },
+    } satisfies DisplayView,
+  }));
 
   const nodeList = nodes.data ?? [];
   const selected = nodeList.find((n) => n.id === selectedId) ?? null;
@@ -80,6 +99,7 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
       <div className="tab-panel" hidden={tab !== 'globe'}>
         <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
           <Globe
+            ref={globe}
             markers={markers}
             arcs={arcs}
             selectedId={selectedId}
@@ -89,6 +109,7 @@ export default function DisplayApp({ shell }: ScopeAppProps) {
             showCountryBorders={showCountryBorders}
             showStateBorders={showStateBorders}
             initialView={INITIAL_VIEW}
+            restoredView={initial?.camera}
             focus={focus}
           />
           <div className="overlay overlay-top-left">

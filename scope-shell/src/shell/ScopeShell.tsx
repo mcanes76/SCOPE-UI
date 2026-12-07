@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, Navigate, useMatch } from 'react-router-dom';
+import { Link, Navigate, useMatch, useNavigate } from 'react-router-dom';
 import logo from '../assets/scope-logo.png';
 import { findBundledApp } from '../apps/registry';
 import { AppHost } from './AppHost';
@@ -8,6 +8,7 @@ import type { ScopeAppManifest } from './contracts';
 import { useShellActions, useShellState } from './ShellContext';
 import { StatusPane } from './StatusPane';
 import { useSystemStatus } from './systemApi';
+import { useDetachedApps } from './useDetachedApps';
 import { usePaneState, type PaneSizing } from './usePaneState';
 import { useRegisteredApps } from './useRegisteredApps';
 
@@ -48,6 +49,8 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
   const status = usePaneState('status', STATUS_SIZING);
   const { logEvent } = useShellActions();
   const statuses = useShellState().statuses;
+  const navigate = useNavigate();
+  const popOut = useDetachedApps(apps, (id) => void navigate(`/apps/${id}`));
 
   const lastLogged = useRef<string | null>(null);
   useEffect(() => {
@@ -56,6 +59,7 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
   }, [app, logEvent]);
 
   const level = app ? statuses[app.id]?.level ?? 'ready' : 'ready';
+  const windowState = app ? popOut.windows.get(app.id) : undefined;
   return (
     <div
       className="shell"
@@ -73,9 +77,20 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
                 <div className="eyebrow">Current application</div>
                 <h2>{app.name}</h2>
               </div>
-              <span className={`pill ${level === 'ready' ? '' : level === 'unavailable' ? 'down' : 'warn'}`}>{level === 'ready' ? '✓ Ready' : level === 'unavailable' ? '× Unavailable' : '! Attention'}</span>
+              <div className="actions end">
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={windowState ? windowState.phase !== 'detached' : !popOut.readyApps.has(app.id)}
+                  onClick={() => popOut.open(app.id)}
+                >
+                  {windowState?.phase === 'detached' ? 'Focus pop-out' : windowState ? 'Connecting…' : 'Pop out'}
+                </button>
+                <span className={`pill ${level === 'ready' ? '' : level === 'unavailable' ? 'down' : 'warn'}`}>{level === 'ready' ? '✓ Ready' : level === 'unavailable' ? '× Unavailable' : '! Attention'}</span>
+              </div>
             </header>
           )}
+          {app && popOut.notice?.appId === app.id && <div className="muted" role="status">{popOut.notice.message}</div>}
           {redirect && <Navigate to={`/apps/${redirect.id}`} replace />}
           {!app && !redirect && (
             <div className="query-state">
@@ -87,7 +102,7 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
               ) : <strong>No applications are enabled.</strong>}
             </div>
           )}
-          <AppHost apps={apps} activeId={app?.id} />
+          <AppHost apps={apps} activeId={app?.id} popOut={popOut} />
         </main>
         <StatusPane apps={apps} pane={status} active={app} />
       </div>
