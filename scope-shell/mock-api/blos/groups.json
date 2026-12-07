@@ -9,16 +9,9 @@
     "name": "Group 02",
     "members": [
       "N03",
-      "N04"
-    ]
-  },
-  {
-    "id": "G04",
-    "name": "Group 04",
-    "members": [
-      "N09",
-      "N10",
-      "N01"
+      "N04",
+      "N01",
+      "N02"
     ]
   },
   {
@@ -35,7 +28,8 @@
     "name": "ME_Battlegroup",
     "members": [
       "N06",
-      "N02"
+      "N09",
+      "N10"
     ]
   }
 ]
