@@ -31,6 +31,21 @@ If port 5173 is taken, Vite picks the next free port and prints it.
 
 Resource tests use Node's built-in test runner. Check UI changes in the browser as well.
 
+## Production deployment
+
+Serve `dist/` from the site root. Serve `standalone.html`, `scope-apps.json`, and the files under `assets/`, `imagery/`, `geodata/`, and `licenses/` directly. Configure `/apps/<id>` to return `index.html` so direct links and page reloads work. Serve API responses separately. A missing `scope-apps.json` should return HTTP 404 so the shell can use its bundled defaults.
+
+The production build needs a REST backend. Set `VITE_API_MODE=live` at build time for the live data-source label. The default API URL is the same-origin `/api`. To use another URL, set `VITE_API_BASE_URL` at build time and configure the backend for browser access from the deployment origin. The globe's SDK and data are served with SCOPE, so globe rendering requires no public map service.
+
+### Release verification
+
+Run `npm run test:resources` and `npm run build`. Use a disposable copy of the mock data for checks that write to the API.
+
+- Open `/apps/display` directly, switch apps, and use Back and Forward. Check that enabled apps report status in the background and keep their state when revisited.
+- Reorder and disable apps through `scope-apps.json`. Return focus to the shell and check the navigation and status count. Open each `standalone.html?app=<id>` entry directly to check that it runs only the selected app.
+- With public network requests blocked, open Display and verify imagery at close zoom, both border toggles, and marker selection. Switch tabs and apps and check that the globe restores its view.
+- Change a BLOS membership and verify that the topology and Display's connections both update without a page reload. Check Calibration read and write feedback, and verify recovery after a failed system status poll.
+
 ## Application registration
 
 The shell discovers bundled apps through their manifests. To enable, disable, or reorder them for a deployment, edit `public/scope-apps.json` in development or replace `scope-apps.json` beside `index.html` in the deployed output. For example, this puts Display first and disables Calibration in the shell.

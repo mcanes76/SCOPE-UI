@@ -318,17 +318,20 @@
 scope-shell/
 ├─ .env, .env.live          API mode, base URL, live proxy target
 ├─ index.html               page shell; loads src/main.tsx
-├─ public/                  served as is (favicon)
+├─ standalone.html          single-app entry point; loads src/standalone.tsx
+├─ public/                  scope-apps.json, imagery, geodata, licenses and favicon
 ├─ mock-api/                JSON files the mock API reads and writes (mock mode's database)
 ├─ scripts/
 │  ├─ mockApiPlugin.ts      serves the mock API on /api in the dev server
-│  └─ check-boundaries.mjs  import rules
+│  ├─ check-boundaries.mjs  import rules
+│  └─ test-resource.mjs     shared read and refresh regression tests
 └─ src/
    ├─ main.tsx              router and shell providers
+   ├─ standalone.tsx        mounts one app in its own React root
    ├─ vite-env.d.ts         types for VITE_ variables
    ├─ assets/               header logo
-   ├─ api/                  REST client, errors, mock/ (server-side mock API)
-   ├─ shell/                frame, panes, nav, status, host, error boundary, confirm dialog, contract
+   ├─ api/                  REST client, shared resources, mutation hook, errors and mock server
+   ├─ shell/                frame, registration refresh, panes, app host, status and ShellApi
    ├─ apps/
    │  ├─ registry.ts        discovers bundled manifests and resolves deployment overrides
    │  ├─ blos/              groups, discovery, topology/
@@ -383,10 +386,10 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
 
   <h2 id="d-build">Build and deployment</h2>
   <ul>
-    <li><code>npm run build</code> writes static files to <code>dist/</code> (ignored by git). Each application, and its CSS, is a separate chunk loaded at startup.</li>
-    <li>The app uses client-side routing (<code>/apps/&lt;id&gt;</code>). Whatever server hosts <code>dist/</code> must return <code>index.html</code> for unknown paths.</li>
+    <li><code>npm run build</code> writes <code>index.html</code>, <code>standalone.html</code>, shared and app chunks, and the contents of <code>public/</code> to <code>dist/</code>. The shell loads enabled app chunks, while the standalone entry loads the selected app.</li>
+    <li>Serve the built HTML entries and assets directly. Route shell URLs such as <code>/apps/display</code> to <code>index.html</code> for direct links and page reloads. Return HTTP 404 for a missing <code>scope-apps.json</code> so the shell uses the bundled defaults.</li>
     <li><code>VITE_</code> variables are compiled into the bundle. Changing <code>VITE_API_BASE_URL</code> for a deployment means rebuilding with the new value (for example in a <code>.env.production.local</code>).</li>
-    <li>Production builds contain no mock code. Serve the REST API at <code>/api</code> on the same origin, or point <code>VITE_API_BASE_URL</code> at it and enable CORS.</li>
+    <li>Production builds need a REST backend. Build with <code>VITE_API_MODE=live</code> for the live data-source label. Serve the REST API at <code>/api</code> on the same origin, or point <code>VITE_API_BASE_URL</code> at it and enable CORS.</li>
     <li>The build is served from the site root. To host it under a sub-path, set Vite's <code>base</code> option and the router's <code>basename</code> together.</li>
   </ul>
 
@@ -444,8 +447,8 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     "calibration": { "enabled": false }
   }
 }</code></pre>
-  <p>The shell reads the file at startup and when its window regains focus. Navigation, the app host, routing, and status counts use the resulting list. An invalid config or failed read is logged in Recent activity and retains the last valid list. The bundled defaults apply at startup if loading fails and whenever the file is missing. The file controls the shell interface. Access control is enforced by deployment hosting and the REST API.</p>
-  <p>To run BLOS, Display, or Sensor Calibration independently, open <code>standalone.html?app=blos</code>, <code>standalone.html?app=display</code>, or <code>standalone.html?app=calibration</code>. The standalone page mounts one app with the same <code>ShellApi</code> contract and its own React root and data provider. Removing an app from future builds means deleting its app folder and mock data, and clearing any deployment override for that ID.</p>
+  <p>The shell reads the file at startup and when its window regains focus. Navigation, the app host, routing, and status counts use the resulting list. An invalid config or failed read is logged in Recent activity and retains the last valid list. The bundled defaults apply at startup if loading fails and whenever the file is missing. The file controls the shell interface. Access control belongs to the deployment host and REST API.</p>
+  <p>To run BLOS, Display, or Sensor Calibration independently, open <code>standalone.html?app=blos</code>, <code>standalone.html?app=display</code>, or <code>standalone.html?app=calibration</code>. The standalone page mounts one app with the same <code>ShellApi</code> contract, its own React root, and a page-local shared resource cache. Removing an app from future builds means deleting its app folder and mock data, and clearing any deployment override for that ID.</p>
 
   <h2 id="d-shell-api">Talking to the shell</h2>
   <p>The <code>shell</code> prop is the only connection to the shell. The object is stable for the life of the app, so it is safe in effect dependency lists.</p>
@@ -645,6 +648,14 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li>New or changed endpoints: update the endpoint table and data models on the Architecture tab, the table in <code>scope-shell/README.md</code>, and the JSON fixtures.</li>
     <li>Changed behavior that a developer or operator would notice: update this document and the README in the same change.</li>
   </ul>
+  <h3>Production smoke checks</h3>
+  <p>Serve <code>dist/</code> with a test REST backend. Use a disposable copy of the mock data for checks that write to the API.</p>
+  <ol>
+    <li>Open a direct app URL, reload it, and use Back and Forward. Verify that enabled apps report status in the background and that revisiting an app restores its state.</li>
+    <li>Change the deployment registry and return focus to the shell. Verify navigation order, the status count, and the redirect when the active app is disabled. Open each standalone URL and check that it mounts the selected app.</li>
+    <li>Block public network requests. Verify local globe imagery at close zoom, country and state or province toggles, marker selection, and camera persistence when switching tabs and apps.</li>
+    <li>Change a BLOS membership and check that both topology and Display reflect it without a reload. Verify Calibration read and write feedback and recovery after a failed status poll.</li>
+  </ol>
 
   <h2 id="d-placeholders">Known placeholders</h2>
   <div class="table-wrap"><table>
