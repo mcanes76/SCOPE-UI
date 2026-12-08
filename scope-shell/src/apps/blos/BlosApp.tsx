@@ -5,13 +5,14 @@ import { useAppView } from '../../shared/appView';
 import { useConnectivity } from '../../shared/api/network';
 import { useNodes } from '../../shared/api/nodes';
 import { groupColor } from '../../shared/groupColors';
-import { statusColor } from '../../shared/status';
+import { statusTone } from '../../shared/status';
 import { ContextMenu, ContextMenuItem, ContextMenuLabel, ContextMenuNote, QueryGate, StatusTag, Tabs } from '../../shared/ui';
 import { useCreateGroup, useDeleteGroup, useGroups, useJoinGroup, useLeaveGroup, useRenameGroup, type MulticastGroup } from './api';
 import { DEFAULT_TOPOLOGY_CAMERA, TopologyView, type TopologyCamera, type TopologyGroup, type TopologyLink, type TopologyNode } from './topology/TopologyView';
 import './blos.css';
 
 type Tab = 'groups' | 'discovery' | 'topology';
+const diagramGroupColor = (index: number) => `color-mix(in srgb, ${groupColor(index)} var(--diagram-color-strength), var(--text))`;
 interface BlosView {
   tab: Tab;
   selectedGroupId: string | null;
@@ -56,7 +57,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   const nodeList = nodes.data ?? [];
   const selectedGroup = groupList.find((g) => g.id === selectedGroupId) ?? groupList[0] ?? null;
   const groupOf = (nodeId: string) => groupList.find((g) => g.members.includes(nodeId));
-  const colorOf = (group: MulticastGroup) => groupColor(groupList.indexOf(group));
+  const colorOf = (group: MulticastGroup) => diagramGroupColor(groupList.indexOf(group));
   // Any node that is not in a group can be assigned.
   const eligible = nodeList.filter((n) => !groupOf(n.id));
 
@@ -159,17 +160,17 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   // Use the same group order and memberships as Display while group reads refresh.
   const topologyGroupList = connectivity.data?.groups ?? groupList;
   const topologyGroups = useMemo<TopologyGroup[]>(
-    () => topologyGroupList.map((g, i) => ({ id: g.id, name: g.name, color: groupColor(i) })),
+    () => topologyGroupList.map((g, i) => ({ id: g.id, name: g.name, color: diagramGroupColor(i) })),
     [topologyGroupList],
   );
   const topologyNodes = useMemo<TopologyNode[]>(
-    () => nodeList.map((n) => ({ id: n.id, label: n.label, color: statusColor[n.status], groupId: topologyGroupList.find((g) => g.members.includes(n.id))?.id ?? null })),
+    () => nodeList.map((n) => ({ id: n.id, label: n.label, color: statusTone(n.status), groupId: topologyGroupList.find((g) => g.members.includes(n.id))?.id ?? null })),
     [nodeList, topologyGroupList],
   );
   // Links come from GET /network/connectivity, the same data the Display globe draws.
   const topologyLinks = useMemo<TopologyLink[]>(() => {
     const index = new Map(topologyGroupList.map((g, n) => [g.id, n]));
-    return (connectivity.data?.links ?? []).map((l) => ({ id: l.id, from: l.from, to: l.to, color: groupColor(index.get(l.groupId) ?? 0) }));
+    return (connectivity.data?.links ?? []).map((l) => ({ id: l.id, from: l.from, to: l.to, color: diagramGroupColor(index.get(l.groupId) ?? 0) }));
   }, [connectivity.data, topologyGroupList]);
   const selectedNode = nodeList.find((n) => n.id === selectedNodeId) ?? null;
 

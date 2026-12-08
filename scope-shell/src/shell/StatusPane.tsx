@@ -1,5 +1,5 @@
 import { API_BASE_URL, API_MODE } from '../api/client';
-import { statusColor, type StatusLevel } from '../shared/status';
+import { statusTone, type StatusLevel } from '../shared/status';
 import { StatusTag } from '../shared/ui';
 import type { ScopeAppManifest } from './contracts';
 import { LinkIcon, ListIcon, PulseIcon } from './icons';
@@ -20,11 +20,11 @@ function InventoryRing({ ready, warning, unavailable }: Record<StatusLevel, numb
   };
   return (
     <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`${ready} ready, ${warning} attention, ${unavailable} unavailable`}>
-      <circle cx="40" cy="40" r="30" fill="none" stroke="#1e293b" strokeWidth="9" />
-      {segment(ready, statusColor.ready)}
-      {segment(warning, statusColor.warning)}
-      {segment(unavailable, statusColor.unavailable)}
-      <text x="40" y="45" textAnchor="middle" fontSize="16" fill="#E5E7EB">{String(total).padStart(2, '0')}</text>
+      <circle cx="40" cy="40" r="30" fill="none" stroke="var(--row-line)" strokeWidth="9" />
+      {segment(ready, statusTone('ready'))}
+      {segment(warning, statusTone('warning'))}
+      {segment(unavailable, statusTone('unavailable'))}
+      <text x="40" y="45" textAnchor="middle" fontSize="16" fill="var(--text)">{String(total).padStart(2, '0')}</text>
     </svg>
   );
 }
@@ -47,10 +47,10 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
       heading={<><div className="eyebrow">Status</div><span className="pane-sub">Shell-owned</span></>}
       rail={
         <div className="rail-status">
-          <span className="rail-badge" style={{ ['--st' as string]: connected ? statusColor.ready : system.isError ? statusColor.unavailable : '#94A3B8' }} title={connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}><LinkIcon /><i /></span>
-          <span className="rail-badge" style={{ ['--st' as string]: counts.unavailable ? statusColor.unavailable : attention ? statusColor.warning : statusColor.ready }} title={`${counts.ready} of ${apps.length} applications ready`}>{apps.length}<i /></span>
-          <span className="rail-badge" style={{ ['--st' as string]: statusColor[activeStatus?.level ?? 'ready'] }} title={`${active?.name ?? ''}: ${activeStatus?.summary ?? 'No status'}`}><PulseIcon /><i /></span>
-          <span className="rail-badge" style={{ ['--st' as string]: '#93C5FD' }} title={`${events.length} recent events`}><ListIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: connected ? statusTone('ready') : system.isError ? statusTone('unavailable') : 'var(--muted)' }} title={connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}><LinkIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: statusTone(counts.unavailable ? 'unavailable' : attention ? 'warning' : 'ready') }} title={`${counts.ready} of ${apps.length} applications ready`}>{apps.length}<i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: statusTone(activeStatus?.level ?? 'ready') }} title={`${active?.name ?? ''}: ${activeStatus?.summary ?? 'No status'}`}><PulseIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: 'var(--accent)' }} title={`${events.length} recent events`}><ListIcon /><i /></span>
         </div>
       }
     >

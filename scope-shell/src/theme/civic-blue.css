@@ -1,0 +1,42 @@
+/* Civic Neutral + Blue from design-studio-shell/design-studio/theme-presets.json. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  accent-color: var(--accent);
+
+  --bg: #DCE4EB;
+  --header: #EDF1F5;
+  --nav: #EDF1F5;
+  --workspace: #CEDBE8;
+  --panel: #F7F9FB;
+  --accent: #255B93;
+  --accent-strong: #1D4C7F;
+  --text: #18334F;
+  --border: #5D7690;
+  --raised: #EDF1F5;
+  --inset: #FFFFFF;
+  --secondary: #344454;
+  --muted: #405164;
+  --hover: #E5E9ED;
+  --pressed: #D1DDE8;
+  --selection: #C5D3E1;
+  --disabled: #E9EFF4;
+  --row-line: #CCD7E2;
+  --primary-text: #FFFFFF;
+  --row-hover: #E8EEF5;
+  --shadow: #18334F35;
+  --menu-shadow: #18334F40;
+  --backdrop: #18334F65;
+  --overlay-readout: #F7F9FBE8;
+  --topology-center: #F7FAFD;
+  --topology-edge: #DAE5EF;
+  --diagram-color-strength: 32%;
+
+  --ready: #08774A;
+  --warning: #835506;
+  --unavailable: #AC273C;
+  --error: #AC273C;
+  --error-text: #A3263A;
+  --radius: 8px;
+}
+
+:root[data-theme="light"] .brand img { filter: brightness(.44) saturate(1.6); }

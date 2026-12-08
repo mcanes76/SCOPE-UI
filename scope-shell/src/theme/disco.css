@@ -23,6 +23,15 @@
   --selection: #164E63;
   --disabled: #475569;
   --row-line: #1E293B;
+  --primary-text: var(--inset);
+  --row-hover: #0F1B30;
+  --shadow: #0007;
+  --menu-shadow: #000b;
+  --backdrop: #0009;
+  --overlay-readout: #020617b3;
+  --topology-center: #1E3354;
+  --topology-edge: #0B1220;
+  --diagram-color-strength: 100%;
 
   /* Status colors: always paired with a word or symbol. */
   --ready: #00D96C;

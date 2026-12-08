@@ -31,6 +31,10 @@ If port 5173 is taken, Vite picks the next free port and prints it.
 
 Resource tests use Node's built-in test runner. Check UI changes in the browser as well.
 
+## Appearance
+
+Use the compact **Dark / Light** dropdown in the top-right header. Dark uses the DISCO palette and is the default. Light uses Civic Neutral Blue from the Design Studio mock-up. The preference is saved in browser storage and shared by the shell, standalone apps, and open pop-outs on the same origin.
+
 ## Production deployment
 
 Serve `dist/` from the site root. Serve `standalone.html`, `scope-apps.json`, and the files under `assets/`, `imagery/`, `geodata/`, and `licenses/` directly. Configure `/apps/<id>` to return `index.html` so direct links and page reloads work. Serve API responses separately. A missing `scope-apps.json` should return HTTP 404 so the shell can use its bundled defaults.
@@ -186,7 +190,7 @@ scope-shell/
    │  ├─ ui/                StatusTag, Tabs, QueryGate, OverlayControls, ContextMenu
    │  ├─ status.ts          status levels, colors and words
    │  └─ groupColors.ts     group colors used by every app
-   └─ theme/                disco.css (tokens), base.css (controls), shell.css (frame)
+   └─ theme/                appearance selector, Dark and Light tokens, shared styles
 ```
 
 ## Adding an application

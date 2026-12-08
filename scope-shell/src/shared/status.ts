@@ -13,6 +13,9 @@ export const statusColor: Record<StatusLevel, string> = {
   unavailable: '#F23545',
 };
 
+/** Theme-aware status color for DOM and SVG surfaces. */
+export const statusTone = (level: StatusLevel) => `var(--${level})`;
+
 export const statusWord: Record<StatusLevel, string> = {
   ready: 'Ready',
   warning: 'Attention',

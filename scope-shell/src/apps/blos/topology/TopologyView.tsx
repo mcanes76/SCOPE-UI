@@ -52,7 +52,7 @@ const MAX_K = 4;
 export const DEFAULT_TOPOLOGY_CAMERA: TopologyCamera = { k: 1, x: 0, y: 0 };
 const clampK = (k: number) => Math.max(MIN_K, Math.min(MAX_K, k));
 
-const UNASSIGNED_COLOR = '#94A3B8';
+const UNASSIGNED_COLOR = 'var(--muted)';
 
 // Spacing, in canvas units. Node core r=13, ring r=36, selection ring r=46,
 // id label at +64 and name label at +84 below each node.
@@ -260,8 +260,8 @@ export function TopologyView({ nodes, groups, links, selectedId, camera, setCame
                 onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onNodeContextMenu?.(node.id, e.clientX, e.clientY); }}
               >
                 <title>{`${node.id} · ${node.label}`}</title>
-                {selected && <circle cx={p.x} cy={p.y} r={46} fill="none" stroke="#E5E7EB" strokeWidth={3} />}
-                <circle cx={p.x} cy={p.y} r={36} fill="#0B1220" stroke={ringColor(node)} strokeWidth={5} strokeDasharray={node.groupId ? undefined : '7 5'} />
+                {selected && <circle cx={p.x} cy={p.y} r={46} fill="none" stroke="var(--text)" strokeWidth={3} />}
+                <circle cx={p.x} cy={p.y} r={36} fill="var(--topology-edge)" stroke={ringColor(node)} strokeWidth={5} strokeDasharray={node.groupId ? undefined : '7 5'} />
                 <circle cx={p.x} cy={p.y} r={13} fill={node.color} />
                 <text x={p.x} y={p.labelsAbove ? p.y - 76 : p.y + 64} textAnchor="middle" className="topology-label">{node.id}</text>
                 <text x={p.x} y={p.labelsAbove ? p.y - 56 : p.y + 84} textAnchor="middle" className="topology-sublabel">{node.label}</text>

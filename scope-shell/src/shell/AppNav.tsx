@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { statusColor, statusWord } from '../shared/status';
+import { statusTone, statusWord } from '../shared/status';
 import type { ScopeAppManifest } from './contracts';
 import { useShellState } from './ShellContext';
 import { SidePane } from './SidePane';
@@ -16,7 +16,7 @@ function AppLink({ app, active, rail }: { app: ScopeAppManifest; active: boolean
         className="nav-app"
         aria-current={active ? 'page' : undefined}
         title={rail ? app.name : undefined}
-        style={{ ['--app' as string]: app.identityColor, ['--st' as string]: statusColor[level] }}
+        style={{ ['--app' as string]: app.identityColor, ['--st' as string]: statusTone(level) }}
       >
         <AppIcon className="icon" />
         <span className="label">{app.name}</span>

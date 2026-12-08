@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { ScopeShell } from './shell/ScopeShell';
 import { ShellProvider } from './shell/ShellContext';
 import './theme/disco.css';
+import './theme/civic-blue.css';
 import './theme/base.css';
 import './theme/shell.css';
 

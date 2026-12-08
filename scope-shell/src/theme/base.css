@@ -17,7 +17,7 @@ a { color: var(--accent); }
 .btn:hover:not(:disabled) { background: var(--hover); border-color: var(--accent); }
 .btn:active:not(:disabled) { background: var(--pressed); }
 .btn:disabled { opacity: .5; cursor: not-allowed; border-style: dashed; }
-.btn.primary { background: var(--accent); color: var(--inset); border-color: var(--accent); font-weight: 700; }
+.btn.primary { background: var(--accent); color: var(--primary-text); border-color: var(--accent); font-weight: 700; }
 .btn.primary:hover:not(:disabled) { background: var(--accent-strong); }
 .btn.small { min-height: 28px; padding: 2px 8px; font-size: 12px; }
 
@@ -54,7 +54,7 @@ th { text-align: left; font-weight: 600; color: var(--secondary); background: va
 td { padding: 8px 10px; border-bottom: 1px solid var(--row-line); vertical-align: middle; }
 td small { display: block; color: var(--muted); font-size: 11px; }
 tr.selectable { cursor: pointer; }
-tr.selectable:hover td { background: #0F1B30; }
+tr.selectable:hover td { background: var(--row-hover); }
 tr.selected td { background: var(--selection); }
 
 .summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); font-size: 13px; }
@@ -72,12 +72,12 @@ tr.selected td { background: var(--selection); }
 .overlay-top-left { top: 12px; left: 12px; }
 .overlay-bottom-left { bottom: 12px; left: 12px; }
 .overlay-bottom-right { bottom: 12px; right: 12px; align-items: flex-end; }
-.overlay-group { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--panel) 85%, transparent); box-shadow: 0 6px 18px #0007; backdrop-filter: blur(6px); }
+.overlay-group { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--panel) 85%, transparent); box-shadow: 0 6px 18px var(--shadow); backdrop-filter: blur(6px); }
 .overlay-group.column { flex-direction: column; }
 .overlay-group button { width: 32px; height: 32px; border: 0; border-radius: var(--radius); background: transparent; color: var(--secondary); display: grid; place-items: center; font-size: 15px; line-height: 1; }
 .overlay-group button:hover { background: var(--hover); color: var(--text); }
 .overlay-group button.text { width: auto; padding: 0 10px; font-size: 12px; }
-.overlay-card { min-width: 200px; max-width: 260px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: 0 6px 18px #0007; backdrop-filter: blur(6px); font-size: 12px; }
+.overlay-card { min-width: 200px; max-width: 260px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--panel) 88%, transparent); box-shadow: 0 6px 18px var(--shadow); backdrop-filter: blur(6px); font-size: 12px; }
 .overlay-card h4 { margin: 0 0 6px; font-size: 13px; }
 .overlay-toggles { display: flex; gap: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--panel) 85%, transparent); font-size: 12px; }
 .overlay-toggles label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
@@ -89,7 +89,7 @@ tr.selected td { background: var(--selection); }
 .kv .kv-row { display: contents; }
 
 .confirm-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 18px; width: min(420px, calc(100vw - 32px)); }
-.confirm-dialog::backdrop { background: #0009; }
+.confirm-dialog::backdrop { background: var(--backdrop); }
 .confirm-dialog h3 { margin: 0 0 8px; font-size: 16px; }
 .confirm-dialog p { margin: 0 0 16px; font-size: 14px; color: var(--secondary); }
 
@@ -100,7 +100,7 @@ tr.selected td { background: var(--selection); }
 .app-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 
 /* Right-click menu (src/shared/ui/ContextMenu.tsx) */
-.context-menu { position: fixed; z-index: 50; min-width: 200px; max-width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); box-shadow: 0 12px 30px #000b; font-size: 13px; }
+.context-menu { position: fixed; z-index: 50; min-width: 200px; max-width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); box-shadow: 0 12px 30px var(--menu-shadow); font-size: 13px; }
 .context-menu-title { padding: 6px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .context-menu-title small { display: block; color: var(--muted); font-weight: 500; font-size: 11px; }
 .context-menu-label { padding: 6px 10px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; color: var(--muted); }

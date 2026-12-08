@@ -2,6 +2,8 @@
 
 SCOPE-UI hosts BLOS, Display, and Sensor Calibration in a shared browser shell. Each app can also run on its own. Use **Pop out** in an app header to move its current view and drafts to a separate window, then **Return to shell** to bring them back. Saved BLOS and Calibration changes refresh other same-origin SCOPE windows.
 
+Use the header’s Appearance dropdown to switch between DISCO Dark and Civic Neutral Blue Light.
+
 | Folder | What it is |
 | --- | --- |
 | [`scope-shell/`](scope-shell/README.md) | The application. React 19, TypeScript, Vite 8. Start here. |

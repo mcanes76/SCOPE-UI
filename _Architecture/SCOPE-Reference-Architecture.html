@@ -307,7 +307,7 @@
   <p>The checker (<code>scripts/check-boundaries.mjs</code>) reads relative <code>import</code> and <code>export … from</code> statements in <code>src/</code>. It does not check <code>src/api</code>. The mock server there loads every <code>mock/routes.ts</code> through <code>import.meta.glob</code>, which is the one intended exception; nothing else in <code>src/api</code> should refer to apps.</p>
 
   <h2 id="a-theme">Theme</h2>
-  <p>The DISCO palette is defined once as CSS custom properties in <code>src/theme/disco.css</code>. Category colors identify applications. Status has three levels, always shown with a word or symbol: green means ready, yellow means attention, and red means unavailable (an app or service cannot be reached or cannot load its data, for example when the REST API is down). Nodes and sensors use only ready and attention. Validation errors use the separate <code>--error</code> token.</p>
+  <p>The Appearance dropdown in the shell and standalone headers selects DISCO Dark or Civic Neutral Blue Light. Dark is the default. Both use shared CSS custom properties for surfaces, controls, and status, with contrast tuned for each palette. Status is paired with a word or symbol. Green means ready, amber means attention, and red means unavailable.</p>
   <div class="swatches" id="swatches"></div>
 
   <h2 id="a-layout">Project layout</h2>
@@ -339,7 +339,7 @@ scope-shell/
    │  ├─ display/           globe/ (isolated component), inventory
    │  └─ calibration/
    ├─ shared/               api/ (nodes, network), mock/, ui/, status.ts, groupColors.ts
-   └─ theme/                disco.css, base.css, shell.css</code></pre>
+   └─ theme/                appearance selector, DISCO and Civic Blue palettes, shared styles</code></pre>
 </article>
 
 <!-- ============================ DEVELOPER NOTES ============================ -->
@@ -579,6 +579,8 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <thead><tr><th>File</th><th>Contains</th><th>Change it to…</th></tr></thead>
     <tbody>
       <tr><td><code>src/theme/disco.css</code></td><td>Color, size and spacing tokens on <code>:root</code></td><td>Re-theme the whole app or adjust pane widths, header height, radius</td></tr>
+      <tr><td><code>src/theme/civic-blue.css</code></td><td>Civic Neutral Blue overrides on <code>:root[data-theme="light"]</code></td><td>Adjust the light palette and its contrast</td></tr>
+      <tr><td><code>src/theme/appearance.tsx</code></td><td>Header selector, saved preference, and same-origin storage synchronization</td><td>Change how users select an appearance</td></tr>
       <tr><td><code>src/theme/base.css</code></td><td>Buttons, inputs, tables, tabs, status tags, overlays, dialog, app layout classes</td><td>Change how shared controls look everywhere</td></tr>
       <tr><td><code>src/theme/shell.css</code></td><td>Header, side panes, nav, workspace, status pane</td><td>Change the frame</td></tr>
       <tr><td><code>src/apps/&lt;id&gt;/*.css</code></td><td>Styles only that app uses</td><td>Style one app. Loaded with the app's chunk.</td></tr>
@@ -588,7 +590,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li>Use the tokens (<code>var(--border)</code>, <code>var(--raised)</code>, <code>var(--accent)</code>…) instead of hard-coded colors, so a future theme change reaches every app.</li>
     <li>Status colors are for state only, and always next to a word or symbol. There are three: ready (green), attention (yellow) and unavailable (red). Identity colors (<code>--id-0</code> to <code>--id-3</code>) are for telling apps apart, never for severity.</li>
     <li>App CSS is global once loaded. Prefix app-specific class names (e.g. <code>.topology-…</code>, <code>.globe-…</code>) to avoid collisions.</li>
-    <li>To support a second theme later, redefine the tokens under a selector such as <code>:root[data-theme="light"]</code> and switch the attribute on <code>&lt;html&gt;</code>. No component changes are needed if apps use tokens.</li>
+    <li>The selector sets <code>data-theme</code> on <code>&lt;html&gt;</code> and saves the preference as <code>scope.shell.appearance</code> in browser storage. Same-origin storage events update other open SCOPE windows. The globe's imagery and markers retain their cartographic colors while its controls use the selected palette.</li>
   </ul>
   <h3>Shared classes</h3>
   <div class="table-wrap"><table>
@@ -679,7 +681,6 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
       <tr><td>System status</td><td>Static mock file with <code>"connected": false</code>, so the header reads "No system connection"</td><td>Real health endpoint</td></tr>
       <tr><td>Tests and linting</td><td>Type check, boundary check and resource regression tests</td><td>Broader app and mock route tests, plus linting</td></tr>
       <tr><td>Error reporting</td><td>App crashes go to the browser console</td><td>Send them to a logging service from <code>shell/ErrorBoundary.tsx</code></td></tr>
-      <tr><td>Themes</td><td>DISCO dark only</td><td>More themes by redefining the tokens (see <a href="#d-styling">Styling</a>)</td></tr>
       <tr><td>Sensor alignment state</td><td>Stored in <code>mock-api/calibration/sensors.json</code>. Set a sensor to <code>"out-of-alignment"</code> there to simulate drift.</td><td>Reported by the sensor hardware through the backend</td></tr>
     </tbody>
   </table></div>

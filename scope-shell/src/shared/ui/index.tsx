@@ -1,11 +1,11 @@
 /** Small presentational pieces shared by the shell and applications. */
 import type { ReactNode } from 'react';
 import { errorMessage } from '../../api/errors';
-import { statusColor, statusWord, type StatusLevel } from '../status';
+import { statusTone, statusWord, type StatusLevel } from '../status';
 
 export function StatusTag({ level, children }: { level: StatusLevel; children?: ReactNode }) {
   return (
-    <span className="status-tag" style={{ ['--st' as string]: statusColor[level] }}>
+    <span className="status-tag" style={{ ['--st' as string]: statusTone(level) }}>
       {children ?? statusWord[level]}
     </span>
   );

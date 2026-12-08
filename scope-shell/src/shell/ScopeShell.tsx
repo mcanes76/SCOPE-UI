@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link, Navigate, useMatch, useNavigate } from 'react-router-dom';
 import logo from '../assets/scope-logo.png';
 import { findBundledApp } from '../apps/registry';
+import { AppearanceSelect } from '../theme/appearance';
 import { AppHost } from './AppHost';
 import { AppNav } from './AppNav';
 import type { ScopeAppManifest } from './contracts';
@@ -35,6 +36,7 @@ function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; 
         <span className={`pill ${down ? 'down' : attention ? 'warn' : ''}`}>
           {apps.length === 0 ? 'No applications enabled' : attention ? `! ${attention} need${attention === 1 ? 's' : ''} attention` : '✓ All applications ready'}
         </span>
+        <AppearanceSelect />
       </div>
     </header>
   );

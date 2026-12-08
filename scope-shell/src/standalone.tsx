@@ -8,7 +8,9 @@ import type { ScopeAppManifest } from './shell/contracts';
 import { standaloneUrl } from './shell/popOutMessages';
 import { ShellProvider, useShellState } from './shell/ShellContext';
 import { usePopOut } from './shell/usePopOut';
+import { AppearanceSelect } from './theme/appearance';
 import './theme/disco.css';
+import './theme/civic-blue.css';
 import './theme/base.css';
 import './theme/shell.css';
 
@@ -25,7 +27,10 @@ function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | 
           <div className="brand"><img src={logo} alt="" /><span>SCOPE</span></div>
           <span className="muted" role="status">{events.length > 1 && events.at(-1)?.text}</span>
         </div>
-        {status && <StatusTag level={status.level} />}
+        <div className="right">
+          {status && <StatusTag level={status.level} />}
+          <AppearanceSelect />
+        </div>
       </header>
       <main className="main">
         <div className="app-context">
