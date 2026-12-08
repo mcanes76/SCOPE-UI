@@ -2,11 +2,11 @@
   {
     "id": "S1",
     "name": "Sensor 1",
-    "revision": 2,
+    "revision": 3,
     "lastRead": "2026-12-02T04:26:23.848Z",
     "alignmentState": "aligned",
     "values": {
-      "azimuth": 1.2,
+      "azimuth": -2.8,
       "elevation": -0.5,
       "roll": 0.2
     },

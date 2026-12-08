@@ -191,7 +191,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
           <div className="app-body">
             <form className="actions" onSubmit={onCreate}>
               <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} placeholder="New group name" aria-label="New group name" />
-              <button className="btn primary" type="submit" disabled={createGroup.isPending}>{createGroup.isPending ? 'Creating…' : 'Create Group'}</button>
+              <button className="btn action action-purple" type="submit" disabled={createGroup.isPending}>{createGroup.isPending ? 'Creating…' : 'Create Group'}</button>
             </form>
             <p className="error-text" role="status">{error}</p>
             <div className="table-wrap">
@@ -275,7 +275,8 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                           <div className="actions">
                             <StatusTag level={n.status} />
                             {g && (
-                              <button className="btn small" type="button" disabled={leaveGroup.isPending} title={`Remove ${n.id} from ${g.name}`} onClick={() => void onLeaveFromDiscovery(g, n.id)}>
+                              <button className="btn small action group-leave" type="button" disabled={leaveGroup.isPending} title={`Remove ${n.id} from ${g.name}`} onClick={() => void onLeaveFromDiscovery(g, n.id)}>
+                                <span aria-hidden="true">−</span>
                                 Leave {g.name}
                               </button>
                             )}
@@ -289,7 +290,10 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                                 >
                                   {groupList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                                 </select>
-                                <button className="btn small" type="button" disabled={joinGroup.isPending} onClick={() => onAssign(n.id)}>Assign</button>
+                                <button className="btn small action group-join" type="button" disabled={joinGroup.isPending} onClick={() => onAssign(n.id)}>
+                                  <span aria-hidden="true">+</span>
+                                  Join Group
+                                </button>
                               </span>
                             )}
                             {!g && groupList.length === 0 && (
@@ -307,7 +311,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
         </QueryGate>
       </div>
 
-      <div className="tab-panel" hidden={tab !== 'topology'}>
+      <div className="tab-panel dark-visualization" hidden={tab !== 'topology'}>
         <QueryGate loading={loading || connectivity.isLoading} error={loadError ?? connectivity.error} onRetry={retry}>
           <TopologyView
             nodes={topologyNodes}

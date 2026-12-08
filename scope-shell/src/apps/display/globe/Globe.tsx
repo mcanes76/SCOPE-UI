@@ -66,6 +66,7 @@ export function Globe({
         if (lifecycle.signal.aborted) return;
         const doc = frame.contentDocument;
         if (!doc) throw new Error('The globe document is unavailable.');
+        doc.documentElement.style.colorScheme = 'dark';
         doc.body.style.margin = '0';
         const canvas = doc.createElement('canvas');
         canvas.style.cssText = 'display:block;width:100vw;height:100vh;cursor:grab;touch-action:none';

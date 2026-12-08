@@ -2,7 +2,8 @@
  * DISCO palette (BLOS v11 reference) from _Architecture/SCOPE-Operator-Standalone-DISCO.html.
  * Layout values from _Architecture/scope-design-DISCO.json.
  */
-:root {
+:root,
+.dark-visualization {
   color-scheme: dark;
 
   --bg: #0F172A;
@@ -45,7 +46,9 @@
   --id-1: #82B2FF;
   --id-2: #CEACFF;
   --id-3: #49E2CD;
+}
 
+:root {
   --header-h: 63px;
   --nav-w: 225px;
   --status-w: 250px;

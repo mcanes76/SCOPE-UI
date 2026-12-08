@@ -4,6 +4,8 @@
 .members button:hover { color: var(--error); }
 .assign { display: inline-flex; gap: 6px; align-items: center; }
 .assign select { min-height: 28px; padding: 2px 8px; font-size: 12px; max-width: 180px; }
+.group-join { --action-fill: #53CE63; --action-text: #162B1A; }
+.group-leave { --action-fill: #CF2D32; }
 .small-text { font-size: 12px; }
 .rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .rename input { min-height: 28px; padding: 2px 8px; font-size: 13px; width: 180px; }

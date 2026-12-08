@@ -307,7 +307,7 @@
   <p>The checker (<code>scripts/check-boundaries.mjs</code>) reads relative <code>import</code> and <code>export … from</code> statements in <code>src/</code>. It does not check <code>src/api</code>. The mock server there loads every <code>mock/routes.ts</code> through <code>import.meta.glob</code>, which is the one intended exception; nothing else in <code>src/api</code> should refer to apps.</p>
 
   <h2 id="a-theme">Theme</h2>
-  <p>The Appearance dropdown in the shell and standalone headers selects Dark or Light. Dark uses the DISCO palette and is the default. Light uses neutral-gray surfaces and app borders with Civic Neutral Blue accents. Both use shared CSS custom properties for surfaces, controls, and status, with contrast tuned for each palette. Status is paired with a word or symbol. Green means ready, amber means attention, and red means unavailable.</p>
+  <p>The Appearance dropdown in the shell and standalone headers selects Dark or Light. Dark uses the DISCO palette and is the default. Light uses neutral-gray surfaces and app borders with Civic Neutral Blue accents. The BLOS network topology and Display globe scope the DISCO palette to their viewports and overlays in both modes. Both themes use shared CSS custom properties for surfaces, controls, and status, with contrast tuned for each palette. Status is paired with a word or symbol. Green means ready, amber means attention, and red means unavailable.</p>
   <div class="swatches" id="swatches"></div>
 
   <h2 id="a-layout">Project layout</h2>

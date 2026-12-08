@@ -96,7 +96,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
       <Tabs<Tab> items={[{ id: 'globe', label: 'Globe' }, { id: 'inventory', label: 'Node Inventory' }]} value={tab} onChange={setTab} />
 
       {/* Both tabs stay mounted so the camera keeps its position. */}
-      <div className="tab-panel" hidden={tab !== 'globe'}>
+      <div className="tab-panel dark-visualization" hidden={tab !== 'globe'}>
         <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
           <Globe
             ref={globe}
@@ -158,7 +158,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
                       <td className="mono">{n.lon.toFixed(2)}°</td>
                       <td><StatusTag level={n.status}>{statusWord[n.status]}</StatusTag></td>
                       <td>
-                        <button className="btn small" type="button" onClick={(e) => { e.stopPropagation(); select(n.id); setTab('globe'); shell.logEvent(`Display: centered on ${n.id}.`); }}>
+                        <button className="btn small action action-purple" type="button" onClick={(e) => { e.stopPropagation(); select(n.id); setTab('globe'); shell.logEvent(`Display: centered on ${n.id}.`); }}>
                           Center on globe
                         </button>
                       </td>
