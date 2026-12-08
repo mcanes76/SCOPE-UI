@@ -1,34 +1,35 @@
-/* Civic Neutral + Blue from design-studio-shell/design-studio/theme-presets.json. */
+/* Neutral gray surfaces with blue accents from the Design Studio Civic Neutral Blue preset. */
 :root[data-theme="light"] {
   color-scheme: light;
   accent-color: var(--accent);
 
-  --bg: #DCE4EB;
-  --header: #EDF1F5;
-  --nav: #EDF1F5;
-  --workspace: #CEDBE8;
-  --panel: #F7F9FB;
+  --bg: #E6E6E6;
+  --header: #EEEEEE;
+  --nav: #EBEBEB;
+  --workspace: #DFDFDF;
+  --panel: #F2F2F2;
   --accent: #255B93;
   --accent-strong: #1D4C7F;
   --text: #18334F;
-  --border: #5D7690;
-  --raised: #EDF1F5;
-  --inset: #FFFFFF;
+  --border: #8A8A8A;
+  --app-border: #9A9A9A;
+  --raised: #EBEBEB;
+  --inset: #FAFAFA;
   --secondary: #344454;
   --muted: #405164;
-  --hover: #E5E9ED;
-  --pressed: #D1DDE8;
+  --hover: #E4E4E4;
+  --pressed: #D8D8D8;
   --selection: #C5D3E1;
-  --disabled: #E9EFF4;
-  --row-line: #CCD7E2;
+  --disabled: #E8E8E8;
+  --row-line: #D3D3D3;
   --primary-text: #FFFFFF;
-  --row-hover: #E8EEF5;
-  --shadow: #18334F35;
-  --menu-shadow: #18334F40;
-  --backdrop: #18334F65;
-  --overlay-readout: #F7F9FBE8;
-  --topology-center: #F7FAFD;
-  --topology-edge: #DAE5EF;
+  --row-hover: #E9E9E9;
+  --shadow: #26262635;
+  --menu-shadow: #26262640;
+  --backdrop: #26262665;
+  --overlay-readout: #F2F2F2E8;
+  --topology-center: #F5F5F5;
+  --topology-edge: #E2E2E2;
   --diagram-color-strength: 32%;
 
   --ready: #08774A;

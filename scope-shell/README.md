@@ -33,7 +33,7 @@ Resource tests use Node's built-in test runner. Check UI changes in the browser 
 
 ## Appearance
 
-Use the compact **Dark / Light** dropdown in the top-right header. Dark uses the DISCO palette and is the default. Light uses Civic Neutral Blue from the Design Studio mock-up. The preference is saved in browser storage and shared by the shell, standalone apps, and open pop-outs on the same origin.
+Use the compact **Dark / Light** dropdown in the top-right header. Dark uses the DISCO palette and is the default. Light uses light-gray panels, medium-gray app borders, and blue accents from the Design Studio Civic Neutral Blue mock-up. The preference is saved in browser storage and shared by the shell, standalone apps, and open pop-outs on the same origin.
 
 ## Production deployment
 

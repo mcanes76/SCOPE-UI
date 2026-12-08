@@ -60,7 +60,7 @@
 .main { min-width: 0; min-height: 0; padding: var(--pad); background: var(--workspace); display: flex; flex-direction: column; gap: var(--gap); }
 .app-context { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; flex-shrink: 0; }
 .app-context h1, .app-context h2 { margin: 2px 0 0; font-size: 22px; font-weight: 600; }
-.app-host { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.app-host { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--app-border, var(--border)); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 
 /* Status pane */
 .status-scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 12px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
