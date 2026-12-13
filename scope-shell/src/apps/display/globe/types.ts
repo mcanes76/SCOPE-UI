@@ -41,6 +41,8 @@ export interface GlobeProps {
   showLabels?: boolean;
   showCountryBorders?: boolean;
   showStateBorders?: boolean;
+  showRivers?: boolean;
+  showRoads?: boolean;
   initialView?: GlobeView;
   restoredView?: GlobeView;
   /** Pass a new point to center the camera, with an optional zoom. */

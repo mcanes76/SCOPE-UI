@@ -14,6 +14,15 @@ interface BorderLines {
   states: BorderLine[];
 }
 
+interface GeographicOverlays {
+  rivers: BorderLine[];
+  roads: BorderLine[];
+}
+
+interface RegionalDetail extends GeographicOverlays {
+  tiles: { file: string; bounds: [west: number, south: number, east: number, north: number] }[];
+}
+
 interface Navigator {
   lookAtLocation: Position;
   range: number;
@@ -101,7 +110,7 @@ export interface WorldWindSdk {
   Placemark: new (position: Position, eyeDistanceScaling: boolean, attributes: PlacemarkAttributes) => Placemark;
   ImageSource: new (canvas: HTMLCanvasElement) => object;
   Offset: new (xUnits: string, x: number, yUnits: string, y: number) => object;
-  Sector: { FULL_SPHERE: object };
+  Sector: { new (minLatitude: number, maxLatitude: number, minLongitude: number, maxLongitude: number): object; FULL_SPHERE: object };
   OFFSET_FRACTION: string;
   OFFSET_PIXELS: string;
   CLAMP_TO_GROUND: string;
@@ -112,6 +121,18 @@ export interface WorldWindSdk {
 export async function loadBorders(signal: AbortSignal): Promise<BorderLines> {
   const response = await fetch(`${import.meta.env.BASE_URL}geodata/natural-earth-borders.json`, { signal });
   if (!response.ok) throw new Error('Could not load the local border data.');
+  return response.json();
+}
+
+export async function loadRegionalDetail(signal: AbortSignal): Promise<RegionalDetail> {
+  const response = await fetch(`${import.meta.env.BASE_URL}geodata/florida-detail.json`, { signal });
+  if (!response.ok) throw new Error('Could not load the Florida map detail.');
+  return response.json();
+}
+
+export async function loadGlobalOverlays(signal: AbortSignal): Promise<GeographicOverlays> {
+  const response = await fetch(`${import.meta.env.BASE_URL}geodata/natural-earth-overlays.json`, { signal });
+  if (!response.ok) throw new Error('Could not load the worldwide rivers and roads.');
   return response.json();
 }
 
@@ -135,6 +156,7 @@ export function loadWorldWind(frame: HTMLIFrameElement, signal: AbortSignal): Pr
 const MIN_ZOOM = 0.8;
 const MAX_ZOOM = 320;
 const DETAIL_MIN_ZOOM = 2;
+const REGIONAL_IMAGERY_MIN_ZOOM = 28;
 const STATE_BORDERS_MIN_ZOOM = 3.5;
 const clampLat = (lat: number) => Math.max(-85, Math.min(85, lat));
 const wrapLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
@@ -173,9 +195,19 @@ export function createWorldWindGlobe(
   };
   world.addLayer(detailMap);
 
+  const regionalImagery = new sdk.RenderableLayer('USGS Florida imagery');
+  regionalImagery.enabled = false;
+  const globalRivers = new sdk.RenderableLayer('Worldwide rivers');
+  globalRivers.enabled = false;
+  const globalRoads = new sdk.RenderableLayer('Worldwide roads');
+  globalRoads.enabled = false;
+  const rivers = new sdk.RenderableLayer('Florida rivers');
+  rivers.enabled = false;
+  const roads = new sdk.RenderableLayer('Florida roads');
+  roads.enabled = false;
   const stateBorders = new sdk.RenderableLayer('State and province borders');
   const countryBorders = new sdk.RenderableLayer('Country borders');
-  for (const layer of [stateBorders, countryBorders]) {
+  for (const layer of [regionalImagery, stateBorders, countryBorders, globalRivers, globalRoads, rivers, roads]) {
     layer.pickEnabled = false;
     world.addLayer(layer);
   }
@@ -318,7 +350,7 @@ export function createWorldWindGlobe(
     world.redraw();
   }
 
-  function drawBorders(layer: RenderableLayer, lines: BorderLine[], color: string, width: number) {
+  function drawLines(layer: RenderableLayer, lines: BorderLine[], color: string, width: number, cellDegrees = 10) {
     const attributes = new sdk.ShapeAttributes(null);
     attributes.outlineColor = sdk.Color.colorFromHex(color);
     attributes.outlineWidth = width;
@@ -328,15 +360,15 @@ export function createWorldWindGlobe(
     const regions = new Map<string, Position[][]>();
     for (const coordinates of lines) {
       const [longitude, latitude] = coordinates[0];
-      const key = `${Math.floor(longitude / 10)},${Math.floor(latitude / 10)}`;
+      const key = `${Math.floor(longitude / cellDegrees)},${Math.floor(latitude / cellDegrees)}`;
       const paths = regions.get(key) ?? [];
       paths.push(coordinates.map(([lon, lat]) => new sdk.Location(lat, lon)));
       regions.set(key, paths);
     }
     for (const positions of regions.values()) {
-      const border = new sdk.SurfacePolyline(positions, attributes);
-      border.pathType = sdk.LINEAR;
-      layer.addRenderable(border);
+      const shape = new sdk.SurfacePolyline(positions, attributes);
+      shape.pathType = sdk.LINEAR;
+      layer.addRenderable(shape);
     }
   }
 
@@ -347,8 +379,28 @@ export function createWorldWindGlobe(
     setMarkers,
     setArcs,
     setBorders({ countries, states }: BorderLines) {
-      drawBorders(countryBorders, countries, 'f8dfaae0', 1.8);
-      drawBorders(stateBorders, states, 'dce6e6a8', 1.2);
+      drawLines(countryBorders, countries, 'f8dfaae0', 1.8);
+      drawLines(stateBorders, states, 'dce6e6a8', 1.2);
+      world.redraw();
+    },
+    setRegionalDetail(detail: RegionalDetail) {
+      const root = new URL(`${import.meta.env.BASE_URL}imagery/florida/`, window.location.href);
+      for (const { file, bounds: [west, south, east, north] } of detail.tiles) {
+        const sector = new sdk.Sector(south, north, west, east);
+        regionalImagery.addRenderable(new sdk.SurfaceImage(sector, new URL(file, root).href));
+      }
+      drawLines(rivers, detail.rivers, '64c9f4ec', 2, 0.15);
+      drawLines(roads, detail.roads, 'ffd187ee', 1.5, 0.15);
+      world.redraw();
+    },
+    setGlobalOverlays(detail: GeographicOverlays) {
+      drawLines(globalRivers, detail.rivers, '64c9f4d8', 1.5);
+      drawLines(globalRoads, detail.roads, 'ffd187c8', 1);
+      world.redraw();
+    },
+    showOverlays(showRivers: boolean, showRoads: boolean) {
+      globalRivers.enabled = rivers.enabled = showRivers;
+      globalRoads.enabled = roads.enabled = showRoads;
       world.redraw();
     },
     showBorders(countries: boolean, states: boolean) {
@@ -368,9 +420,11 @@ export function createWorldWindGlobe(
       // Constrain native mouse and touch zoom to the same bounds as the buttons.
       navigator.range = Math.min(rangeAtOne / MIN_ZOOM, Math.max(rangeAtOne / MAX_ZOOM, navigator.range));
       const showDetail = navigator.range <= rangeAtOne / DETAIL_MIN_ZOOM;
+      const showRegionalImagery = navigator.range <= rangeAtOne / REGIONAL_IMAGERY_MIN_ZOOM;
       const showStateBorders = showStates && navigator.range <= rangeAtOne / STATE_BORDERS_MIN_ZOOM;
-      if (detailMap.enabled !== showDetail || stateBorders.enabled !== showStateBorders) {
+      if (detailMap.enabled !== showDetail || regionalImagery.enabled !== showRegionalImagery || stateBorders.enabled !== showStateBorders) {
         detailMap.enabled = showDetail;
+        regionalImagery.enabled = showRegionalImagery;
         stateBorders.enabled = showStateBorders;
         world.redraw();
       }

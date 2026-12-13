@@ -18,6 +18,8 @@ interface DisplayView {
   showLabels: boolean;
   showCountryBorders: boolean;
   showStateBorders: boolean;
+  showRivers: boolean;
+  showRoads: boolean;
 }
 
 const INITIAL_VIEW: GlobeView = API_MODE === 'mock'
@@ -38,10 +40,12 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
   const [showLabels, setShowLabels] = useState(initial?.showLabels ?? true);
   const [showCountryBorders, setShowCountryBorders] = useState(initial?.showCountryBorders ?? true);
   const [showStateBorders, setShowStateBorders] = useState(initial?.showStateBorders ?? true);
+  const [showRivers, setShowRivers] = useState(initial?.showRivers ?? false);
+  const [showRoads, setShowRoads] = useState(initial?.showRoads ?? false);
 
   useAppView(viewTransfer, () => ({
     state: {
-      tab, selectedId, showArcs, showLabels, showCountryBorders, showStateBorders,
+      tab, selectedId, showArcs, showLabels, showCountryBorders, showStateBorders, showRivers, showRoads,
       camera: globe.current?.getView() ?? { ...(initial?.camera ?? INITIAL_VIEW), ...focus },
     } satisfies DisplayView,
   }));
@@ -121,6 +125,8 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
             showLabels={showLabels}
             showCountryBorders={showCountryBorders}
             showStateBorders={showStateBorders}
+            showRivers={showRivers}
+            showRoads={showRoads}
             initialView={INITIAL_VIEW}
             restoredView={initial?.camera}
             focus={focus}
@@ -131,6 +137,8 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
               <label><input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} />Labels</label>
               <label><input type="checkbox" checked={showCountryBorders} onChange={(e) => setShowCountryBorders(e.target.checked)} />Country borders</label>
               <label title="Shown at 3.5× zoom and closer"><input type="checkbox" checked={showStateBorders} onChange={(e) => setShowStateBorders(e.target.checked)} />States / provinces</label>
+              <label title="Major rivers worldwide, with local streams in Florida"><input type="checkbox" checked={showRivers} onChange={(e) => setShowRivers(e.target.checked)} />Rivers</label>
+              <label title="Major roads worldwide"><input type="checkbox" checked={showRoads} onChange={(e) => setShowRoads(e.target.checked)} />Roads</label>
             </div>
             <span className="overlay-hint">Drag to rotate · scroll to zoom · click a node</span>
             {showArcs && <ConnectionLegend />}

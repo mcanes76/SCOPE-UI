@@ -13,12 +13,17 @@ function readout(view: GlobeView) {
 export function Globe({
   ref, markers, arcs = EMPTY_ARCS, selectedId, onSelect, showArcs = true, showLabels = true,
   showCountryBorders = true, showStateBorders = true,
+  showRivers = false, showRoads = false,
   initialView = DEFAULT_VIEW, restoredView, focus,
 }: GlobeProps) {
   const container = useRef<HTMLDivElement>(null);
   const [globe, setGlobe] = useState<WorldWindGlobe | null>(null);
   const [error, setError] = useState(false);
   const [bordersUnavailable, setBordersUnavailable] = useState(false);
+  const [regionalDetail, setRegionalDetail] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [globalOverlayStatus, setGlobalOverlayStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const loadedGlobalOverlays = useRef<WorldWindGlobe | null>(null);
+  const showGlobalOverlays = showRivers || showRoads;
   const [attempt, setAttempt] = useState(0);
   const [camera, setCamera] = useState(() => readout(restoredView ?? initialView));
   const selectMarker = useEffectEvent((id: string) => onSelect?.(id));
@@ -60,7 +65,7 @@ export function Globe({
       frame.className = 'globe-frame';
       parent.append(frame);
       try {
-        const { createWorldWindGlobe, loadBorders, loadWorldWind } = await import('./worldWind');
+        const { createWorldWindGlobe, loadBorders, loadRegionalDetail, loadWorldWind } = await import('./worldWind');
         if (lifecycle.signal.aborted) return;
         const sdk = await loadWorldWind(frame, lifecycle.signal);
         if (lifecycle.signal.aborted) return;
@@ -80,6 +85,13 @@ export function Globe({
           if (!lifecycle.signal.aborted) globe.setBorders(borders);
         }).catch(() => {
           if (!lifecycle.signal.aborted) setBordersUnavailable(true);
+        });
+        void loadRegionalDetail(lifecycle.signal).then((detail) => {
+          if (lifecycle.signal.aborted) return;
+          globe.setRegionalDetail(detail);
+          setRegionalDetail('ready');
+        }).catch(() => {
+          if (!lifecycle.signal.aborted) setRegionalDetail('unavailable');
         });
       } catch {
         if (lifecycle.signal.aborted) return;
@@ -114,6 +126,21 @@ export function Globe({
   useEffect(() => globe?.setArcs(arcs), [globe, arcs]);
   useEffect(() => globe?.showArcs(showArcs), [globe, showArcs]);
   useEffect(() => globe?.showBorders(showCountryBorders, showStateBorders), [globe, showCountryBorders, showStateBorders]);
+  useEffect(() => globe?.showOverlays(showRivers, showRoads), [globe, showRivers, showRoads]);
+  useEffect(() => {
+    if (!globe || !showGlobalOverlays || loadedGlobalOverlays.current === globe) return;
+    const controller = new AbortController();
+    setGlobalOverlayStatus('loading');
+    void import('./worldWind').then(({ loadGlobalOverlays }) => loadGlobalOverlays(controller.signal)).then((data) => {
+      if (controller.signal.aborted) return;
+      globe.setGlobalOverlays(data);
+      loadedGlobalOverlays.current = globe;
+      setGlobalOverlayStatus('ready');
+    }).catch(() => {
+      if (!controller.signal.aborted) setGlobalOverlayStatus('unavailable');
+    });
+    return () => controller.abort();
+  }, [globe, showGlobalOverlays]);
   useEffect(() => {
     if (globe && focus) globe.setView({ ...globe.getView(), ...focus });
   }, [globe, focus]);
@@ -156,6 +183,10 @@ export function Globe({
           </div>
           <div className="globe-readout mono">
             {bordersUnavailable && <div role="status">Borders unavailable</div>}
+            {regionalDetail === 'unavailable' && <div role="status">Florida map detail unavailable</div>}
+            {showGlobalOverlays && globalOverlayStatus === 'loading' && <div role="status">Loading worldwide overlays…</div>}
+            {showGlobalOverlays && globalOverlayStatus === 'unavailable' && <div role="status">Worldwide overlays unavailable</div>}
+            <div>NASA{showGlobalOverlays && ' · Natural Earth'}{regionalDetail === 'ready' && ' · USDA/USGS · U.S. Census Bureau'}</div>
             {camera}
           </div>
         </>
