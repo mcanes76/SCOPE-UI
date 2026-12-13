@@ -1,4 +1,6 @@
 .blos-app > .app-tabs > button:last-child { margin-inline-start: auto; }
+.topology-details-header { margin-bottom: 6px; }
+.topology-details-header h4 { margin: 0; }
 .blos-group { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .blos-group-header { padding: 6px 8px; background: var(--raised); }
 .btn.group-name { font-weight: 600; }

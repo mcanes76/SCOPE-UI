@@ -68,6 +68,10 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   // Right-click menu on the Network Topology tab.
   const [menu, setMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const dismissTopologyNode = useCallback(() => {
+    setSelectedNodeId(null);
+    closeMenu();
+  }, [closeMenu]);
 
   useAppView(viewTransfer, () => ({
     state: { tab, selectedGroupId, selectedNodeId, newName, assignTo, renaming, topologyCamera, topologyGroupId, collapsedGroups, nodeDraft, existingNodeSelection } satisfies BlosView,
@@ -495,6 +499,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             camera={topologyCamera}
             setCamera={setTopologyCamera}
             onSelect={selectTopologyNode}
+            onDeselect={dismissTopologyNode}
             onNodeContextMenu={(nodeId, x, y) => {
               selectTopologyNode(nodeId);
               setError('');
@@ -516,7 +521,10 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
           {selectedNode && (
             <div className="overlay overlay-bottom-left">
               <div className="overlay-card">
-                <h4>{selectedNode.label}</h4>
+                <div className="actions between topology-details-header">
+                  <h4>{selectedNode.label}</h4>
+                  <button className="btn small" type="button" aria-label="Close node details" onClick={dismissTopologyNode}>Close</button>
+                </div>
                 <dl className="kv">
                   {selectedInventoryNode && <><dt>Status</dt><dd><StatusTag level={selectedInventoryNode.status} /></dd></>}
                   <dt>Group</dt><dd>{selectedNodeGroup?.name ?? 'Unassigned'}</dd>

@@ -4,6 +4,7 @@
  *
  * Mouse: scroll wheel zooms around the pointer, drag pans, click selects a node,
  * right-click reports the node through onNodeContextMenu.
+ * Click the canvas or press Escape to dismiss the selection.
  * Overlay buttons zoom in, zoom out and reset.
  */
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -45,6 +46,7 @@ interface Props {
   camera: TopologyCamera;
   setCamera: Dispatch<SetStateAction<TopologyCamera>>;
   onSelect: (id: string) => void;
+  onDeselect: () => void;
   /** Right-click on a node. Coordinates are client (viewport) pixels for placing a menu. */
   onNodeContextMenu?: (id: string, clientX: number, clientY: number) => void;
 }
@@ -158,11 +160,11 @@ function layout(nodes: TopologyNode[], links: TopologyLink[], components: readon
   return { positions, clusters, width, height };
 }
 
-export function TopologyView({ nodes, groups, links, components, selectedId, camera, setCamera, onSelect, onNodeContextMenu }: Props) {
+export function TopologyView({ nodes, groups, links, components, selectedId, camera, setCamera, onSelect, onDeselect, onNodeContextMenu }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; camera: TopologyCamera; moved: boolean; pointerId: number; scale: number } | null>(null);
-  const lastDragEnd = useRef(0);
+  const lastDragEnd = useRef(-Infinity);
   const { positions, clusters, width, height } = useMemo(() => layout(nodes, links, components), [nodes, links, components]);
   const selectedComponent = selectedId ? components.find((component) => component.has(selectedId)) : undefined;
   const size = useRef({ width, height });
@@ -196,6 +198,16 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
     return () => svg.removeEventListener('wheel', onWheel);
   }, [setCamera]);
 
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && svgRef.current?.getClientRects().length
+        && !(event.target instanceof Element && event.target.closest('dialog'))) onDeselect();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onDeselect, selectedId]);
+
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
     const ctm = svgRef.current?.getScreenCTM();
@@ -222,9 +234,10 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
     setDragging(false);
   };
 
-  const select = (id: string) => {
+  const select = (id: string | null) => {
     if (performance.now() - lastDragEnd.current < 200) return;
-    onSelect(id);
+    if (id === null || id === selectedId) onDeselect();
+    else onSelect(id);
   };
 
   const groupColor = new Map(groups.map((g) => [g.id, g.color]));
@@ -242,6 +255,7 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onClick={() => select(null)}
         // The browser's own menu is never useful on the canvas.
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -276,7 +290,7 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
               <g
                 key={node.id}
                 className="topology-node"
-                onClick={() => select(node.id)}
+                onClick={(event) => { event.stopPropagation(); select(node.id); }}
                 onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onNodeContextMenu?.(node.id, e.clientX, e.clientY); }}
               >
                 <title>{`${node.displayId ?? node.id} · ${node.label}${node.hybrid ? ' · Hybrid: BLOS and Native-LOS active' : node.nativeLosActive ? ' · Native-LOS active' : ''}`}</title>
