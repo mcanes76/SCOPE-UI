@@ -2,6 +2,15 @@
   {
     "id": "S1",
     "name": "Sensor 1",
+    "measurements": {
+      "rangeNm": 8.4,
+      "bearingDeg": 42.5,
+      "elevationDeg": 2.1,
+      "deltaXM": 1.2,
+      "deltaYM": -0.3,
+      "deltaZM": 0.4,
+      "singleSensorTrack": 1
+    },
     "revision": 3,
     "lastRead": "2026-12-02T04:26:23.848Z",
     "alignmentState": "aligned",
@@ -24,9 +33,18 @@
   {
     "id": "S2",
     "name": "Sensor 2",
-    "revision": 0,
+    "measurements": {
+      "rangeNm": 12.2,
+      "bearingDeg": 117.8,
+      "elevationDeg": 1.2,
+      "deltaXM": -3.8,
+      "deltaYM": 2.5,
+      "deltaZM": 1.2,
+      "singleSensorTrack": 2
+    },
+    "revision": 2,
     "lastRead": null,
-    "alignmentState": "aligned",
+    "alignmentState": "out-of-alignment",
     "values": {
       "azimuth": -2.4,
       "elevation": 0.8,
@@ -46,7 +64,16 @@
   {
     "id": "S3",
     "name": "Sensor 3",
-    "revision": 0,
+    "measurements": {
+      "rangeNm": 7.6,
+      "bearingDeg": 231.4,
+      "elevationDeg": 3.2,
+      "deltaXM": 0,
+      "deltaYM": 0,
+      "deltaZM": 0,
+      "singleSensorTrack": 0
+    },
+    "revision": 3,
     "lastRead": null,
     "alignmentState": "aligned",
     "values": {
@@ -58,6 +85,60 @@
       "azimuth": 0.4,
       "elevation": 1.1,
       "roll": 0.6
+    },
+    "limits": {
+      "azimuth": 180,
+      "elevation": 90,
+      "roll": 180
+    }
+  },
+  {
+    "id": "S4",
+    "name": "Sensor 4",
+    "measurements": {
+      "rangeNm": 9.1,
+      "bearingDeg": 278.6,
+      "elevationDeg": 1.6,
+      "deltaXM": 0.1,
+      "deltaYM": -0.4,
+      "deltaZM": 0.2,
+      "singleSensorTrack": 3
+    },
+    "revision": 0,
+    "lastRead": null,
+    "alignmentState": "aligned",
+    "values": {
+      "azimuth": 0,
+      "elevation": 0,
+      "roll": 0
+    },
+    "defaults": {
+      "azimuth": 0,
+      "elevation": 0,
+      "roll": 0
+    },
+    "limits": {
+      "azimuth": 180,
+      "elevation": 90,
+      "roll": 180
+    }
+  },
+  {
+    "id": "S5",
+    "name": "Sensor 5",
+    "connected": false,
+    "revision": 0,
+    "lastRead": null,
+    "alignmentState": "aligned",
+    "values": {
+      "azimuth": 0,
+      "elevation": 0,
+      "roll": 0
+    },
+    "defaults": {
+      "azimuth": 0,
+      "elevation": 0,
+      "roll": 0
     },
     "limits": {
       "azimuth": 180,

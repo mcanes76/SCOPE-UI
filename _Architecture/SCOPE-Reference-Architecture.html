@@ -182,15 +182,15 @@
   <div class="apps">
     <div class="app-card" style="--app:var(--id-0)">
       <h3><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 7l3.8 9M17 7l-3.8 9M7.2 6h9.6"/></svg>BLOS</h3>
-      <ul><li>Multicast Groups: create, rename and delete groups (delete only when empty), remove members</li><li>Discovery Channel: assign any unassigned node to any group; Leave removes a node so it can be reassigned</li><li>Network Topology: one cluster per group with members; only members of the same group are linked; right-click a node to leave its group or assign it to one (with confirmation)</li><li>Status: Attention when any node needs attention</li></ul>
+      <ul><li>Table: ownship summary when available and independently collapsible network groups</li><li>Discovery Channel: Join and Leave for discovered nodes</li><li>Network Topology: group clusters show membership-derived and explicit links</li><li>Manage Nodes: add or remove configured nodes in the mock model. BLOS links require two BLOS-active nodes in the same group. Native-LOS and Type-3 link options are unavailable until compatibility and link support exist.</li><li>Status: Attention when any node needs attention</li></ul>
     </div>
     <div class="app-card" style="--app:var(--id-1)">
       <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.3 3 14.7 0 18M12 3c-3 3.3-3 14.7 0 18"/></svg>Display</h3>
-      <ul><li>Globe: full-panel WebGL with local NASA Blue Marble imagery, nodes at their latitude and longitude, and the same group links as the BLOS topology</li><li>Drag to rotate, wheel to zoom, and use the overlay to change the view or toggle connections, labels, country borders, and state and province borders</li><li>Node Inventory: table with Center on globe</li><li>Status: Attention when any node needs attention</li></ul>
+      <ul><li>Globe: full-panel WebGL with local NASA Blue Marble imagery and BLOS topology links whose endpoints have geographic positions</li><li>Drag to rotate, wheel to zoom, and use the overlay to change the view or toggle connections, labels, country borders, and state and province borders</li><li>Node Inventory: table with Center on globe</li><li>Status: Attention when any node needs attention</li></ul>
     </div>
     <div class="app-card" style="--app:var(--id-2)">
-      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Sensor Calibration</h3>
-      <ul><li>Each sensor is Aligned (green) or Out of alignment (yellow), from the API</li><li>Sensor cards select the sensor and show its state</li><li>Applied values shown apart from pending edits</li><li>Read, edit, validate, confirm, apply; Restore Defaults</li><li>Drafts kept per sensor; stale edits rejected by revision</li><li>Status: Attention while any sensor is out of alignment or has an unsaved draft</li></ul>
+      <h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Sensor Alignment</h3>
+      <ul><li>One row per sensor with read-only measurements and an Align button</li><li>Pending and outcome feedback appear in the row. After validating the revision, the mock apply endpoint simulates alignment by zeroing the measured position offsets.</li><li>Offline sensors are labeled, hide measurements, and reject mock alignment requests.</li><li>Live automatic alignment and bulk reset have no implemented integration.</li><li>Status: Attention while a sensor is aligning, out of alignment, or offline</li></ul>
     </div>
   </div>
 
@@ -217,7 +217,7 @@
   <ul>
     <li>The route <code>/apps/:appId</code> selects the active application. An unknown ID shows a message with a link to the first enabled app. A disabled app URL and the root URL redirect to the first enabled app. If the registry is empty, the shell shows an empty workspace.</li>
     <li>Every enabled app starts when SCOPE loads or when the app is enabled. The host uses <code>React.lazy</code> with <code>manifest.load</code>. Only the active app is visible.</li>
-    <li>Enabled apps publish status in the background. For example, an out-of-alignment sensor updates the nav dot, header, inventory ring and status pane even before anyone opens Sensor Calibration.</li>
+    <li>Enabled apps publish status in the background. For example, an out-of-alignment sensor updates the nav dot, header, inventory ring and status pane even before anyone opens Sensor Alignment.</li>
     <li>Inactive apps stay mounted and hidden. Tabs, camera positions, selections and drafts survive navigation and registry reordering. Disabling an app unmounts it, clears its status, and cancels its open confirmation. Enabling it again mounts a fresh instance.</li>
     <li>Pop out transfers view state and edits to one standalone window. The shell hosts a detached placeholder and publishes the app's forwarded status until the app returns.</li>
     <li>Each app runs inside its own error boundary and Suspense fallback, so a failing app does not take down the shell. A crashed app shows "&lt;name&gt; stopped working" with a <strong>Reload application</strong> button, and in the dev server it retries after every hot update (<code>shell/ErrorBoundary.tsx</code>).</li>
@@ -253,11 +253,14 @@
       <tr><td>DELETE</td><td><code>/blos/groups/:groupId/members/:nodeId</code></td><td></td><td>the group</td><td>BLOS leave. 404 unknown group or node not a member</td></tr>
       <tr><td>PATCH</td><td><code>/blos/groups/:groupId</code></td><td><code>{ name }</code></td><td>the group</td><td>BLOS rename. 400 invalid name, 404 unknown group, 409 duplicate</td></tr>
       <tr><td>DELETE</td><td><code>/blos/groups/:groupId</code></td><td></td><td><code>{ id }</code></td><td>BLOS delete. 404 unknown group, 409 while the group has members</td></tr>
-      <tr><td>GET</td><td><code>/network/connectivity</code></td><td></td><td><code>NetworkConnectivity</code></td><td>BLOS topology, Display globe. Links are derived from group membership.</td></tr>
-      <tr><td>GET</td><td><code>/calibration/sensors</code></td><td></td><td><code>Sensor[]</code></td><td>Sensor Calibration</td></tr>
-      <tr><td>POST</td><td><code>/calibration/sensors/:id/read</code></td><td></td><td>the sensor</td><td>Sensor Calibration. Updates <code>lastRead</code>. 404 unknown sensor</td></tr>
-      <tr><td>PUT</td><td><code>/calibration/sensors/:id/alignment</code></td><td><code>{ values, expectedRevision }</code></td><td>the sensor</td><td>Sensor Calibration apply. Increments <code>revision</code> and sets <code>alignmentState</code> to <code>"aligned"</code>. 400 missing or out-of-range values, 404 unknown sensor, 409 when the revision is stale</td></tr>
-      <tr><td>POST</td><td><code>/calibration/sensors/:id/restore</code></td><td></td><td>the sensor</td><td>Sensor Calibration. Copies <code>defaults</code> into <code>values</code> and increments <code>revision</code>; <code>alignmentState</code> is unchanged. 404 unknown sensor</td></tr>
+      <tr><td>POST</td><td><code>/blos/groups/:groupId/topology/nodes</code></td><td><code>AddNetworkNode</code></td><td>the group</td><td>Mock Manage Nodes. Saves the configured node and an optional BLOS link together.</td></tr>
+      <tr><td>PATCH</td><td><code>/blos/groups/:groupId/topology/nodes/:nodeId</code></td><td><code>UpdateNetworkNode</code></td><td>the group</td><td>Mock Manage Nodes. Updates the selected node, preserving its identity and modeled links.</td></tr>
+      <tr><td>DELETE</td><td><code>/blos/groups/:groupId/topology/nodes/:nodeId</code></td><td></td><td>the group</td><td>Mock Manage Nodes. Removes the configured node and its incident links.</td></tr>
+      <tr><td>GET</td><td><code>/network/connectivity</code></td><td></td><td><code>NetworkConnectivity</code></td><td>BLOS topology and Display globe. Includes membership-derived connections and explicit BLOS links.</td></tr>
+      <tr><td>GET</td><td><code>/calibration/sensors</code></td><td></td><td><code>Sensor[]</code></td><td>Sensor Alignment</td></tr>
+      <tr><td>POST</td><td><code>/calibration/sensors/:id/read</code></td><td></td><td>the sensor</td><td>Sensor Alignment. Updates <code>lastRead</code>. 404 unknown sensor</td></tr>
+      <tr><td>PUT</td><td><code>/calibration/sensors/:id/alignment</code></td><td><code>{ values, expectedRevision }</code></td><td>the sensor</td><td>Sensor Alignment apply. Increments <code>revision</code> and sets <code>alignmentState</code> to <code>"aligned"</code>. 400 missing or out-of-range values, 404 unknown sensor, 409 when the revision is stale</td></tr>
+      <tr><td>POST</td><td><code>/calibration/sensors/:id/restore</code></td><td></td><td>the sensor</td><td>Sensor Alignment. Copies <code>defaults</code> into <code>values</code> and increments <code>revision</code>; <code>alignmentState</code> is unchanged. 404 unknown sensor</td></tr>
     </tbody>
   </table></div>
 
@@ -271,12 +274,12 @@
 <span class="c">// lat/lon are WGS84 degrees; negative longitude is west</span>
 
 <span class="c">// src/apps/blos/api.ts (same shape as NetworkGroup)</span>
-<span class="k">interface</span> MulticastGroup { id: string; name: string; members: string[] }   <span class="c">// members are node ids</span>
+<span class="k">type</span> MulticastGroup = NetworkGroup;   <span class="c">// discovered member IDs, optional configured nodes and explicit links</span>
 
 <span class="c">// src/shared/api/network.ts</span>
 <span class="k">interface</span> NetworkConnectivity {
   groups: NetworkGroup[];   <span class="c">// canonical order; a group's color comes from its position here</span>
-  links: { id: string; groupId: string; from: string; to: string }[];
+  links: NetworkLink[];   <span class="c">// explicit BLOS links carry layer: 'blos'</span>
 }
 
 <span class="c">// src/apps/calibration/api.ts</span>
@@ -438,7 +441,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li>The registry throws at startup if two manifests use the same <code>id</code>.</li>
     <li>Apps without an <code>order</code> sort after the numbered ones (they are treated as 999), then by name.</li>
     <li>Use <code>--id-3</code> (<code>#49E2CD</code>) for the fourth app. The palette has four identity colors; a fifth app needs a new token in <code>disco.css</code> that stays clear of the status colors.</li>
-    <li>An app with no tabs, like Sensor Calibration, uses one <code>.tab-panel.scroll</code> directly under <code>.app-root</code>.</li>
+    <li>An app with no tabs, like Sensor Alignment, uses one <code>.tab-panel.scroll</code> directly under <code>.app-root</code>.</li>
   </ul>
   <h3>Deployment registration</h3>
   <p>Vite serves <code>public/scope-apps.json</code> in development and copies it beside <code>index.html</code> in the production build. Each entry under <code>apps</code> uses the bundled app ID and can override <code>enabled</code> and integer <code>order</code>. Unlisted apps are enabled and keep their manifest order.</p>
@@ -449,7 +452,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   }
 }</code></pre>
   <p>The shell reads the file at startup and when its window regains focus. Navigation, the app host, routing, and status counts use the resulting list. An invalid config or failed read is logged in Recent activity and retains the last valid list. The bundled defaults apply at startup if loading fails and whenever the file is missing. The file controls the shell interface. Access control belongs to the deployment host and REST API.</p>
-  <p>To run BLOS, Display, or Sensor Calibration independently, open <code>standalone.html?app=blos</code>, <code>standalone.html?app=display</code>, or <code>standalone.html?app=calibration</code>. The standalone page mounts one app with the same <code>ShellApi</code> contract, its own React root, and a page-local shared resource cache. Removing an app from future builds means deleting its app folder and mock data, and clearing any deployment override for that ID.</p>
+  <p>To run BLOS, Display, or Sensor Alignment independently, open <code>standalone.html?app=blos</code>, <code>standalone.html?app=display</code>, or <code>standalone.html?app=calibration</code>. The standalone page mounts one app with the same <code>ShellApi</code> contract, its own React root, and a page-local shared resource cache. Removing an app from future builds means deleting its app folder and mock data, and clearing any deployment override for that ID.</p>
 
   <h3 id="d-pop-outs">Managed pop-outs</h3>
   <p><code>useDetachedApps.ts</code> opens the standalone entry with an opaque handoff token. Deploy both entries on the same origin with a window policy that preserves the opener. The shell and pop-out check the token, same origin, and sender window on handoff messages defined in <code>popOutMessages.ts</code>. The shell suspends editing while the standalone host starts. When it is ready, the shell hands off the snapshot and unmounts its editor. On return, <code>usePopOut.ts</code> freezes the pop-out editor before the shell mounts the restored app.</p>
@@ -458,7 +461,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   state: { tab, selection, draft },
   busy: save.isPending,
 }));</code></pre>
-  <p>The <code>state</code> object must be serializable and belongs to the app. Display captures its globe camera and controls, BLOS captures its topology camera and group edits, and Calibration carries drafts with their base revisions. A busy snapshot blocks transfer while the current write finishes. The pop-out forwards snapshots and status to the shell in memory. Closing it restores the latest checkpoint. Session storage records opaque handoff tokens so a reloaded shell can reconnect to a pop-out that is still open. Drafts exist only in the open windows.</p>
+  <p>The <code>state</code> object must be serializable and belongs to the app. Display captures its globe camera and controls. BLOS captures its topology camera, collapsed groups, and group and node drafts. Sensor Alignment reads shared sensor state and marks its snapshot busy while any sensor is aligning. A busy snapshot blocks transfer while a write finishes. Closing a pop-out restores the latest checkpoint. Session storage records opaque handoff tokens so a reloaded shell can reconnect to an open pop-out.</p>
   <p><code>src/api/dataChanges.ts</code> uses <code>BroadcastChannel</code> to send resource invalidations after successful REST writes. BLOS invalidates the group and connectivity resources. Calibration invalidates the sensor resource. Other same-origin windows re-fetch those resources through the REST client and retain their local drafts. Managed draft transfer uses the window-scoped handoff messages.</p>
 
   <h2 id="d-shell-api">Talking to the shell</h2>
@@ -502,7 +505,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
 }</code></pre>
   <ul>
     <li>Subscribers share concurrent reads and reuse successful data for 30 seconds on mount. A read retries once after a failure. The view can call <code>refetch()</code> to retry manually. The system status resource polls once every 30 seconds while observed and visible.</li>
-    <li>After a write, invalidate affected resources to reread the backend, or publish the returned record with <code>update</code>. Obsolete in-flight reads are canceled. BLOS refreshes groups and connectivity, and Sensor Calibration merges the returned sensor record. <code>useApiMutation</code> tracks pending writes and surfaces errors to the caller.</li>
+    <li>After a write, invalidate affected resources to reread the backend, or publish the returned record with <code>update</code>. Obsolete in-flight reads are canceled. BLOS refreshes groups and connectivity, and Sensor Alignment merges the returned sensor record. <code>useApiMutation</code> tracks pending writes and surfaces errors to the caller.</li>
     <li>Failed HTTP calls throw <code>ApiError</code> with <code>status</code> and <code>message</code>. Show <code>errorMessage(e)</code> from <code>src/api/errors.ts</code>.</li>
     <li>The client sends and expects JSON. An empty response body such as a <code>204</code> resolves to <code>null</code>. An invalid JSON body throws <code>ApiError</code>. Resource reads pass an <code>AbortSignal</code> to the client.</li>
     <li>Path parameters are inserted as is (<code>`/blos/groups/${id}`</code>). Wrap ids in <code>encodeURIComponent</code> if they can contain <code>/</code>, <code>?</code> or spaces.</li>
@@ -629,7 +632,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <p><code>src/apps/display/globe/</code> wraps NASA Web WorldWind in a React component. <code>Globe.tsx</code> owns the controls, visibility and canvas lifecycle. <code>worldWind.ts</code> maps WGS84 positions to placemarks and group connections to great-circle lines. Display continues to own selection, focus and the REST data.</p>
 <pre><code><span class="k">interface</span> GlobeProps {
   markers: { id; lat; lon; label?; color }[];
-  arcs?: { id; from: { lat, lon }; to: { lat, lon }; color; dashed? }[];
+  arcs?: { id; from: { lat, lon }; to: { lat, lon }; color; nativeLos? }[];
   selectedId?: string | null;
   onSelect?: (id: string) =&gt; void;
   showArcs?: boolean;
@@ -637,16 +640,18 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   showCountryBorders?: boolean;
   showStateBorders?: boolean;
   initialView?: { lat; lon; zoom };   <span class="c">// also the Reset target</span>
-  focus?: { lat; lon } | null;        <span class="c">// pass a new object to center the camera there</span>
+  focus?: { lat; lon; zoom? } | null; <span class="c">// pass a new object to center the camera there</span>
 }</code></pre>
-  <p>Zoom runs from 0.8× to 28×. Display opens at 30.5°, −86°, 4.2× (<code>INITIAL_VIEW</code>), which frames the sample nodes on the US Gulf coast. Reset restores the initial view and the default heading and tilt.</p>
+  <p>Zoom runs from 0.8× to 320×. Mock API mode opens at 8× for a regional overview. Center on globe opens active Native-LOS nodes at a minimum of 140× for local inspection. Reset restores the initial view and the default heading and tilt.</p>
   <p>The first visible Globe tab loads the pinned SDK and its 2048×1024 Blue Marble overview from the SCOPE deployment. At 2× zoom and above, a WorldWind tiled image layer requests sharper imagery for the visible area. The finest tiles form a 16384×8192 global raster with about 2.4 km per pixel at the equator. The closest views magnify this imagery. The tiles are derived from NASA Earth Observatory's <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/#may">May 2004 Blue Marble global image</a> and ship under <code>public/imagery/blue-marble/</code>. The basemap uses a zero-elevation model and makes no public imagery or terrain requests. The SDK and third-party licenses ship under <code>public/licenses/worldwind/</code>.</p>
   <p>Country land borders and first-level state and province borders are separate vector layers from <a href="https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson">Natural Earth v5.1.2</a>. SCOPE serves the simplified lines from <code>public/geodata/natural-earth-borders.json</code>. Both toggles are on by default. State and province lines appear from 3.5× zoom to keep the wider view readable.</p>
   <p>WorldWind 0.11.0 registers window-level input listeners and has no public disposal method. Its canvas and SDK run in a same-origin iframe managed by the React wrapper. The wrapper pauses its frame loop while hidden, preserves the camera, and removes the frame on unmount. The adapter uses the pinned SDK's internal redraw step, so recheck frame scheduling, picking and disposal when upgrading. If WebGL is unavailable, Display shows a retry message and Node Inventory remains accessible.</p>
 
   <h2 id="d-topology">Topology view</h2>
-  <p>Connectivity is group membership. <code>GET /network/connectivity</code> returns the links: every member of a group is linked to every other member of the same group. Ungrouped nodes have no links, and groups never link to each other. The BLOS topology and the Display globe both draw this response in the group's color, so they always show the same connections. To change the rule, change the backend (the mock version is in <code>src/shared/mock/routes.ts</code>); neither view needs to change.</p>
-  <p><code>src/apps/blos/topology/TopologyView.tsx</code> draws each group that has members as its own cluster in a grid (empty groups are not drawn), with ungrouped nodes in an "Unassigned" cluster. Each ring is sized from its member count and label widths so neighbors stay at least 190 units apart; labels on the top part of a ring sit above the node. Clusters are 110 units apart, and the canvas grows to fit and is scaled to the panel. Spacing constants are at the top of the file. Zoom is 0.5× to 4× around the pointer, and Reset restores 1× and the original position. The view draws whatever <code>links</code> it is given; <code>BlosApp.tsx</code> maps the connectivity response into its props and assigns colors. The layout is recomputed on every render, which is fine at this size. For large groups, replace <code>layout()</code> with server positions or a force layout; the rest of the component does not change.</p>
+  <p>Table and Topology read the same group model. In the mock API, <code>GET /network/connectivity</code> combines BLOS links from group membership or Manage Nodes with explicit Native-LOS links from <code>mock-api/network/native-los-links.json</code>. Native-LOS links carry their own network ID and name independently of BLOS group membership. Both views use dashed BLOS links and solid Native-LOS links. The globe renders links whose two endpoints have geographic positions. Native-LOS indicators read <code>layers.nativeLos</code> on each node.</p>
+  <p>The mock inventory has separate Tampa Bay and Space Coast Native-LOS networks. Members of each Native-LOS network are within 50 nautical miles of one another. Each network shares one hybrid node with a BLOS group whose peers are in the eastern United States and Midwest. The mock API derives a BLOS link between each pair of BLOS-active joined members in a group. Leaving a BLOS group prompts the operator to choose a destination in Discovery Channel. Table and Discovery Channel derive Native-LOS assignments from the separate reported links.</p>
+  <p>Manage Nodes can select an existing discovered node in the mock inventory. Each Native-LOS network permits one BLOS-active bridge enrolled in a BLOS group or attached through an explicit BLOS link. When a join or move would add a second bridge, the mock API disables BLOS on the joining node before saving its group membership and refreshes the node and connectivity resources. <code>PATCH /nodes/:id/blos</code> rejects activation while another bridge is active. A double outline identifies nodes with both layer flags active.</p>
+  <p><code>BlosApp.tsx</code> groups nodes by connected component across reported BLOS and Native-LOS links. <code>TopologyView.tsx</code> draws one bubble per connected component and labels it with the networks within it. A focused BLOS group includes all peers reachable through its reported links, including peers multiple Native-LOS hops away. Nodes without reported links are shown separately. Selecting a node keeps links in its connected component emphasized. Zoom is 0.5× to 4× around the pointer, and Reset restores 1× and the original position.</p>
 
   <h2 id="d-panes">Pane state</h2>
   <p>Pane state is stored in <code>localStorage</code> under <code>scope.shell.pane.nav</code> and <code>scope.shell.pane.status</code>. Clear those keys to reset a user's layout. Each key holds <code>{ "open": true | false, "width": number | null }</code>, where <code>null</code> means the default width. If storage is unavailable the panes start expanded and work for the session. Default and maximum widths are <code>NAV_SIZING</code> and <code>STATUS_SIZING</code> in <code>src/shell/ScopeShell.tsx</code>; the shell sets <code>--nav-w</code> and <code>--status-w</code> from them on the <code>.shell</code> element. Collapsed rail widths come from <code>--rail-w</code> and <code>--status-rail-w</code> in <code>disco.css</code>.</p>
@@ -666,9 +671,9 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <ol>
     <li>Open a direct app URL, reload it, and use Back and Forward. Verify that enabled apps report status in the background and that revisiting an app restores its state.</li>
     <li>Change the deployment registry and return focus to the shell. Verify navigation order, the status count, and the redirect when the active app is disabled. Open each standalone URL and check that it mounts the selected app.</li>
-    <li>Pop out a changed globe view and an unsaved Calibration draft. Verify that the shell shows a placeholder, that Return to shell restores the latest view and draft, and that a saved change refreshes another same-origin window.</li>
+    <li>Pop out a changed globe view and an unsaved Manage Nodes draft. Verify that Return to shell restores the latest view and draft, and that a saved change refreshes another same-origin window.</li>
     <li>Block public network requests. Verify local globe imagery at close zoom, country and state or province toggles, marker selection, and camera persistence when switching tabs and apps.</li>
-    <li>Change a BLOS membership and check that both topology and Display reflect it without a reload. Verify Calibration read and write feedback and recovery after a failed status poll.</li>
+    <li>Change a BLOS membership and check that topology and Display update without a reload. In Mock API mode, verify row-level sensor alignment and add topology nodes with and without a BLOS link. Remove a linked node and verify the node and link disappear from the model.</li>
   </ol>
 
   <h2 id="d-placeholders">Known placeholders</h2>

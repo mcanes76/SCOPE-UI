@@ -1,7 +1,20 @@
-.members { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
-.members li { font-size: 11px; border: 1px solid var(--border); border-radius: 3px; padding: 1px 6px; display: inline-flex; gap: 6px; align-items: center; }
-.members button { border: 0; background: none; color: var(--muted); padding: 0 2px; font-size: 13px; line-height: 1; }
-.members button:hover { color: var(--error); }
+.blos-app > .app-tabs > button:last-child { margin-inline-start: auto; }
+.blos-group { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.blos-group-header { padding: 6px 8px; background: var(--raised); }
+.btn.group-name { font-weight: 600; }
+.btn.group-name[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.blos-node-table { border: 0; border-radius: 0; }
+.blos-node-table th { white-space: nowrap; }
+.ownship-summary h3 { margin: 0 0 8px; }
+.node-management { width: min(100%, 540px); }
+.node-management h3 { margin: 0 0 8px; }
+.node-management label { display: grid; min-width: 0; gap: 4px; }
+.node-management > label + label { margin-top: 10px; }
+.node-management .note { margin: 8px 0; }
+.existing-node-controls .kv, .existing-node-controls .actions { margin-top: 10px; }
+.node-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.node-field-wide { grid-column: 1 / -1; }
+.node-removal { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .assign { display: inline-flex; gap: 6px; align-items: center; }
 .assign select { min-height: 28px; padding: 2px 8px; font-size: 12px; max-width: 180px; }
 .group-join { --action-fill: #53CE63; --action-text: #162B1A; }
@@ -9,4 +22,3 @@
 .small-text { font-size: 12px; }
 .rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .rename input { min-height: 28px; padding: 2px 8px; font-size: 13px; width: 180px; }
-.row-actions { flex-wrap: nowrap; }

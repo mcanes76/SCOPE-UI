@@ -3,7 +3,7 @@ import { CalibrationIcon } from './icon';
 
 const manifest: ScopeAppManifest = {
   id: 'calibration',
-  name: 'Sensor Calibration',
+  name: 'Sensor Alignment',
   order: 30,
   identityColor: '#CEACFF',
   icon: CalibrationIcon,

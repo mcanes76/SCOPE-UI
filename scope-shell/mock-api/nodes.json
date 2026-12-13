@@ -1,12 +1,133 @@
 [
-  { "id": "N01", "label": "West Gulf A",      "lat": 30.8, "lon": -92.4, "status": "ready" },
-  { "id": "N02", "label": "Inland West",      "lat": 32.5, "lon": -90.2, "status": "ready" },
-  { "id": "N03", "label": "Delta Sample",     "lat": 29.2, "lon": -90.0, "status": "ready" },
-  { "id": "N04", "label": "Central Gulf",     "lat": 31.2, "lon": -86.9, "status": "ready" },
-  { "id": "N05", "label": "Inland East",      "lat": 33.0, "lon": -84.6, "status": "ready" },
-  { "id": "N06", "label": "Eastern Gulf",     "lat": 30.5, "lon": -83.1, "status": "ready" },
-  { "id": "N07", "label": "Gulf Offshore A",  "lat": 28.1, "lon": -85.7, "status": "ready" },
-  { "id": "N08", "label": "Gulf Offshore B",  "lat": 26.8, "lon": -88.4, "status": "ready" },
-  { "id": "N09", "label": "Atlantic Sample",  "lat": 29.4, "lon": -80.2, "status": "warning" },
-  { "id": "N10", "label": "Coastal East",     "lat": 34.0, "lon": -78.9, "status": "warning" }
+  {
+    "id": "N01",
+    "label": "Norfolk Ownship",
+    "lat": 36.85,
+    "lon": -76.29,
+    "status": "ready",
+    "missionAppId": 101,
+    "nativeLosId": 201,
+    "ownship": true,
+    "layers": {
+      "blos": true,
+      "nativeLos": false
+    }
+  },
+  {
+    "id": "N02",
+    "label": "Baton Rouge",
+    "lat": 30.45,
+    "lon": -91.14,
+    "status": "ready",
+    "missionAppId": 102,
+    "nativeLosId": 202,
+    "layers": {
+      "blos": true,
+      "nativeLos": false
+    }
+  },
+  {
+    "id": "N03",
+    "label": "Tampa Bay Relay",
+    "lat": 27.95,
+    "lon": -82.47,
+    "status": "ready",
+    "missionAppId": 103,
+    "nativeLosId": 203,
+    "layers": {
+      "blos": true,
+      "nativeLos": true
+    }
+  },
+  {
+    "id": "N04",
+    "label": "St. Petersburg",
+    "lat": 27.77,
+    "lon": -82.64,
+    "status": "ready",
+    "missionAppId": 104,
+    "nativeLosId": 204,
+    "layers": {
+      "blos": false,
+      "nativeLos": true
+    }
+  },
+  {
+    "id": "N05",
+    "label": "Richmond",
+    "lat": 37.54,
+    "lon": -77.44,
+    "status": "ready",
+    "missionAppId": 105,
+    "nativeLosId": 205,
+    "layers": {
+      "blos": true,
+      "nativeLos": false
+    }
+  },
+  {
+    "id": "N06",
+    "label": "Cocoa Beach",
+    "lat": 28.32,
+    "lon": -80.61,
+    "status": "ready",
+    "missionAppId": 106,
+    "nativeLosId": 206,
+    "layers": {
+      "blos": false,
+      "nativeLos": true
+    }
+  },
+  {
+    "id": "N07",
+    "label": "Indianapolis",
+    "lat": 39.77,
+    "lon": -86.16,
+    "status": "ready",
+    "missionAppId": 107,
+    "nativeLosId": 207,
+    "layers": {
+      "blos": true,
+      "nativeLos": false
+    }
+  },
+  {
+    "id": "N08",
+    "label": "Clearwater",
+    "lat": 27.97,
+    "lon": -82.8,
+    "status": "ready",
+    "missionAppId": 108,
+    "nativeLosId": 208,
+    "layers": {
+      "blos": false,
+      "nativeLos": true
+    }
+  },
+  {
+    "id": "N09",
+    "label": "Space Coast Relay",
+    "lat": 28.1,
+    "lon": -80.64,
+    "status": "warning",
+    "missionAppId": 109,
+    "nativeLosId": 209,
+    "layers": {
+      "blos": true,
+      "nativeLos": true
+    }
+  },
+  {
+    "id": "N10",
+    "label": "Columbus",
+    "lat": 39.96,
+    "lon": -83,
+    "status": "warning",
+    "missionAppId": 110,
+    "nativeLosId": 210,
+    "layers": {
+      "blos": true,
+      "nativeLos": false
+    }
+  }
 ]

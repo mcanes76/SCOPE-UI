@@ -1,6 +1,6 @@
 import { API_BASE_URL } from './client';
 
-type ChangedResource = 'groups' | 'connectivity' | 'sensors';
+type ChangedResource = 'groups' | 'connectivity' | 'sensors' | 'nodes';
 
 const channel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
   ? new BroadcastChannel(`scope-data:${API_BASE_URL}`)

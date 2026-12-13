@@ -1,6 +1,6 @@
 # SCOPE shell
 
-React + TypeScript + Vite front end for SCOPE. The shell is the container: header, application navigation on the left, the active application in the middle, and a status pane on the right. It ships with three applications: BLOS, Display and Sensor Calibration.
+React + TypeScript + Vite front end for SCOPE. The shell is the container: header, application navigation on the left, the active application in the middle, and a status pane on the right. It ships with BLOS, Display, and Sensor Alignment.
 
 The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (open it in a browser; it has an Architecture tab and a Developer Notes tab). This README is the short version. When the two disagree, fix both.
 
@@ -47,9 +47,9 @@ Run `npm run test:resources` and `npm run build`. Use a disposable copy of the m
 
 - Open `/apps/display` directly, switch apps, and use Back and Forward. Check that enabled apps report status in the background and keep their state when revisited.
 - Reorder and disable apps through `scope-apps.json`. Return focus to the shell and check the navigation and status count. Open each `standalone.html?app=<id>` entry directly to check that it runs only the selected app.
-- Pop out Display with a changed camera and Calibration with a draft. Change the view or draft in the pop-out, return to the shell, and verify that it picked up where you left off. Save a BLOS or Calibration change and verify that another same-origin window refreshes its data.
+- Pop out Display with a changed camera and BLOS with a Manage Nodes draft. Change the view or draft in the pop-out, return to the shell, and verify that it picked up where you left off. Save a BLOS or Sensor Alignment change and verify that another same-origin window refreshes its data.
 - With public network requests blocked, open Display and verify imagery at close zoom, both border toggles, and marker selection. Switch tabs and apps and check that the globe restores its view.
-- Change a BLOS membership and verify that the topology and Display's connections both update without a page reload. Check Calibration read and write feedback, and verify recovery after a failed system status poll.
+- Change a BLOS membership and verify that topology and Display update without a page reload. In Mock API mode, use **Align** in a sensor row, then add and remove a BLOS topology node with and without a link.
 
 ## Application registration
 
@@ -74,7 +74,7 @@ Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalon
 
 **Pop out** in the application header opens that standalone app in a separate browser window. Keep both windows on the same origin and allow pop-ups for SCOPE. Once connected, the pop-out owns the app's view and unsaved edits. The shell shows a placeholder with **Focus pop-out**. **Return to shell** brings back the current state and closes the pop-out. Closing the pop-out directly restores its last captured state in the shell. If the browser blocks the pop-out, editing continues in the shell.
 
-Display carries its active tab, selection, camera, and overlay toggles. BLOS carries its tab, selections, topology camera, and unfinished group edits. Calibration carries the selected sensor and its outstanding drafts, including their original revisions. Wait for an in-progress write to complete before transferring. Draft checkpoints live in memory while the shell or the pop-out is open. Save your work before closing both windows.
+Display carries its active tab, selection, camera, and overlay toggles. BLOS carries its tab, selections, collapsed groups, topology camera, and unfinished group and node edits. Sensor Alignment shows the shared sensor state and blocks transfers while a row action is in progress. Draft checkpoints live in memory while the shell or the pop-out is open.
 
 Completed BLOS writes trigger a refresh of group and connectivity data in other same-origin SCOPE windows. Calibration writes refresh the sensor list. This also works for independently opened standalone pages. Each editor retains its own draft unless it is transferred through the managed pop-out.
 
@@ -123,17 +123,22 @@ These are the endpoints the real API needs to provide. The mock defines the requ
 | --- | --- | --- | --- |
 | GET | `/system/status` | Shell (header, status pane), polled every 30 s | `system/status.json` |
 | GET | `/nodes` | BLOS, Display (node `status` is `ready` or `warning`) | `nodes.json` |
+| PATCH | `/nodes/:id/blos` `{ active }` | BLOS Ownship Node and Manage Nodes (mock) | Sets the discovered node’s BLOS state. Returns 409 if activation would add a second BLOS bridge to a Native-LOS network. |
+| PUT | `/blos/nodes/:id/group` `{ groupId, expectedGroupId }` | BLOS Manage Nodes (mock) | Assigns or moves a discovered node in a single update. Returns 409 if its group changed since selection. |
 | GET | `/blos/groups` | BLOS | `blos/groups.json` |
 | POST | `/blos/groups` `{ name }` | BLOS (create) | route. 400 invalid name, 409 duplicate name |
 | POST | `/blos/groups/:groupId/members` `{ nodeId }` | BLOS (assign) | route. 404 unknown group or node, 409 node already in a group |
 | DELETE | `/blos/groups/:groupId/members/:nodeId` | BLOS (leave) | route. 404 unknown group or not a member |
 | PATCH | `/blos/groups/:groupId` `{ name }` | BLOS (rename) | route. 400 invalid name, 404 unknown group, 409 duplicate |
-| DELETE | `/blos/groups/:groupId` | BLOS (delete) | route. 404 unknown group, 409 while the group has members |
+| DELETE | `/blos/groups/:groupId` | BLOS (delete) | route. 404 unknown group, 409 while the group has members or configured nodes |
+| POST | `/blos/groups/:groupId/topology/nodes` | BLOS Manage Nodes (mock) | Validates IDs, layer states, and optional BLOS target. Saves the node and link together. |
+| PATCH | `/blos/groups/:groupId/topology/nodes/:nodeId` | BLOS Manage Nodes (mock) | Updates a configured node’s role, IDs, and layer states. |
+| DELETE | `/blos/groups/:groupId/topology/nodes/:nodeId` | BLOS Manage Nodes (mock) | Removes the configured node and its links. 404 unknown group or configured node. |
 | GET | `/network/connectivity` | BLOS topology, Display globe | route (derived from `blos/groups.json`) |
-| GET | `/calibration/sensors` | Sensor Calibration (includes `alignmentState`: `aligned` or `out-of-alignment`) | `calibration/sensors.json` |
-| POST | `/calibration/sensors/:id/read` | Sensor Calibration | route. 404 unknown sensor |
-| PUT | `/calibration/sensors/:id/alignment` `{ values, expectedRevision }` | Sensor Calibration | route. 400 missing or out-of-range values, 404, 409 stale revision |
-| POST | `/calibration/sensors/:id/restore` | Sensor Calibration | route. 404 unknown sensor |
+| GET | `/calibration/sensors` | Sensor Alignment (includes `alignmentState`: `aligned` or `out-of-alignment`) | `calibration/sensors.json` |
+| POST | `/calibration/sensors/:id/read` | Sensor Alignment | route. 404 unknown sensor |
+| PUT | `/calibration/sensors/:id/alignment` `{ values, expectedRevision }` | Sensor Alignment | route. 400 missing or out-of-range values, 404, 409 stale revision |
+| POST | `/calibration/sensors/:id/restore` | Sensor Alignment | route. 404 unknown sensor |
 
 Group names are 1–40 characters after trimming and unique ignoring case. Errors are expected as JSON `{ "message": "..." }` with a non-2xx status; the UI shows the message as is.
 
@@ -254,14 +259,38 @@ Whether each pane is open, and its width, are saved in `localStorage` under `sco
 
 `src/apps/display/globe/` wraps NASA Web WorldWind 0.11.0 in a React component. It draws status-colored node placemarks and group connections over NASA's bundled Blue Marble imagery. The first visible visit loads the SDK and the 2048×1024 overview image. From 2× zoom, WorldWind requests sharper tiles for the visible area from `public/imagery/blue-marble/`. The globe uses a zero-elevation model. SDK notices are in `public/licenses/worldwind/`.
 
-The tiles come from NASA Earth Observatory's [May 2004 Blue Marble Next Generation global image, with topography and bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/#may). The finest bundled tiles are equivalent to a global 16384×8192 raster, about 2.4 km per pixel at the equator. Zoom runs from 0.8× to 28×. The closest views magnify the same imagery. To regenerate the tiles, download the 21600×10800 JPEG and run `python scripts/generate-blue-marble-tiles.py <jpeg-path>` with Pillow installed.
+The tiles come from NASA Earth Observatory's [May 2004 Blue Marble Next Generation global image, with topography and bathymetry](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/#may). The finest bundled tiles are equivalent to a global 16384×8192 raster, about 2.4 km per pixel at the equator. Zoom runs from 0.8× to 320×. The closest views magnify the same imagery and give local nodes and links more screen space. To regenerate the tiles, download the 21600×10800 JPEG and run `python scripts/generate-blue-marble-tiles.py <jpeg-path>` with Pillow installed.
 
 **Country borders** and **States / provinces** are independent toggles. State and province lines appear at 3.5× zoom and closer. The offline vector data uses Natural Earth's 1:10 million-scale country land borders and first-level administrative boundaries. To regenerate it, run `python scripts/generate-boundaries.py <country-lines.geojson> <state-lines.geojson>` using `ne_10m_admin_0_boundary_lines_land.geojson` and `ne_10m_admin_1_states_provinces_lines.geojson` from the [Natural Earth v5.1.2 release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).
 
 Drag to rotate, scroll to zoom, or use the overlay controls. Click or tap a node to select and center it, or use **Center on globe** from Node Inventory. The camera is preserved when you switch tabs or applications, and the renderer pauses while hidden. If WebGL is unavailable, you can retry the globe or use Node Inventory.
 
-## The BLOS topology
+## Sensor Alignment
+
+Open **Sensor Alignment** in the shell or use `/standalone.html?app=calibration`. The table reads its sensors and measurements from `GET /calibration/sensors`. Missing measurements appear as a dash. **Align** sends the sensor’s current calibration values and revision. A successful mock alignment sets any measured ΔX, ΔY, and ΔZ values to zero. The workspace has no live automatic alignment endpoint or bulk reset.
+
+The demo starts with Sensors 2 and 3 out of alignment and Sensor 5 offline. Click **Align** on either connected sensor to see **Aligning…** followed by **Aligned**. The mock saves the result in `mock-api/calibration/sensors.json`. Offline sensors show **Offline · not connected**, hide measurements, and reject alignment requests.
+
+## BLOS Table, Network Topology, and Manage Nodes
+
+Open **BLOS → Table** for Ownship Node and independently collapsible network groups. Choose a group by name before opening **Manage Nodes**, or use a group’s **View Topology** to see it in isolation. **Discovery Channel** retains membership actions for discovered nodes.
+
+In **Manage Nodes → Existing Nodes**, select a discovered node by name or ID. Choose a destination BLOS group, then use **Assign to group** or **Move to group**. **Activate BLOS** and **Deactivate BLOS** change the layer state separately. In Mock API mode, these changes refresh Table, Discovery Channel, Topology, and Display. The panel also shows the current Native-LOS state.
+
+Each Native-LOS network can have one BLOS bridge in the mock model. If joining or moving would add a second bridge, the node joins with BLOS turned off and the UI identifies the existing bridge. Direct activation is blocked while the other bridge is active. To switch bridges, deactivate BLOS on the existing bridge or have it leave its BLOS group, then activate the replacement.
+
+In **Configured Topology Nodes**, the **Configured node** list shows Mission App IDs and group names across all groups. Select a node to load its role, IDs, and layer states. **Update Node** saves changes to the selected record. **Remove Selected Node** asks for confirmation before deleting it and its modeled links. Choose **New node** to add a configured node. Mission App and Native-LOS IDs accept whole numbers from 1 to 300. **None (just add)** creates no link. A modeled BLOS link requires two BLOS-active nodes in the same group.
 
 The Network Topology tab fills the panel. The scroll wheel and the + / − overlay buttons zoom it (0.5× to 4×), and dragging pans it. Right-clicking a node opens a menu to leave its group or assign it to one, with a confirmation.
 
-Connectivity comes from `GET /network/connectivity`, which the backend derives from group membership. The Display globe draws the same links, so both views always agree. Every member of a group is linked to every other member of the same group, in that group's color. Ungrouped nodes have no links, and groups are never linked to each other. Each group with members is drawn as its own cluster (empty groups are not drawn), and ungrouped nodes sit together in an "Unassigned" cluster.
+Table and Topology use the same group and node resources. `GET /network/connectivity` returns BLOS links and explicit Native-LOS links. A Native-LOS link has `layer: "nativeLos"`, `networkId`, `networkName`, and two node IDs. The mock reads these links from `mock-api/network/native-los-links.json` independently of BLOS group membership. In Live API mode, the backend must provide them in the connectivity response.
+
+Topology and Display show BLOS links as dashed lines in their group colors and Native-LOS links as solid light-blue lines. A hybrid node can appear on both networks at once. Selecting it shows the names of the Native-LOS networks it is linked to. The enabled marker still shows configured state. Display draws links when both endpoints have geographic positions.
+
+The mock Florida scenario has two independent Native-LOS networks, each with all of its members within 50 nautical miles of one another. Tampa Bay Relay (N03), St. Petersburg (N04), and Clearwater (N08) each have direct Native-LOS links to the other two. The Tampa Bay relay links its local network to BLOS-only peers near Baton Rouge, Richmond, and Indianapolis. Space Coast Relay (N09) links its Atlantic-side network to BLOS-only peers near Norfolk and Columbus. Table and Discovery Channel show direct Native-LOS peers. Topology draws nodes connected through a hybrid relay inside the same bubble. Selecting a node highlights its connected network and reports how many peers are reachable through the displayed links.
+
+Display opens at a regional overview in Mock API mode. In Node Inventory, **Center on globe** brings an active Native-LOS node to at least 140× zoom. Use **Reset** on the globe to return to the overview.
+
+The mock API shows a BLOS link between every pair of BLOS-active joined members in each group. In **Discovery Channel**, choose **Leave**, confirm, then select a destination and choose **Join Group**. Both the topology and Display refresh after each membership change. Native-LOS links follow their separate network data.
+
+Use **Activate BLOS** or **Deactivate BLOS** in the Ownship Node row in Mock API mode. BLOS and Display refresh after the change. Nodes with both layers active have a double outline in Network Topology and on the globe. Live ownship control requires a backend integration.

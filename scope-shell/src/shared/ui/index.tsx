@@ -11,6 +11,15 @@ export function StatusTag({ level, children }: { level: StatusLevel; children?: 
   );
 }
 
+export function LayerBadge({ active }: { active?: boolean }) {
+  if (active === undefined) return <span className="muted" title="Unavailable">—</span>;
+  return <span className={active ? 'layer-badge active' : 'layer-badge'}>{active ? 'Active' : 'Inactive'}</span>;
+}
+
+export function ConnectionLegend() {
+  return <span className="overlay-hint connection-legend"><span>BLOS</span><span className="native-los-key">Native-LOS</span></span>;
+}
+
 export interface TabItem<T extends string> {
   id: T;
   label: string;

@@ -1,17 +1,19 @@
 /**
- * Full-panel network topology. Each group is drawn as its own cluster, and
- * ungrouped nodes sit together in an "Unassigned" cluster. The caller decides
- * which links exist (BLOS passes links only between members of the same group).
+ * Full-panel network topology. Each set of connected nodes shares a bubble
+ * across BLOS and Native-LOS links.
  *
  * Mouse: scroll wheel zooms around the pointer, drag pans, click selects a node,
  * right-click reports the node through onNodeContextMenu.
  * Overlay buttons zoom in, zoom out and reset.
  */
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import './TopologyView.css';
 
 export interface TopologyNode {
   id: string;
+  displayId?: string;
+  nativeLosActive: boolean;
+  hybrid: boolean;
   label: string;
   /** Core fill: the node's status color. */
   color: string;
@@ -30,13 +32,15 @@ export interface TopologyLink {
   from: string;
   to: string;
   color: string;
-  dashed?: boolean;
+  nativeLos: boolean;
+  title: string;
 }
 
 interface Props {
   nodes: TopologyNode[];
   groups: TopologyGroup[];
   links: TopologyLink[];
+  components: readonly ReadonlySet<string>[];
   selectedId: string | null;
   camera: TopologyCamera;
   setCamera: Dispatch<SetStateAction<TopologyCamera>>;
@@ -53,6 +57,7 @@ export const DEFAULT_TOPOLOGY_CAMERA: TopologyCamera = { k: 1, x: 0, y: 0 };
 const clampK = (k: number) => Math.max(MIN_K, Math.min(MAX_K, k));
 
 const UNASSIGNED_COLOR = 'var(--muted)';
+const nodeLabel = (node: TopologyNode) => node.nativeLosActive ? `${node.label} · Native-LOS` : node.label;
 
 // Spacing, in canvas units. Node core r=13, ring r=36, selection ring r=46,
 // id label at +64 and name label at +84 below each node.
@@ -67,7 +72,7 @@ const MIN_HEIGHT = 700;
 
 interface Cluster {
   key: string;
-  label: string;
+  labels: string[];
   color: string;
   grouped: boolean;
   ids: string[];
@@ -87,31 +92,42 @@ function ringRadius(count: number, spacing: number) {
 }
 
 /**
- * Lays out one cluster per group (plus "Unassigned") in a grid. Each ring is
+ * Lays out one cluster per connected component, plus a separate area for
+ * nodes with no links. Each ring is
  * sized from its member count and label widths, each grid column and row is
  * sized from the clusters in it, and the canvas grows to fit.
  */
-function layout(nodes: TopologyNode[], groups: TopologyGroup[]) {
+function layout(nodes: TopologyNode[], links: TopologyLink[], components: readonly ReadonlySet<string>[]) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const known = new Set(groups.map((g) => g.id));
-  const raw = groups
-    .map((g) => ({ key: g.id, label: g.name, color: g.color, grouped: true, ids: nodes.filter((n) => n.groupId === g.id).map((n) => n.id) }))
-    .filter((c) => c.ids.length > 0);
-  const unassigned = nodes.filter((n) => !n.groupId || !known.has(n.groupId)).map((n) => n.id);
-  if (unassigned.length) raw.push({ key: 'unassigned', label: 'Unassigned', color: UNASSIGNED_COLOR, grouped: false, ids: unassigned });
+  const raw = components.filter((component) => component.size > 1).map((component) => {
+    const ids = [...component];
+    const componentLinks = links.filter((link) => component.has(link.from) && component.has(link.to));
+    const ordered = [...componentLinks].sort((a, b) => Number(a.nativeLos) - Number(b.nativeLos));
+    return {
+      key: ids[0], ids, labels: [...new Set(ordered.map((link) => link.title))],
+      color: ordered[0]?.color ?? UNASSIGNED_COLOR, grouped: true,
+    };
+  });
+  const isolated = components.filter((component) => component.size === 1).flatMap((component) => [...component]);
+  if (isolated.length) raw.push({ key: 'unlinked', labels: ['No reported links'], color: UNASSIGNED_COLOR, grouped: false, ids: isolated });
 
   const sized = raw.map((c) => {
-    const longest = Math.max(0, ...c.ids.map((id) => byId.get(id)?.label.length ?? 0));
+    const longest = Math.max(0, ...c.ids.map((id) => {
+      const node = byId.get(id);
+      return node ? nodeLabel(node).length : 0;
+    }));
     const spacing = Math.max(MIN_NODE_SPACING, longest * CHAR_WIDTH + 70);
     const radius = ringRadius(c.ids.length, spacing);
-    return { ...c, radius, outer: radius + CLUSTER_PADDING };
+    const titleWidth = Math.max(0, ...c.labels.map((label) => label.length * 12));
+    const titleSpace = Math.max(TITLE_SPACE, c.labels.length * 22 + 16);
+    return { ...c, radius, titleSpace, outer: Math.max(radius + CLUSTER_PADDING, titleWidth / 2 + 10) };
   });
 
   const count = sized.length;
   const cols = Math.max(1, Math.min(count, Math.round(Math.sqrt(count * 1.5))));
   const rows = Math.max(1, Math.ceil(count / cols));
   const colWidth = Array.from({ length: cols }, (_, c) => Math.max(0, ...sized.filter((_, i) => i % cols === c).map((x) => x.outer * 2)));
-  const rowHeight = Array.from({ length: rows }, (_, r) => Math.max(0, ...sized.filter((_, i) => Math.floor(i / cols) === r).map((x) => x.outer * 2 + TITLE_SPACE)));
+  const rowHeight = Array.from({ length: rows }, (_, r) => Math.max(0, ...sized.filter((_, i) => Math.floor(i / cols) === r).map((x) => x.outer * 2 + x.titleSpace)));
 
   const contentW = colWidth.reduce((a, b) => a + b, 0) + CLUSTER_GAP * (cols - 1);
   const contentH = rowHeight.reduce((a, b) => a + b, 0) + CLUSTER_GAP * (rows - 1);
@@ -128,7 +144,7 @@ function layout(nodes: TopologyNode[], groups: TopologyGroup[]) {
     const cellX = left + colWidth.slice(0, col).reduce((a, b) => a + b, 0) + CLUSTER_GAP * col;
     const cellY = top + rowHeight.slice(0, row).reduce((a, b) => a + b, 0) + CLUSTER_GAP * row;
     const x = cellX + colWidth[col] / 2;
-    const y = cellY + TITLE_SPACE + (rowHeight[row] - TITLE_SPACE) / 2;
+    const y = cellY + c.titleSpace + (rowHeight[row] - c.titleSpace) / 2;
     const n = c.ids.length;
     // Two members sit side by side; larger groups start at the top of the ring.
     const start = n === 2 ? Math.PI : -Math.PI / 2;
@@ -142,12 +158,13 @@ function layout(nodes: TopologyNode[], groups: TopologyGroup[]) {
   return { positions, clusters, width, height };
 }
 
-export function TopologyView({ nodes, groups, links, selectedId, camera, setCamera, onSelect, onNodeContextMenu }: Props) {
+export function TopologyView({ nodes, groups, links, components, selectedId, camera, setCamera, onSelect, onNodeContextMenu }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; camera: TopologyCamera; moved: boolean; pointerId: number; scale: number } | null>(null);
   const lastDragEnd = useRef(0);
-  const { positions, clusters, width, height } = layout(nodes, groups);
+  const { positions, clusters, width, height } = useMemo(() => layout(nodes, links, components), [nodes, links, components]);
+  const selectedComponent = selectedId ? components.find((component) => component.has(selectedId)) : undefined;
   const size = useRef({ width, height });
   size.current = { width, height };
 
@@ -230,23 +247,26 @@ export function TopologyView({ nodes, groups, links, selectedId, camera, setCame
       >
         <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.k})`}>
           {clusters.map((c) => (
-            <g key={c.key} className="topology-cluster">
+            <g key={c.key} className="topology-cluster" data-node-count={c.ids.length}>
               <circle cx={c.x} cy={c.y} r={c.outer} fill={c.color} fillOpacity={c.grouped ? 0.06 : 0.03}
                 stroke={c.color} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray={c.grouped ? undefined : '8 6'} vectorEffect="non-scaling-stroke" />
-              <text x={c.x} y={c.y - c.outer - 16} textAnchor="middle" className="topology-cluster-label" fill={c.color}>
-                {c.label} · {c.ids.length}
-              </text>
+              {c.labels.map((label, index) => (
+                <text key={label} x={c.x} y={c.y - c.outer - 16 - (c.labels.length - index - 1) * 22}
+                  textAnchor="middle" className="topology-cluster-label" fill={c.color}>{label}</text>
+              ))}
             </g>
           ))}
-          {links.map((link) => {
+          {[...links].sort((a, b) => Number(a.nativeLos) - Number(b.nativeLos)).map((link) => {
             const a = positions.get(link.from);
             const b = positions.get(link.to);
             if (!a || !b) return null;
             const hot = link.from === selectedId || link.to === selectedId;
             return (
-              <line key={link.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={link.color}
-                strokeWidth={hot ? 5 : 2.5} strokeOpacity={selectedId && !hot ? 0.3 : 0.75}
-                strokeDasharray={link.dashed ? '10 8' : undefined} vectorEffect="non-scaling-stroke" />
+              <line key={link.id} data-layer={link.nativeLos ? 'native-los' : 'blos'} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={link.color}
+                strokeWidth={link.nativeLos ? (hot ? 3 : 2) : (hot ? 6 : 3.5)} strokeOpacity={selectedComponent && !selectedComponent.has(link.from) ? 0.3 : 0.85}
+                strokeDasharray={link.nativeLos ? undefined : '10 8'} vectorEffect="non-scaling-stroke">
+                <title>{link.title}</title>
+              </line>
             );
           })}
           {nodes.map((node) => {
@@ -259,12 +279,13 @@ export function TopologyView({ nodes, groups, links, selectedId, camera, setCame
                 onClick={() => select(node.id)}
                 onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onNodeContextMenu?.(node.id, e.clientX, e.clientY); }}
               >
-                <title>{`${node.id} · ${node.label}`}</title>
-                {selected && <circle cx={p.x} cy={p.y} r={46} fill="none" stroke="var(--text)" strokeWidth={3} />}
+                <title>{`${node.displayId ?? node.id} · ${node.label}${node.hybrid ? ' · Hybrid: BLOS and Native-LOS active' : node.nativeLosActive ? ' · Native-LOS active' : ''}`}</title>
+                {selected && <circle cx={p.x} cy={p.y} r={node.hybrid ? 50 : 46} fill="none" stroke="var(--text)" strokeWidth={3} />}
+                {node.hybrid && <circle className="topology-hybrid-ring" cx={p.x} cy={p.y} r={44} fill="none" stroke="var(--accent)" strokeWidth={3} />}
                 <circle cx={p.x} cy={p.y} r={36} fill="var(--topology-edge)" stroke={ringColor(node)} strokeWidth={5} strokeDasharray={node.groupId ? undefined : '7 5'} />
                 <circle cx={p.x} cy={p.y} r={13} fill={node.color} />
-                <text x={p.x} y={p.labelsAbove ? p.y - 76 : p.y + 64} textAnchor="middle" className="topology-label">{node.id}</text>
-                <text x={p.x} y={p.labelsAbove ? p.y - 56 : p.y + 84} textAnchor="middle" className="topology-sublabel">{node.label}</text>
+                <text x={p.x} y={p.labelsAbove ? p.y - 76 : p.y + 64} textAnchor="middle" className="topology-label">{node.displayId ?? node.id}</text>
+                <text x={p.x} y={p.labelsAbove ? p.y - 56 : p.y + 84} textAnchor="middle" className="topology-sublabel">{nodeLabel(node)}</text>
               </g>
             );
           })}

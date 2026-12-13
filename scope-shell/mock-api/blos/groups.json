@@ -2,33 +2,33 @@
   {
     "id": "G01",
     "name": "Group 01",
-    "members": []
+    "members": [],
+    "managedNodes": [],
+    "links": []
   },
   {
     "id": "G02",
-    "name": "Group 02",
+    "name": "Tampa Bay BLOS",
     "members": [
       "N03",
-      "N04",
-      "N02"
+      "N02",
+      "N07",
+      "N04"
     ]
   },
   {
     "id": "G05",
     "name": "Group 05",
-    "members": [
-      "N08",
-      "N07",
-      "N05",
-      "N06"
-    ]
+    "members": []
   },
   {
     "id": "G06",
     "name": "ME_Battlegroup",
     "members": [
       "N09",
-      "N10"
+      "N10",
+      "N01",
+      "N05"
     ]
   }
 ]

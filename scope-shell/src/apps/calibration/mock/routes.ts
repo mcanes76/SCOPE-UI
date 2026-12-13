@@ -5,6 +5,7 @@
  * alignmentState stands in for what the sensor hardware reports. Applying an
  * alignment sets it to "aligned". To simulate drift, set a sensor's
  * alignmentState to "out-of-alignment" in sensors.json.
+ * Set connected to false to simulate an offline sensor.
  */
 import { ApiError } from '../../../api/errors';
 import type { MockDb, MockRoute } from '../../../api/mock/types';
@@ -16,6 +17,7 @@ async function withSensor(db: MockDb, id: string, change: (sensor: Sensor) => vo
   const sensors = await db.read<Sensor[]>(SENSORS);
   const sensor = sensors.find((s) => s.id === id);
   if (!sensor) throw new ApiError(404, `Sensor ${id} does not exist.`);
+  if (sensor.connected === false) throw new ApiError(409, `${sensor.name} is offline and not connected.`);
   change(sensor);
   await db.write(SENSORS, sensors);
   return sensor;
@@ -38,8 +40,13 @@ export const routes: MockRoute[] = [
       if (problem) throw new ApiError(400, problem);
       s.values = Object.fromEntries(AXES.map((a) => [a, Number(values[a])])) as Alignment;
       s.revision++;
-      // Applying a calibration brings the sensor back into alignment.
+      // The simulation treats a successful alignment as removal of the measured offsets.
       s.alignmentState = 'aligned';
+      if (s.measurements) {
+        for (const axis of ['deltaXM', 'deltaYM', 'deltaZM'] as const) {
+          if (s.measurements[axis] !== undefined) s.measurements[axis] = 0;
+        }
+      }
     }),
   },
   {

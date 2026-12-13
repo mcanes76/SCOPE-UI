@@ -22,6 +22,8 @@ export const alignmentLevel = (state: AlignmentState): StatusLevel => (state ===
 export interface Sensor {
   id: string;
   name: string;
+  /** Older sensor records omit this field and are treated as connected. */
+  connected?: boolean;
   /** Increments on every applied change. Sent back on update to detect conflicts. */
   revision: number;
   /** ISO timestamp of the last read, or null. */
@@ -32,6 +34,15 @@ export interface Sensor {
   defaults: Alignment;
   /** Allowed magnitude per axis, degrees (value must be within ±limit). */
   limits: Alignment;
+  measurements?: Partial<{
+    rangeNm: number;
+    bearingDeg: number;
+    elevationDeg: number;
+    deltaXM: number;
+    deltaYM: number;
+    deltaZM: number;
+    singleSensorTrack: string | number;
+  }>;
 }
 
 const sensors = createResource((signal) => api.get<Sensor[]>('/calibration/sensors', signal));

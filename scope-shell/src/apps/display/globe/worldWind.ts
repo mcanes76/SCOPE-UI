@@ -133,7 +133,7 @@ export function loadWorldWind(frame: HTMLIFrameElement, signal: AbortSignal): Pr
 }
 
 const MIN_ZOOM = 0.8;
-const MAX_ZOOM = 28;
+const MAX_ZOOM = 320;
 const DETAIL_MIN_ZOOM = 2;
 const STATE_BORDERS_MIN_ZOOM = 3.5;
 const clampLat = (lat: number) => Math.max(-85, Math.min(85, lat));
@@ -222,29 +222,51 @@ export function createWorldWindGlobe(
   });
   new sdk.TapRecognizer(world, pick);
 
-  function markerTexture(color: string, selected: boolean) {
-    const key = `${color}:${selected}`;
+  function markerTexture({ color, nativeLosActive = false, hybrid = false }: GlobeMarker, selected: boolean) {
+    const key = `${color}:${selected}:${nativeLosActive}:${hybrid}`;
     const cached = textures.get(key);
     if (cached) return cached;
 
     const image = canvas.ownerDocument.createElement('canvas');
-    image.width = image.height = 24;
+    const center = hybrid ? 16 : 12;
+    image.width = image.height = center * 2;
     const ctx = image.getContext('2d');
     if (!ctx) throw new Error('The browser could not draw globe markers.');
     if (selected) {
       ctx.beginPath();
-      ctx.arc(12, 12, 10, 0, Math.PI * 2);
+      ctx.arc(center, center, hybrid ? 14 : 10, 0, Math.PI * 2);
       ctx.strokeStyle = '#e5e7eb';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    if (hybrid) {
+      ctx.strokeStyle = '#7DD3FC';
+      ctx.lineWidth = 1.5;
+      for (const radius of [8.5, 11.5]) {
+        ctx.beginPath();
+        ctx.arc(center, center, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
     ctx.beginPath();
-    ctx.arc(12, 12, 6, 0, Math.PI * 2);
+    ctx.arc(center, center, 6, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
     ctx.strokeStyle = '#020617';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+
+    if (nativeLosActive) {
+      ctx.beginPath();
+      ctx.moveTo(center + 7, 1);
+      ctx.lineTo(center + 11, 5);
+      ctx.lineTo(center + 7, 9);
+      ctx.lineTo(center + 3, 5);
+      ctx.closePath();
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fill();
+      ctx.stroke();
+    }
 
     const texture = new sdk.ImageSource(image);
     textures.set(key, texture);
@@ -256,12 +278,13 @@ export function createWorldWindGlobe(
     nodes.removeAllRenderables();
     for (const marker of markers) {
       const attributes = new sdk.PlacemarkAttributes(null);
-      attributes.imageSource = markerTexture(marker.color, marker.id === selectedId);
+      attributes.imageSource = markerTexture(marker, marker.id === selectedId);
       attributes.imageOffset = new sdk.Offset(sdk.OFFSET_FRACTION, 0.5, sdk.OFFSET_FRACTION, 0.5);
       attributes.labelAttributes.offset = new sdk.Offset(sdk.OFFSET_PIXELS, -12, sdk.OFFSET_PIXELS, 5);
       const placemark = new sdk.Placemark(new sdk.Position(marker.lat, marker.lon, 0), false, attributes);
       placemark.altitudeMode = sdk.CLAMP_TO_GROUND;
-      placemark.label = showLabels ? marker.id : '';
+      const label = marker.nativeLosActive ? `${marker.id} · Native-LOS` : marker.id;
+      placemark.label = showLabels ? label : '';
       nodes.addRenderable(placemark);
       ids.set(placemark, marker.id);
     }
@@ -270,12 +293,12 @@ export function createWorldWindGlobe(
 
   function setArcs(arcs: GlobeArc[]) {
     links.removeAllRenderables();
-    for (const arc of arcs) {
+    for (const arc of [...arcs].sort((a, b) => Number(Boolean(a.nativeLos)) - Number(Boolean(b.nativeLos)))) {
       const from = new sdk.Location(arc.from.lat, arc.from.lon);
       const to = new sdk.Location(arc.to.lat, arc.to.lon);
       const attributes = new sdk.ShapeAttributes(null);
       attributes.outlineColor = sdk.Color.colorFromHex(`${arc.color.replace(/^#/, '')}e6`);
-      attributes.outlineWidth = 2;
+      attributes.outlineWidth = arc.nativeLos ? 2 : 4;
 
       function addLine(start: Position, end: Position) {
         const line = new sdk.SurfacePolyline([start, end], attributes);
@@ -283,7 +306,7 @@ export function createWorldWindGlobe(
         links.addRenderable(line);
       }
 
-      if (arc.dashed) {
+      if (!arc.nativeLos) {
         const pointAt = (amount: number) => sdk.Location.interpolateGreatCircle(amount, from, to, new sdk.Location(0, 0));
         for (let segment = 0; segment < 12; segment++) {
           addLine(pointAt(segment / 12), pointAt((segment + 0.6) / 12));

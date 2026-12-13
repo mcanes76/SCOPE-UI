@@ -1,0 +1,6 @@
+[
+  { "id": "native-west:N03-N04", "layer": "nativeLos", "networkId": "native-west", "networkName": "Tampa Bay Native-LOS", "from": "N03", "to": "N04" },
+  { "id": "native-west:N04-N08", "layer": "nativeLos", "networkId": "native-west", "networkName": "Tampa Bay Native-LOS", "from": "N04", "to": "N08" },
+  { "id": "native-west:N03-N08", "layer": "nativeLos", "networkId": "native-west", "networkName": "Tampa Bay Native-LOS", "from": "N03", "to": "N08" },
+  { "id": "native-east:N09-N06", "layer": "nativeLos", "networkId": "native-east", "networkName": "Space Coast Native-LOS", "from": "N09", "to": "N06" }
+]
