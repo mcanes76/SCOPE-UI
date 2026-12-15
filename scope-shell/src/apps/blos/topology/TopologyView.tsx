@@ -10,6 +10,7 @@ import { IconButton } from '../../../shared/ui/Tooltip';
  */
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { nextIndex } from '../../../shared/ui/navigation';
+import { DEFAULT_TOPOLOGY_CAMERA, type TopologyCamera } from './camera';
 import './TopologyView.css';
 
 export interface TopologyNode {
@@ -54,11 +55,8 @@ interface Props {
   onNodeContextMenu?: (id: string, clientX: number, clientY: number) => void;
 }
 
-export interface TopologyCamera { k: number; x: number; y: number }
-
 const MIN_K = 0.5;
 const MAX_K = 4;
-export const DEFAULT_TOPOLOGY_CAMERA: TopologyCamera = { k: 1, x: 0, y: 0 };
 const clampK = (k: number) => Math.max(MIN_K, Math.min(MAX_K, k));
 
 const UNASSIGNED_COLOR = 'var(--muted)';
@@ -172,6 +170,7 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
   const drag = useRef<{ x: number; y: number; camera: TopologyCamera; moved: boolean; pointerId: number; scale: number } | null>(null);
   const lastDragEnd = useRef(-Infinity);
   const { positions, clusters, width, height } = useMemo(() => layout(nodes, links, components), [nodes, links, components]);
+  const drawingOrder = useMemo(() => [...links].sort((a, b) => Number(a.nativeLos) - Number(b.nativeLos)), [links]);
   const selectedComponent = selectedId ? components.find((component) => component.has(selectedId)) : undefined;
   const size = useRef({ width, height });
   size.current = { width, height };
@@ -276,7 +275,7 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
               ))}
             </g>
           ))}
-          {[...links].sort((a, b) => Number(a.nativeLos) - Number(b.nativeLos)).map((link) => {
+          {drawingOrder.map((link) => {
             const a = positions.get(link.from);
             const b = positions.get(link.to);
             if (!a || !b) return null;

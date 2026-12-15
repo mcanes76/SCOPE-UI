@@ -151,7 +151,7 @@
   <div class="regions" aria-label="Shell region diagram">
     <div class="hdr"><strong>Header · 63px</strong>SCOPE brand, "Command Deck / current application", system connection, attention summary</div>
     <div class="nav"><strong>App navigation</strong>225px docked<br>56px rail<br><br>Scrollable flat list. Status dot per app.</div>
-    <div class="host"><strong>Workspace</strong>Current application title and status, then the application host.<div class="app">Active application<br>(enabled apps stay mounted)</div></div>
+    <div class="host"><strong>Workspace</strong>Current application title and status, then the application host.<div class="app">Active application<br>(opened views stay mounted)</div></div>
     <div class="stat"><strong>Status pane</strong>250px docked<br>48px rail<br><br>Connection, app inventory, active app status, recent activity.</div>
   </div>
   <div class="table-wrap"><table>
@@ -216,9 +216,9 @@
   <h3>Lifecycle</h3>
   <ul>
     <li>The route <code>/apps/:appId</code> selects the active application. An unknown ID shows a message with a link to the first enabled app. A disabled app URL and the root URL redirect to the first enabled app. If the registry is empty, the shell shows an empty workspace.</li>
-    <li>Every enabled app starts when SCOPE loads or when the app is enabled. The host uses <code>React.lazy</code> with <code>manifest.load</code>. Only the active app is visible.</li>
+    <li>Every enabled app reports health at startup. For an inactive app with <code>manifest.loadMonitor</code>, the host loads a background component that shares the view's data and status hook. On first visit or return from a pop-out, <code>React.lazy</code> loads the full view through <code>manifest.load</code>. Apps without a monitor load their full view immediately.</li>
     <li>Enabled apps publish status in the background. For example, an out-of-alignment sensor updates the nav dot, header, inventory ring and status pane even before anyone opens Sensor Alignment.</li>
-    <li>Inactive apps stay mounted and hidden. Tabs, camera positions, selections and drafts survive navigation and registry reordering. Disabling an app unmounts it, clears its status, and cancels its open confirmation. Enabling it again mounts a fresh instance.</li>
+    <li>After first use, inactive views stay mounted and hidden. Tabs, camera positions, selections and drafts survive navigation and registry reordering. Disabling an app unmounts it, clears its status, and cancels its open confirmation. Enabling it again mounts a fresh instance.</li>
     <li>Pop out transfers view state and edits to one standalone window. The shell hosts a detached placeholder and publishes the app's forwarded status until the app returns.</li>
     <li>Each app runs inside its own error boundary and Suspense fallback, so a failing app does not take down the shell. A crashed app shows "&lt;name&gt; stopped working" with a <strong>Reload application</strong> button, and in the dev server it retries after every hot update (<code>shell/ErrorBoundary.tsx</code>).</li>
     <li>Until an app calls <code>setStatus</code> it is shown as Initializing.</li>
@@ -624,10 +624,10 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <p>WorldWind uses click and tap recognizers to pick node placemarks. The BLOS topology captures the pointer after it moves more than 3px and ignores the click that ends a drag.</p>
   <h3>Tabs</h3>
   <p>Use <code>useTabs(value)</code> from <code>src/shared/ui</code> and spread its result into <code>Tabs</code> and each <code>TabPanel</code>. Supply a label for the tab list and a panel name matching each item ID. Left, Right, Home and End move both selection and focus.</p>
-  <p>Keep every tab's panel mounted and hide inactive ones with the <code>hidden</code> attribute. That preserves scroll position, camera and form state when switching tabs, the same way the shell preserves whole apps.</p>
+  <p>Keep panel containers mounted and hide inactive panels with <code>hidden</code>. Discovery Channel and Node Inventory mount their contents on first use. BLOS loads Network Topology separately, releases the diagram when leaving the tab and retains the camera in the parent view.</p>
 
   <h2 id="d-mounted">Apps stay mounted</h2>
-  <div class="callout warn"><strong>Hidden apps keep running.</strong> Enabled apps stay mounted when inactive. Data polling and status reporting can continue while another app is on screen.</div>
+  <div class="callout warn"><strong>Hidden apps keep running.</strong> An unvisited app can run a monitor. Once opened, its view stays mounted during navigation. Data polling and status reporting can continue while another app is on screen.</div>
   <ul>
     <li>Pause expensive rendering while hidden. Display observes the globe container and stops scheduling frames when either dimension is zero.</li>
     <li>Use the resource's polling interval for periodic reads. One timer serves all subscribers and stops when the last subscriber leaves.</li>

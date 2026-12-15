@@ -1,23 +1,22 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { API_MODE } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
+import DiscoveryPanel from './DiscoveryPanel';
+import { useVisited } from '../../shared/useVisited';
 import { useAppView } from '../../shared/appView';
-import { nativeLosNetworkNames, NATIVE_LOS_LINK_COLOR, useConnectivity } from '../../shared/api/network';
-import { isHybridNode, useNodes, useSetNodeBlos } from '../../shared/api/nodes';
-import { groupColor } from '../../shared/groupColors';
-import { statusTone } from '../../shared/status';
-import { Button, DataTable, ConnectionLegend, ContextMenu, ContextMenuItem, ContextMenuLabel, ContextMenuNote, LayerBadge, QueryGate, StatusTag, Tabs, TabPanel, useTabs } from '../../shared/ui';
-import { useAddTopologyNode, useCreateGroup, useDeleteGroup, useGroups, useJoinGroup, useLeaveGroup, useRemoveTopologyNode, useRenameGroup, useSetNodeGroup, useUpdateTopologyNode, type MulticastGroup } from './api';
+import { useSetNodeBlos } from '../../shared/api/nodes';
+import { Button, LoadingState, QueryGate, Tabs, TabPanel, useTabs } from '../../shared/ui';
+import { useAddTopologyNode, useCreateGroup, useDeleteGroup, useJoinGroup, useLeaveGroup, useRemoveTopologyNode, useRenameGroup, useSetNodeGroup, useUpdateTopologyNode, type MulticastGroup } from './api';
 import { ExistingNodeControls, type ExistingNodeSelection } from './ExistingNodeControls';
 import { initialNodeDraft, ManageNodes, type NodeDraft } from './ManageNodes';
 import { NodeTable } from './NodeTable';
-import { nativeLosNetworks, nativeLosPeerLabels, nodesInGroup, topologyComponents } from './topologyNodes';
-import { DEFAULT_TOPOLOGY_CAMERA, TopologyView, type TopologyCamera, type TopologyGroup, type TopologyLink, type TopologyNode } from './topology/TopologyView';
+import { indexNativeLos, nodesInGroup } from './topologyNodes';
+import { DEFAULT_TOPOLOGY_CAMERA, type TopologyCamera } from './topology/camera';
+import { useBlosData } from './health';
 import './blos.css';
 
 type Tab = 'groups' | 'discovery' | 'topology' | 'manage';
-const diagramGroupColor = (index: number) => `color-mix(in srgb, ${groupColor(index)} var(--diagram-color-strength), var(--text))`;
 interface BlosView {
   tab: Tab;
   selectedGroupId: string | null;
@@ -34,10 +33,8 @@ interface BlosView {
 
 export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   const initial = viewTransfer?.initialState as BlosView | undefined;
-  const nodes = useNodes();
+  const { nodes, groups, connectivity, membership, unassigned } = useBlosData(shell);
   const setNodeBlos = useSetNodeBlos();
-  const groups = useGroups();
-  const connectivity = useConnectivity();
   const createGroup = useCreateGroup();
   const joinGroup = useJoinGroup();
   const leaveGroup = useLeaveGroup();
@@ -50,6 +47,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
 
   const [tab, setTab] = useState<Tab>(initial?.tab ?? 'groups');
   const tabs = useTabs(tab);
+  const discoveryVisited = useVisited(tab === 'discovery');
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(initial?.selectedGroupId ?? null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initial?.selectedNodeId ?? null);
   const [newName, setNewName] = useState(initial?.newName ?? '');
@@ -59,60 +57,27 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   const [assignTo, setAssignTo] = useState<Record<string, string>>(initial?.assignTo ?? {});
   // Group being renamed on the Table tab, with the name being typed.
   const [renaming, setRenaming] = useState<BlosView['renaming']>(initial?.renaming ?? null);
-  const [topologyCamera, setTopologyCamera] = useState(initial?.topologyCamera ?? DEFAULT_TOPOLOGY_CAMERA);
+  const topologyCamera = useRef(initial?.topologyCamera ?? DEFAULT_TOPOLOGY_CAMERA);
+  const [TopologyPanel] = useState(() => lazy(() => import('./topology/TopologyPanel')));
   const [topologyGroupId, setTopologyGroupId] = useState(initial?.topologyGroupId ?? null);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>(initial?.collapsedGroups ?? []);
   const [nodeDraft, setNodeDraft] = useState(initial?.nodeDraft ?? initialNodeDraft);
   const [existingNodeSelection, setExistingNodeSelection] = useState(initial?.existingNodeSelection ?? { nodeId: '', groupId: '' });
   const [nodeMessage, setNodeMessage] = useState('');
   const nodeWritePending = addNode.isPending || updateNode.isPending || removeNode.isPending;
-  // Right-click menu on the Network Topology tab.
-  const [menu, setMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
-  const closeMenu = useCallback(() => setMenu(null), []);
-  const dismissTopologyNode = useCallback(() => {
-    setSelectedNodeId(null);
-    closeMenu();
-  }, [closeMenu]);
-
   useAppView(viewTransfer, () => ({
-    state: { tab, selectedGroupId, selectedNodeId, newName, assignTo, renaming, topologyCamera, topologyGroupId, collapsedGroups, nodeDraft, existingNodeSelection } satisfies BlosView,
+    state: { tab, selectedGroupId, selectedNodeId, newName, assignTo, renaming, topologyCamera: topologyCamera.current, topologyGroupId, collapsedGroups, nodeDraft, existingNodeSelection } satisfies BlosView,
     busy: createGroup.isPending || joinGroup.isPending || leaveGroup.isPending || renameGroup.isPending || deleteGroup.isPending || nodeWritePending || setNodeBlos.isPending || setNodeGroup.isPending,
   }));
 
   const groupList = groups.data ?? [];
   const nodeList = nodes.data ?? [];
-  const nativeNetworksById = useMemo(() => nativeLosNetworks(connectivity.data?.links ?? []), [connectivity.data]);
-  const allNodes = [...nodeList, ...groupList.flatMap((group) => group.managedNodes ?? [])];
+  const nativeLos = useMemo(() => indexNativeLos(connectivity.data?.links ?? [],
+    [...nodeList, ...groupList.flatMap(group => group.managedNodes ?? [])]), [nodeList, groupList, connectivity.data]);
+  const rowsByGroup = useMemo(() => new Map(groupList.map(group =>
+    [group.id, nodesInGroup(group, nodeList)])), [nodeList, groupList]);
   const ownship = nodeList.find((node) => node.ownship);
   const selectedGroup = groupList.find((g) => g.id === selectedGroupId) ?? groupList[0] ?? null;
-  const groupOf = (nodeId: string) => groupList.find((g) => g.members.includes(nodeId));
-  const colorOf = (group: MulticastGroup) => diagramGroupColor(groupList.indexOf(group));
-  // Any node that is not in a group can be assigned.
-  const eligible = nodeList.filter((n) => !groupOf(n.id));
-
-  useEffect(() => {
-    if (nodes.isError || groups.isError || connectivity.isError) {
-      shell.setStatus({ level: 'unavailable', summary: 'Could not load BLOS data' });
-      return;
-    }
-    if (!nodes.data || !groups.data || !connectivity.data) {
-      shell.setStatus({ level: 'initializing', summary: 'Waiting for application data' });
-      return;
-    }
-    const attention = nodes.data.filter((n) => n.status !== 'ready').length;
-    shell.setStatus({
-      dataUpdatedAt: Math.max(nodes.updatedAt ?? 0, groups.updatedAt ?? 0, connectivity.updatedAt ?? 0),
-      level: attention ? 'warning' : 'ready',
-      summary: `${groups.data.length} groups · ${eligible.length} ungrouped`,
-      details: {
-        Groups: groups.data.length,
-        'Discovered nodes': nodes.data.length,
-        'Configured nodes': groups.data.reduce((total, group) => total + (group.managedNodes?.length ?? 0), 0),
-        Unassigned: eligible.length,
-        'Nodes needing attention': attention,
-      },
-    });
-  }, [shell, nodes.updatedAt, groups.updatedAt, connectivity.updatedAt, nodes.data, groups.data, nodes.isError, groups.isError, connectivity.data, connectivity.isError, eligible.length]);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setError('');
@@ -176,12 +141,6 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
     }, `${nodeId} left ${group.name}.`);
   };
 
-  // Right-click menu actions on the topology. Both ask for confirmation first.
-  const onMenuLeave = (group: MulticastGroup, nodeId: string) => {
-    closeMenu();
-    void onLeaveFromDiscovery(group, nodeId);
-  };
-
   function joinDiscoveredNode(group: MulticastGroup, nodeId: string) {
     void run(async () => {
       const result = await joinGroup.mutateAsync({ groupId: group.id, nodeId });
@@ -190,7 +149,6 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   }
 
   const onMenuAssign = async (group: MulticastGroup, nodeId: string) => {
-    closeMenu();
     const ok = await shell.confirm({ title: 'Assign to group?', message: `Add ${nodeId} to ${group.name}.`, confirmLabel: 'Assign' });
     if (!ok) return;
     joinDiscoveredNode(group, nodeId);
@@ -207,57 +165,9 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
     joinDiscoveredNode(target, nodeId);
   };
 
-  const topologyGroupList = groupList;
-  const topologyGroups = useMemo<TopologyGroup[]>(
-    () => [
-      ...topologyGroupList.map((g, i) => ({ id: g.id, name: g.name, color: diagramGroupColor(i) })),
-      ...nativeNetworksById.map((network) => ({ id: `native-los:${network.id}`, name: network.name, color: NATIVE_LOS_LINK_COLOR })),
-    ],
-    [topologyGroupList, nativeNetworksById],
-  );
-  const topologyNodes = useMemo<TopologyNode[]>(
-    () => [
-      ...nodeList.map((node) => {
-        const blosGroup = topologyGroupList.find((group) => group.members.includes(node.id));
-        const nativeNetworks = nativeNetworksById.filter((network) => network.nodeIds.has(node.id));
-        return {
-          id: node.id, label: node.label, hasActions: true, color: statusTone(node.status), nativeLosActive: node.layers?.nativeLos === true, hybrid: isHybridNode(node),
-          groupId: blosGroup?.id ?? (nativeNetworks.length === 1 ? `native-los:${nativeNetworks[0].id}` : null),
-        };
-      }),
-      ...topologyGroupList.flatMap((group) => (group.managedNodes ?? []).map((node) => ({
-        id: node.id, displayId: String(node.missionAppId), label: node.label, color: 'var(--accent)', groupId: group.id,
-        nativeLosActive: node.layers.nativeLos,
-        hybrid: isHybridNode(node),
-      }))),
-    ],
-    [nodeList, topologyGroupList, nativeNetworksById],
-  );
-  // Links come from GET /network/connectivity, the same data the Display globe draws.
-  const topologyLinks = useMemo<TopologyLink[]>(() => {
-    const index = new Map(topologyGroupList.map((g, n) => [g.id, n]));
-    return (connectivity.data?.links ?? []).map((link) => ({
-      id: link.id, from: link.from, to: link.to,
-      color: link.layer === 'nativeLos' ? NATIVE_LOS_LINK_COLOR : diagramGroupColor(index.get(link.groupId) ?? 0),
-      nativeLos: link.layer === 'nativeLos',
-      title: link.layer === 'nativeLos' ? link.networkName : topologyGroupList[index.get(link.groupId) ?? -1]?.name ?? 'BLOS',
-    }));
-  }, [connectivity.data, topologyGroupList]);
-  const components = useMemo(() => topologyComponents(topologyNodes.map((node) => node.id), topologyLinks), [topologyNodes, topologyLinks]);
-  const selectedInventoryNode = nodeList.find((n) => n.id === selectedNodeId);
-  const selectedNodeGroup = groupList.find((group) => group.members.includes(selectedNodeId ?? '') || group.managedNodes?.some((node) => node.id === selectedNodeId));
-  const selectedNode = selectedInventoryNode ?? selectedNodeGroup?.managedNodes?.find((node) => node.id === selectedNodeId);
-  const focusedGroup = groupList.find((group) => group.id === topologyGroupId);
-  const focusedIds = new Set(topologyNodes.filter((node) => node.groupId === focusedGroup?.id).map((node) => node.id));
-  const visibleComponents = focusedGroup ? components.filter((component) => [...component].some((id) => focusedIds.has(id))) : components;
-  const visibleIds = new Set(visibleComponents.flatMap((component) => [...component]));
-  const visibleLinks = focusedGroup ? topologyLinks.filter((link) => visibleIds.has(link.from) && visibleIds.has(link.to)) : topologyLinks;
-  const selectedComponent = visibleComponents.find((component) => selectedNodeId !== null && component.has(selectedNodeId));
-  const selectedLinks = (connectivity.data?.links ?? []).filter((link) => link.from === selectedNodeId || link.to === selectedNodeId);
-  const nativeNetworks = nativeLosNetworkNames(selectedLinks);
-
-  function selectTopologyNode(id: string) {
+  function selectTopologyNode(id: string | null) {
     setSelectedNodeId(id);
+    if (!id) return;
     const group = groupList.find((entry) => entry.members.includes(id) || entry.managedNodes?.some((node) => node.id === id));
     if (group) selectGroup(group.id);
   }
@@ -270,7 +180,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
     <div className="app-root blos-app">
       <Tabs<Tab> label="BLOS views" {...tabs}
         items={[{ id: 'groups', label: 'Table' }, { id: 'discovery', label: 'Discovery Channel' }, { id: 'topology', label: 'Network Topology' }, { id: 'manage', label: 'Manage Nodes' }]}
-        onChange={(t) => { setTab(t); setError(''); setMembershipNotice(''); closeMenu(); if (t === 'topology') setTopologyGroupId(null); }}
+        onChange={(t) => { setTab(t); setError(''); setMembershipNotice(''); if (t === 'topology') setTopologyGroupId(null); }}
       />
 
       <TabPanel {...tabs} name="groups" className="scroll">
@@ -324,13 +234,12 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                         selectGroup(group.id);
                         setSelectedNodeId(null);
                         setTopologyGroupId(group.id);
-                        setTopologyCamera(DEFAULT_TOPOLOGY_CAMERA);
+                        topologyCamera.current = DEFAULT_TOPOLOGY_CAMERA;
                         setError('');
-                        closeMenu();
                         setTab('topology');
                       }}>View Topology</Button>
                       {ownship && <>
-                        <Button small variant="action" className="group-join" aria-label={`Join ${group.name}`} disabled={Boolean(groupOf(ownship.id)) || joinGroup.isPending}
+                        <Button small variant="action" className="group-join" aria-label={`Join ${group.name}`} disabled={membership.has(ownship.id) || joinGroup.isPending}
                           onClick={() => joinDiscoveredNode(group, ownship.id)}>Join</Button>
                         <Button small variant="action" className="group-leave" aria-label={`Leave ${group.name}`} disabled={!containsOwnship || leaveGroup.isPending}
                           onClick={() => void onLeaveFromDiscovery(group, ownship.id)}>Leave</Button>
@@ -341,7 +250,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                     </div>
                   </header>
                   <div id={`group-panel-${group.id}`} hidden={!expanded}>
-                    <NodeTable label={group.name} nodes={nodesInGroup(group, nodeList)} />
+                    <NodeTable label={group.name} nodes={rowsByGroup.get(group.id) ?? []} />
                   </div>
                 </section>
               );
@@ -349,7 +258,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             {!groupList.length && <p className="note">No network groups. Create a group to get started.</p>}
             <h3>Native-LOS Networks</h3>
             <QueryGate loading={connectivity.isLoading} error={connectivity.error} onRetry={() => connectivity.refetch()}>
-              {nativeNetworksById.map((network) => {
+              {nativeLos.networks.map((network) => {
                 const panelId = `native-los-panel-${network.id}`;
                 const expanded = !collapsedGroups.includes(panelId);
                 return (
@@ -362,13 +271,12 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                       <strong>{network.name}</strong>
                     </header>
                     <div id={panelId} hidden={!expanded}>
-                      <NodeTable label={network.name} nodes={allNodes.filter((node) => network.nodeIds.has(node.id))}
-                        nativeLosPeers={(nodeId) => nativeLosPeerLabels(network.links, nodeId, allNodes)} />
+                      <NodeTable label={network.name} nodes={network.nodes} nativeLosPeers={network.peers} />
                     </div>
                   </section>
                 );
               })}
-              {!nativeNetworksById.length && <p className="note">No Native-LOS networks with reported links.</p>}
+              {!nativeLos.networks.length && <p className="note">No Native-LOS networks with reported links.</p>}
             </QueryGate>
           </div>
         </QueryGate>
@@ -376,62 +284,15 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
 
       <TabPanel {...tabs} name="discovery" className="scroll">
         <QueryGate loading={loading} error={loadError} onRetry={retry}>
-          <div className="app-body">
-            <div className="summary">
-              <strong>{nodeList.length} nodes</strong>
-              <span>{eligible.length} without a BLOS group · {groupList.length} BLOS group{groupList.length === 1 ? '' : 's'}</span>
-            </div>
-            <p className={error ? 'error-text' : 'note'} role="status">{error || membershipNotice}</p>
-            <DataTable label="Discovered nodes" empty="No nodes discovered."
-              columns={['Node', 'BLOS Group', 'Native-LOS Network', 'Availability / action']}>
-              {nodeList.map((n) => {
-                const g = groupOf(n.id);
-                const networks = nativeNetworksById.filter((network) => network.nodeIds.has(n.id));
-                const peers = nativeLosPeerLabels(networks.flatMap((network) => network.links), n.id, allNodes);
-                return (
-                  <tr key={n.id}>
-                    <td><strong>{n.id}</strong><small>{n.label}</small></td>
-                    <td>{g ? g.name : <span className="muted">Unassigned</span>}</td>
-                    <td>
-                      {networks.map((network) => network.name).join(', ') || '—'}
-                      {peers && <small>Direct peers: {peers}</small>}
-                    </td>
-                    <td>
-                      <div className="actions">
-                        <StatusTag level={n.status} />
-                        {g && (
-                          <Button small variant="action" className="group-leave" disabled={leaveGroup.isPending} aria-label={`Leave ${g.name} for ${n.id}`} title={`Remove ${n.id} from ${g.name}`} onClick={() => void onLeaveFromDiscovery(g, n.id)}>
-                            <span aria-hidden="true">−</span>
-                            Leave {g.name}
-                          </Button>
-                        )}
-                        {!g && groupList.length > 0 && (
-                          <span className="assign">
-                            <select
-                              aria-label={`BLOS group for ${n.id}`}
-                              value={targetFor(n.id)?.id ?? ''}
-                              onChange={(e) => setAssignTo((a) => ({ ...a, [n.id]: e.target.value }))}
-                              disabled={joinGroup.isPending || leaveGroup.isPending}
-                            >
-                              <option value="" disabled>Choose a BLOS group</option>
-                              {groupList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                            </select>
-                            <Button small variant="action" className="group-join" disabled={!targetFor(n.id) || joinGroup.isPending || leaveGroup.isPending} aria-label={`Join group for ${n.id}`} onClick={() => onAssign(n.id)}>
-                              <span aria-hidden="true">+</span>
-                              Join Group
-                            </Button>
-                          </span>
-                        )}
-                        {!g && groupList.length === 0 && (
-                          <span className="muted small-text">Create a group to assign this node</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </DataTable>
-          </div>
+          {discoveryVisited && (
+            <DiscoveryPanel
+              nodeList={nodeList} groupList={groupList} membership={membership} nativeLos={nativeLos}
+              unassigned={unassigned} notice={membershipNotice} error={error}
+              joining={joinGroup.isPending} leaving={leaveGroup.isPending}
+              targetFor={targetFor} chooseTarget={(id, groupId) => setAssignTo(current => ({ ...current, [id]: groupId }))}
+              onAssign={onAssign} onLeave={onLeaveFromDiscovery}
+            />
+          )}
         </QueryGate>
       </TabPanel>
 
@@ -490,85 +351,22 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
       </TabPanel>
 
       <TabPanel {...tabs} name="topology" className="dark-visualization">
-        <QueryGate loading={loading || connectivity.isLoading} error={loadError ?? connectivity.error} onRetry={retry}>
-          <TopologyView
-            nodes={focusedGroup ? topologyNodes.filter((node) => visibleIds.has(node.id)) : topologyNodes}
-            groups={topologyGroups}
-            links={visibleLinks}
-            components={visibleComponents}
-            selectedId={selectedNodeId}
-            camera={topologyCamera}
-            setCamera={setTopologyCamera}
-            onSelect={selectTopologyNode}
-            onDeselect={dismissTopologyNode}
-            onNodeContextMenu={(nodeId, x, y) => {
-              selectTopologyNode(nodeId);
-              setError('');
-              setMenu({ nodeId, x, y });
-            }}
-          />
-          <div className="overlay overlay-top-left">
-            {focusedGroup && (
-              <div className="overlay-group actions">
-                <strong>{focusedGroup.name}</strong>
-                <button className="text" type="button" onClick={() => { setTopologyGroupId(null); setTopologyCamera(DEFAULT_TOPOLOGY_CAMERA); }}>Show all groups</button>
-              </div>
-            )}
-            <span className="overlay-hint">Scroll to zoom · drag to pan · right-click or Shift+F10 for node actions</span>
-            <ConnectionLegend />
-            {tab === 'topology' && error && <span className="overlay-error" role="status">{error}</span>}
-            {tab === 'topology' && membershipNotice && <span className="overlay-hint" role="status">{membershipNotice}</span>}
-          </div>
-          {selectedNode && (
-            <div className="overlay overlay-bottom-left">
-              <div className="overlay-card">
-                <div className="actions between topology-details-header">
-                  <h4>{selectedNode.label}</h4>
-                  <Button small aria-label="Close node details" onClick={dismissTopologyNode}>Close</Button>
-                </div>
-                <dl className="kv">
-                  {selectedInventoryNode && <><dt>Status</dt><dd><StatusTag level={selectedInventoryNode.status} /></dd></>}
-                  <dt>Group</dt><dd>{selectedNodeGroup?.name ?? 'Unassigned'}</dd>
-                  <dt>Mission App ID</dt><dd>{selectedNode.missionAppId ?? '—'}</dd>
-                  <dt>Native-LOS ID</dt><dd>{selectedNode.nativeLosId ?? '—'}</dd>
-                  <dt>BLOS</dt><dd><LayerBadge active={selectedNode.layers?.blos} /></dd>
-                  <dt>Native-LOS</dt><dd><LayerBadge active={selectedNode.layers?.nativeLos} /></dd>
-                  <dt>Type-3</dt><dd><LayerBadge active={selectedNode.layers?.type3} /></dd>
-                  <dt>Latitude</dt><dd className="mono">{selectedNode.lat?.toFixed(2) ?? '—'}</dd>
-                  <dt>Longitude</dt><dd className="mono">{selectedNode.lon?.toFixed(2) ?? '—'}</dd>
-                  <dt>BLOS links</dt><dd className="mono">{selectedLinks.filter((link) => link.layer !== 'nativeLos').length}</dd>
-                  <dt>Native-LOS networks</dt><dd>{nativeNetworks.join(', ') || '—'}</dd>
-                  <dt>Reachable via topology</dt><dd className="mono">{selectedComponent ? selectedComponent.size - 1 : 0}</dd>
-                </dl>
-              </div>
-            </div>
-          )}
-          {menu && (() => {
-            const node = nodeList.find((n) => n.id === menu.nodeId);
-            if (!node) return null;
-            const current = groupOf(node.id);
-            return (
-              <ContextMenu label={`Actions for ${node.label}`} x={menu.x} y={menu.y} onClose={closeMenu} title={<>{node.id}<small>{node.label} · {current ? current.name : 'Unassigned'}</small></>}>
-                {current ? (
-                  <ContextMenuItem onSelect={() => onMenuLeave(current, node.id)} disabled={leaveGroup.isPending} swatch={colorOf(current)}>
-                    Leave {current.name}
-                  </ContextMenuItem>
-                ) : groupList.length === 0 ? (
-                  <ContextMenuNote>No groups yet. Create one on the Table tab.</ContextMenuNote>
-                ) : (
-                  <>
-                    <ContextMenuLabel>Assign to group</ContextMenuLabel>
-                    {groupList.map((g) => (
-                      <ContextMenuItem key={g.id} onSelect={() => void onMenuAssign(g, node.id)} disabled={joinGroup.isPending} swatch={colorOf(g)}>
-                        {g.name}
-                      </ContextMenuItem>
-                    ))}
-                  </>
-                )}
-              </ContextMenu>
-            );
-          })()}
-        </QueryGate>
+        {tab === 'topology' && (
+          <QueryGate loading={loading || connectivity.isLoading} error={loadError ?? connectivity.error} onRetry={retry}>
+            <Suspense fallback={<LoadingState>Loading topology...</LoadingState>}>
+              <TopologyPanel
+                nodeList={nodeList} groupList={groupList} membership={membership}
+                links={connectivity.data?.links ?? []} nativeLos={nativeLos}
+                camera={topologyCamera} onCameraChange={viewTransfer?.onChange}
+                selectedNodeId={selectedNodeId} topologyGroupId={topologyGroupId}
+                selectTopologyNode={selectTopologyNode} showAll={() => setTopologyGroupId(null)}
+                error={error} clearError={() => setError('')} membershipNotice={membershipNotice}
+                joining={joinGroup.isPending} leaving={leaveGroup.isPending}
+                onLeave={onLeaveFromDiscovery} onAssign={onMenuAssign}
+              />
+            </Suspense>
+          </QueryGate>
+        )}
       </TabPanel>
     </div>
   );

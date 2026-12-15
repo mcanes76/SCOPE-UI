@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { API_MODE } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
 import { useAppView } from '../../shared/appView';
 import { Button, DataTable, QueryGate, StatusTag } from '../../shared/ui';
-import { alignmentLevel, alignmentWord, useApplyAlignment, useSensors, type Sensor } from './api';
+import { alignmentLevel, alignmentWord, useApplyAlignment, type Sensor } from './api';
+import { useSensorData } from './health';
 import './calibration.css';
 
 const measurements = [
@@ -18,40 +19,14 @@ const measurements = [
 ] as const;
 
 export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
-  const sensors = useSensors();
   const apply = useApplyAlignment();
   const inFlight = useRef(new Set<string>());
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const sensors = useSensorData(shell, pending);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const canAlign = API_MODE === 'mock';
 
   useAppView(viewTransfer, () => ({ state: null, busy: inFlight.current.size > 0 }));
-
-  useEffect(() => {
-    if (sensors.isError) {
-      shell.setStatus({ level: 'unavailable', summary: 'Could not load sensors' });
-      return;
-    }
-    if (!sensors.data) {
-      shell.setStatus({ level: 'initializing', summary: 'Waiting for application data' });
-      return;
-    }
-    const offline = sensors.data.filter((sensor) => sensor.connected === false).length;
-    const outOfAlignment = sensors.data.filter((sensor) => sensor.connected !== false && sensor.alignmentState !== 'aligned' && !pending.has(sensor.id)).length;
-    const attention = [
-      pending.size ? `${pending.size} aligning` : '',
-      outOfAlignment ? `${outOfAlignment} out of alignment` : '',
-      offline ? `${offline} offline` : '',
-    ].filter(Boolean);
-    shell.setStatus({
-      dataUpdatedAt: sensors.updatedAt,
-      level: attention.length ? 'warning' : 'ready',
-      summary: attention.join(' · ') || 'All sensors aligned',
-      details: Object.fromEntries(sensors.data.map((sensor) => [
-        sensor.name, sensor.connected === false ? 'Offline · not connected' : pending.has(sensor.id) ? 'Aligning' : alignmentWord[sensor.alignmentState],
-      ])),
-    });
-  }, [shell, sensors.updatedAt, sensors.data, sensors.isError, pending]);
 
   async function align(sensor: Sensor) {
     if (!canAlign || sensor.connected === false || inFlight.current.has(sensor.id)) return;

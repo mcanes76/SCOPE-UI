@@ -71,3 +71,38 @@ test('the dialog references its title and description', () => {
     assert.ok(html.includes('id="' + id + '"'));
   }
 });
+
+test('initial shell loads only the selected UI, monitors and apps without monitors', async () => {
+  const { AppHost } = await vite.ssrLoadModule('/src/shell/AppHost.tsx');
+  const { ShellProvider } = await vite.ssrLoadModule('/src/shell/ShellContext.tsx');
+  const loads = [];
+  const loader = name => async () => {
+    loads.push(name);
+    return { default: () => null };
+  };
+  const apps = ['active', 'hidden', 'legacy', 'returned', 'detached'].map(id => ({
+    id, name: id, load: loader(id), loadMonitor: id === 'legacy' ? undefined : loader(id + '-monitor'),
+  }));
+  const popOut = {
+    windows: new Map([['detached', { phase: 'detached' }]]),
+    returnedViews: new Map([['returned', { draft: 'example' }]]),
+  };
+  render(h(ShellProvider, null, h(AppHost, { apps, activeId: 'active', popOut })));
+  assert.deepEqual(loads, ['active', 'hidden-monitor', 'legacy', 'returned']);
+});
+
+test('network index keeps per-network peers, inventory order and deduplicated discovery labels', async () => {
+  const { indexNativeLos } = await vite.ssrLoadModule('/src/apps/blos/topologyNodes.ts');
+  const nodes = ['b', 'a', 'c', 'isolated'].map(id => ({ id, label: id.toUpperCase() }));
+  const link = (networkId, from, to) => ({ layer: 'nativeLos', networkId, networkName: networkId, from, to });
+  const index = indexNativeLos([
+    link('one', 'a', 'b'), link('two', 'c', 'a'), link('one', 'b', 'a'),
+    link('two', 'a', 'b'), link('two', 'a', 'missing'), { layer: 'blos', from: 'a', to: 'isolated' },
+  ], nodes);
+  assert.deepEqual(index.networks[0].nodes.map(n => n.id), ['b', 'a']);
+  assert.equal(index.networks[0].peers('a'), 'B');
+  assert.equal(index.networks[1].peers('a'), 'C, B, missing');
+  assert.equal(index.peers('a'), 'B, C, missing');
+  assert.equal(index.peers('isolated'), '');
+  assert.deepEqual(index.memberships.get('a').map(network => network.id), ['one', 'two']);
+});

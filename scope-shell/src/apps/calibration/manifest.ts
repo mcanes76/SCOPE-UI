@@ -7,6 +7,7 @@ const manifest: ScopeAppManifest = {
   order: 30,
   identityColor: '#CEACFF',
   icon: CalibrationIcon,
+  loadMonitor: () => import('./health'),
   load: () => import('./CalibrationApp'),
 };
 

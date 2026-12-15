@@ -52,7 +52,7 @@ The shell records connection and application health transitions. Applications ca
 
 ## Keyboard controls and shared UI
 
-- In BLOS and Display, navigate the tab strip with Left and Right. Home and End select the first and last views. Tab moves into the active panel. Switching views keeps the other panels mounted.
+- In BLOS and Display, navigate the tab strip with Left and Right. Home and End select the first and last views. Tab moves into the active panel. Discovery Channel and Node Inventory mount on first use. Network Topology loads separately and restores its camera when reopened.
 - In Network Topology, Tab into the node list, use the arrows to move between nodes, and use Enter or Space to toggle details. Shift+F10 or the context menu key opens actions on discovered nodes. Use Up, Down, Home or End in a menu. Escape closes it and returns focus to the node.
 - In Node Inventory, activate a node name to select it or use **Center on globe** to switch views. A table that overflows its container has a keyboard focus stop for scrolling.
 - Icon controls display hints on hover and keyboard focus. Escape dismisses the hint. Confirmation dialogs start on Cancel and support Escape.
@@ -91,6 +91,8 @@ The shell discovers bundled apps through their manifests. To enable, disable, or
   }
 }
 ```
+
+The shell loads the active app and starts lightweight health monitors for the other bundled apps. On first visit, the full view replaces its monitor and reuses the same data resources. Opened views stay mounted when hidden so drafts and selections survive navigation. Returning a pop-out also restores its view, even in the background.
 
 Unlisted apps use their manifest order and are enabled by default. The shell reads the file at startup and when its window regains focus. Ranking uses the lowest order first, then the app name. If the active app is disabled, the first enabled app opens. Reordering keeps enabled apps mounted. Disabling an app unmounts it, clears its status, and cancels any open confirmation it owns. Configuration errors appear in Recent activity. A failed read keeps the last valid list, or uses the bundled defaults on first load. A missing file uses the bundled defaults.
 
@@ -199,7 +201,7 @@ scope-shell/
    │  ├─ ScopeShell.tsx     routes, header and the overall grid
    │  ├─ AppNav.tsx         scrollable app list
    │  ├─ StatusPane.tsx     connection, inventory, active app status, events
-   │  ├─ AppHost.tsx        mounts enabled apps, shows the active one
+   │  ├─ AppHost.tsx        hosts app views and background health monitors
    │  ├─ popOutMessages.ts  same-origin handoff message contract
    │  ├─ useDetachedApps.ts manages pop-outs from the shell
    │  ├─ usePopOut.ts       connects the standalone window and returns its state
@@ -227,6 +229,8 @@ scope-shell/
 ```
 
 ## Adding an application
+
+To defer the UI until first use, add `loadMonitor: () => import('./health')` to the manifest. Export a default component from `health.ts` that calls the same data and status hook as the view and returns `null`. Keep UI imports out of that module. Apps without a monitor load their full view when enabled.
 
 1. Create `src/apps/<id>/manifest.ts`:
 

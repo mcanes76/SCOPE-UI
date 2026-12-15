@@ -49,7 +49,7 @@ interface Props {
 /**
  * Keeps a failing application from taking the shell down with it.
  *
- * Applications stay mounted for the whole session, so without a reset a crash
+ * Opened applications stay mounted during navigation, so without a reset a crash
  * would stay on screen until the page is reloaded. The boundary therefore
  * retries the application when the user clicks Reload application and, during
  * development, after every hot code update.

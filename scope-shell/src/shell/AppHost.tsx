@@ -1,5 +1,6 @@
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import { LoadingState } from '../shared/ui';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useVisited } from '../shared/useVisited';
 import type { CaptureAppView } from '../shared/appView';
 import type { AppStatus, ScopeAppManifest } from './contracts';
 import { AppErrorBoundary, AppLoadError } from './ErrorBoundary';
@@ -8,10 +9,10 @@ import type { useDetachedApps } from './useDetachedApps';
 import { initializing, reconnecting } from './health';
 
 // A rejected React.lazy promise is cached on its component type.
-function loadComponent(app: ScopeAppManifest) {
+function loadComponent(load: ScopeAppManifest['load']) {
   return lazy(async () => {
     try {
-      return await app.load();
+      return await load();
     } catch (cause) {
       throw new AppLoadError('Could not load the application module.', { cause });
     }
@@ -20,26 +21,37 @@ function loadComponent(app: ScopeAppManifest) {
 
 interface HostedAppProps {
   app: ScopeAppManifest;
+  monitor?: boolean;
   initialState?: unknown;
   registerView?: (appId: string, capture: CaptureAppView) => () => void;
   onViewChange?: () => void;
 }
 
-export function HostedApp({ app, initialState, registerView, onViewChange }: HostedAppProps) {
+export const HostedApp = memo(function HostedApp({ app, monitor, initialState, registerView, onViewChange }: HostedAppProps) {
   const shellApi = useAppShellApi(app.id, app.name);
-  const [AppComponent, setComponent] = useState(() => loadComponent(app));
+  const [attempt, setAttempt] = useState(0);
+  const load = monitor && app.loadMonitor ? app.loadMonitor : app.load;
+  const AppComponent = useMemo(() => loadComponent(load), [load, attempt]);
   const viewTransfer = useMemo(() => registerView && ({
     initialState,
     register: (capture: CaptureAppView) => registerView(app.id, capture),
     onChange: onViewChange,
   }), [app.id, initialState, registerView, onViewChange]);
   return (
-    <AppErrorBoundary appName={app.name} shell={shellApi} onRetry={() => setComponent(() => loadComponent(app))}>
+    <AppErrorBoundary key={monitor ? 'monitor' : 'view'} appName={app.name} shell={shellApi}
+      onRetry={() => setAttempt(current => current + 1)}>
       <Suspense fallback={<LoadingState>Loading {app.name}...</LoadingState>}>
         <AppComponent shell={shellApi} viewTransfer={viewTransfer} />
       </Suspense>
     </AppErrorBoundary>
   );
+});
+
+// Track visits in the keyed slot so a reorder preserves the UI while disabling
+// an app releases it. Returned pop-outs can carry drafts even when off screen.
+function AppSlot({ active, ...props }: HostedAppProps & { active: boolean }) {
+  const opened = useVisited(active);
+  return <HostedApp {...props} monitor={!opened && !!props.app.loadMonitor} />;
 }
 
 function DetachedApp({ app, status }: { app: ScopeAppManifest; status?: AppStatus }) {
@@ -52,7 +64,7 @@ function DetachedApp({ app, status }: { app: ScopeAppManifest; status?: AppStatu
 }
 
 /**
- * Mounts enabled apps so they can publish health before the operator opens them.
+ * Start health reporting immediately. Defer full views until first use.
  * Keeping inactive apps hidden preserves their tabs, camera positions and drafts.
  */
 export function AppHost({ apps, activeId, popOut }: {
@@ -68,7 +80,7 @@ export function AppHost({ apps, activeId, popOut }: {
           <section key={app.id} className="app-host" hidden={app.id !== activeId} inert={windowState?.phase === 'opening'} aria-label={app.name}>
             {windowState?.phase === 'detached' || windowState?.phase === 'reconnecting'
               ? <DetachedApp app={app} status={windowState.phase === 'reconnecting' ? reconnecting : windowState.status} />
-              : <HostedApp app={app} initialState={popOut.returnedViews.get(app.id)} registerView={popOut.registerView} />}
+              : <AppSlot app={app} active={app.id === activeId || popOut.returnedViews.has(app.id)} initialState={popOut.returnedViews.get(app.id)} registerView={popOut.registerView} />}
           </section>
         );
       })}

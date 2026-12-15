@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { API_MODE } from '../../api/client';
 import type { ScopeAppProps } from '../../shell/contracts';
+import NodeInventory from './NodeInventory';
+import { useVisited } from '../../shared/useVisited';
 import { useAppView } from '../../shared/appView';
-import { nativeLosNetworkNames, NATIVE_LOS_LINK_COLOR, useConnectivity } from '../../shared/api/network';
-import { isHybridNode, useNodes } from '../../shared/api/nodes';
+import { nativeLosNetworkNames, NATIVE_LOS_LINK_COLOR } from '../../shared/api/network';
+import { isHybridNode } from '../../shared/api/nodes';
 import { groupColor } from '../../shared/groupColors';
-import { statusColor, statusWord } from '../../shared/status';
-import { Button, DataTable, ConnectionLegend, LayerBadge, QueryGate, StatusTag, Tabs, TabPanel, useTabs } from '../../shared/ui';
+import { statusColor } from '../../shared/status';
+import { Button, ConnectionLegend, LayerBadge, QueryGate, StatusTag, Tabs, TabPanel, useTabs } from '../../shared/ui';
+import { useDisplayData } from './health';
 import { Globe, type GlobeArc, type GlobeHandle, type GlobeMarker, type GlobeProps, type GlobeView } from './globe';
 
 type Tab = 'globe' | 'inventory';
@@ -30,12 +33,11 @@ const NATIVE_LOS_FOCUS_ZOOM = 140;
 export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
   const initial = viewTransfer?.initialState as DisplayView | undefined;
   const globe = useRef<GlobeHandle>(null);
-  const nodes = useNodes();
-  // Same connectivity as BLOS. The globe draws links with positions at both ends.
-  const connectivity = useConnectivity();
   const [tab, setTab] = useState<Tab>(initial?.tab ?? 'globe');
   const tabs = useTabs(tab);
+  const inventoryVisited = useVisited(tab === 'inventory');
   const [selectedId, setSelectedId] = useState<string | null>(initial?.selectedId ?? null);
+  const { nodes, connectivity, byId, visibleLinks } = useDisplayData(shell, selectedId);
   const [focus, setFocus] = useState<GlobeProps['focus']>(null);
   const [showArcs, setShowArcs] = useState(initial?.showArcs ?? true);
   const [showLabels, setShowLabels] = useState(initial?.showLabels ?? true);
@@ -52,7 +54,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
   }));
 
   const nodeList = nodes.data ?? [];
-  const selected = nodeList.find((n) => n.id === selectedId) ?? null;
+  const selected = selectedId ? byId.get(selectedId) : undefined;
 
   const markers = useMemo<GlobeMarker[]>(
     () => nodeList.map((n) => ({
@@ -62,48 +64,20 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
   );
   const groups = connectivity.data?.groups ?? [];
   const arcs = useMemo(() => {
-    const byId = new Map(nodeList.map((n) => [n.id, n]));
     const index = new Map((connectivity.data?.groups ?? []).map((g, i) => [g.id, i]));
-    return (connectivity.data?.links ?? []).flatMap((l) => {
-      const a = byId.get(l.from);
-      const b = byId.get(l.to);
-      if (!a || !b) return [];
-      return [{
-        id: l.id, from: a, to: b,
-        nativeLos: l.layer === 'nativeLos',
-        color: l.layer === 'nativeLos' ? NATIVE_LOS_LINK_COLOR : groupColor(index.get(l.groupId) ?? 0),
-      }];
-    }) satisfies GlobeArc[];
-  }, [nodeList, connectivity.data]);
+    return visibleLinks.map(link => ({
+      id: link.id, from: byId.get(link.from)!, to: byId.get(link.to)!,
+      nativeLos: link.layer === 'nativeLos',
+      color: link.layer === 'nativeLos' ? NATIVE_LOS_LINK_COLOR : groupColor(index.get(link.groupId) ?? 0),
+    })) satisfies GlobeArc[];
+  }, [byId, visibleLinks, connectivity.data]);
   const groupOf = (nodeId: string) => groups.find((g) => g.members.includes(nodeId));
   const selectedLinks = (connectivity.data?.links ?? []).filter((link) => link.from === selectedId || link.to === selectedId);
 
-  useEffect(() => {
-    if (nodes.isError || connectivity.isError) {
-      shell.setStatus({ level: 'unavailable', summary: nodes.isError ? 'Could not load node data' : 'Could not load connections' });
-      return;
-    }
-    if (!nodes.data || !connectivity.data) {
-      shell.setStatus({ level: 'initializing', summary: 'Waiting for application data' });
-      return;
-    }
-    const attention = nodes.data.filter((n) => n.status !== 'ready').length;
-    shell.setStatus({
-      dataUpdatedAt: Math.max(nodes.updatedAt ?? 0, connectivity.updatedAt ?? 0),
-      level: attention ? 'warning' : 'ready',
-      summary: `${nodes.data.length} nodes · ${arcs.length} connections`,
-      details: {
-        'Selected node': selectedId ?? 'None',
-        'Nodes needing attention': attention,
-        Connections: arcs.length,
-      },
-    });
-  }, [shell, nodes.updatedAt, connectivity.updatedAt, nodes.data, nodes.isError, arcs.length, connectivity.data, connectivity.isError, selectedId]);
-
-  const select = (id: string, recenter = true, minimumZoom?: number) => {
+  const select = (id: string, minimumZoom?: number) => {
     setSelectedId(id);
-    const node = nodeList.find((n) => n.id === id);
-    if (!node || !recenter) return;
+    const node = byId.get(id);
+    if (!node) return;
     const view = globe.current?.getView() ?? initial?.camera ?? INITIAL_VIEW;
     setFocus({ lat: node.lat, lon: node.lon, ...(minimumZoom ? { zoom: Math.max(view.zoom, minimumZoom) } : {}) });
   };
@@ -176,36 +150,14 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
 
       <TabPanel {...tabs} name="inventory" className="scroll">
         <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
-          <div className="app-body">
-            <DataTable label="Node inventory" empty="No nodes in the inventory."
-              columns={['Node', 'Latitude', 'Longitude', 'Status', 'Native-LOS', 'Action']}>
-              {nodeList.map((n) => (
-                <tr key={n.id} className={`selectable ${n.id === selectedId ? 'selected' : ''}`} onClick={() => select(n.id, false)}>
-                  <td>
-                    <button className="node-select" type="button" aria-pressed={n.id === selectedId}
-                      onClick={event => { event.stopPropagation(); select(n.id, false); }}>
-                      <strong>{n.id}</strong><small>{n.label}</small>
-                    </button>
-                  </td>
-                  <td className="mono">{n.lat.toFixed(2)}°</td>
-                  <td className="mono">{n.lon.toFixed(2)}°</td>
-                  <td><StatusTag level={n.status}>{statusWord[n.status]}</StatusTag></td>
-                  <td><LayerBadge active={n.layers?.nativeLos} /></td>
-                  <td>
-                    <Button small variant="action" className="action-purple" aria-label={`Center on globe: ${n.id}`} onClick={(e) => {
-                      e.stopPropagation();
-                      select(n.id, true, n.layers?.nativeLos ? NATIVE_LOS_FOCUS_ZOOM : undefined);
-                      setTab('globe');
-                      shell.logEvent(`Display: centered on ${n.id}.`);
-                    }}>
-                      Center on globe
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
-            <p className="note">Display draws connections from BLOS topology when both nodes have positions in the node inventory.</p>
-          </div>
+          {inventoryVisited && (
+            <NodeInventory nodeList={nodeList} selectedId={selectedId} onSelect={setSelectedId}
+              onCenter={node => {
+                select(node.id, node.layers?.nativeLos ? NATIVE_LOS_FOCUS_ZOOM : undefined);
+                setTab('globe');
+                shell.logEvent(`Display: centered on ${node.id}.`);
+              }} />
+          )}
         </QueryGate>
       </TabPanel>
     </div>

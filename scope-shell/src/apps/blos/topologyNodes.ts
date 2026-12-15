@@ -28,14 +28,43 @@ export function nativeLosNetworks(links: readonly NetworkLink[]) {
   return [...networks.values()];
 }
 
-export function nativeLosPeerLabels(links: readonly NativeLosLink[], nodeId: string, nodes: readonly NetworkNode[]) {
-  const peers = new Set<string>();
-  for (const { from, to } of links) {
-    if (from === nodeId) peers.add(to);
-    if (to === nodeId) peers.add(from);
+// Build peer lists once per network snapshot. Preserve inventory order in
+// tables and first-seen link order in peer labels, even across networks.
+export function indexNativeLos(links: readonly NetworkLink[], nodes: readonly NetworkNode[]) {
+  const labels = new Map(nodes.map(node => [node.id, node.label]));
+  const memberships = new Map<string, { id: string; name: string }[]>();
+  const peers = new Map<string, Set<string>>();
+  function add(index: Map<string, Set<string>>, id: string, peer: string) {
+    const ids = index.get(id) ?? new Set<string>();
+    ids.add(peer);
+    index.set(id, ids);
   }
-  return [...peers].map((id) => nodes.find((node) => node.id === id)?.label ?? id).join(', ');
+  function format(ids?: Set<string>) {
+    return ids ? [...ids].map(id => labels.get(id) ?? id).join(', ') : '';
+  }
+  const networks = nativeLosNetworks(links).map(network => {
+    const local = new Map<string, Set<string>>();
+    for (const { from, to } of network.links) {
+      for (const index of [local, peers]) {
+        add(index, from, to);
+        add(index, to, from);
+      }
+    }
+    for (const id of network.nodeIds) {
+      const list = memberships.get(id) ?? [];
+      list.push({ id: network.id, name: network.name });
+      memberships.set(id, list);
+    }
+    return {
+      id: network.id, name: network.name,
+      nodes: nodes.filter(node => network.nodeIds.has(node.id)),
+      peers: (id: string) => format(local.get(id)),
+    };
+  });
+  return { networks, memberships, peers: (id: string) => format(peers.get(id)) };
 }
+
+export type NativeLosIndex = ReturnType<typeof indexNativeLos>;
 
 export function topologyComponents(nodeIds: readonly string[], links: readonly Pick<NetworkLink, 'from' | 'to'>[]) {
   const neighbors = new Map(nodeIds.map((id) => [id, new Set<string>()]));

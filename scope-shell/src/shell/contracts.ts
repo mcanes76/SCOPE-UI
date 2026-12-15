@@ -19,7 +19,9 @@ export interface ScopeAppManifest {
   /** Category color for the icon. Not a status color. */
   identityColor: string;
   icon: ComponentType<{ className?: string }>;
-  /** Loads the application's root component when the host mounts the app. */
+  /** Optional data-only entry used until the first visit. Apps without it mount immediately. */
+  loadMonitor?: () => Promise<{ default: ComponentType<ScopeAppProps> }>;
+  /** Full UI, retained after the first visit. */
   load: () => Promise<{ default: ComponentType<ScopeAppProps> }>;
 }
 

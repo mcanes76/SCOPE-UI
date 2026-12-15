@@ -124,7 +124,7 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
               ) : <strong>No applications are enabled.</strong>}
             </div>
           )}
-          <AppHost apps={apps} activeId={app?.id} popOut={popOut} />
+          <AppHost apps={apps} activeId={app?.id ?? redirect?.id} popOut={popOut} />
         </main>
         {!workspace.focus && <StatusPane apps={apps} pane={status} active={app} />}
       </div>

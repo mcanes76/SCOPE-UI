@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { NetworkNode } from '../../shared/api/nodes';
 import { DataTable, LayerBadge } from '../../shared/ui';
 
-export function NodeTable({ label, nodes, ownshipBlosAction, nativeLosPeers }: {
+export const NodeTable = memo(function NodeTable({ label, nodes, ownshipBlosAction, nativeLosPeers }: {
   label: string;
   nodes: NetworkNode[];
   ownshipBlosAction?: ReactNode;
@@ -31,4 +31,4 @@ export function NodeTable({ label, nodes, ownshipBlosAction, nativeLosPeers }: {
       ))}
     </DataTable>
   );
-}
+});

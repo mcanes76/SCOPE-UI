@@ -7,6 +7,7 @@ const manifest: ScopeAppManifest = {
   order: 10,
   identityColor: '#38E8F2',
   icon: BlosIcon,
+  loadMonitor: () => import('./health'),
   load: () => import('./BlosApp'),
 };
 
