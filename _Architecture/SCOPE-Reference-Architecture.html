@@ -459,7 +459,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   );
 }</code></pre></li>
     <li><strong>Publish a status</strong> with <code>shell.setStatus</code> once data loads, and <code>'unavailable'</code> when it fails (see <a href="#d-shell-api">Talking to the shell</a>). An app that never calls it stays Initializing.</li>
-    <li><strong>Add its API calls</strong> in <code>api.ts</code>, its data files under <code>mock-api/&lt;id&gt;/</code>, and a <code>mock/routes.ts</code> if it writes data (see below).</li>
+    <li><strong>Add its API calls</strong> in <code>api.ts</code> and follow <a href="#i-live">Live API setup</a>. Local fixtures and mock write handlers are optional.</li>
     <li><strong>Update the docs</strong>: the endpoint table here and in <code>scope-shell/README.md</code>, the app card on the Architecture tab, and the <code>order</code> list in the manifest example.</li>
     <li>Run <code>npm run check</code>. The next build includes the manifest and makes the app available in the shell and standalone entry point.</li>
   </ol>
@@ -579,6 +579,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   </ul>
 
   <h2 id="d-live">Connecting the real API</h2>
+  <p>Follow the <a href="#i-live">live setup procedure</a> or the <a href="#i-blos">BLOS replacement procedure</a> for an existing application.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Variable</th><th>File</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -591,7 +592,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li><code>.env</code> and <code>.env.live</code> are committed and hold shared defaults. Keep machine-specific values in <code>.env.local</code> or <code>.env.live.local</code> (ignored by git).</li>
     <li>A new variable must start with <code>VITE_</code> to reach the browser, and should be declared in <code>src/vite-env.d.ts</code> so it is typed. <code>VITE_API_PROXY_TARGET</code> is read only by <code>vite.config.ts</code>.</li>
     <li>In production, serve the API under the same origin at <code>/api</code>, or set <code>VITE_API_BASE_URL</code> to the full URL and enable CORS on the API.</li>
-    <li>There is no authentication yet. When it is added, put it in <code>httpTransport</code> in <code>src/api/client.ts</code> (headers, token refresh, 401 handling) so applications do not change.</li>
+    <li>The shared request function is <code>send</code> in <code>src/api/client.ts</code>. Coordinate authentication and session handling with the deployment gateway and backend.</li>
     <li><code>GET /system/status</code> is polled every 30 seconds and drives the header's connection label and the status pane's Connection card.</li>
   </ul>
 
@@ -795,14 +796,80 @@ npm run build</code></pre>
 <article class="doc" id="integration" role="tabpanel" aria-labelledby="tab-integration" hidden>
   <div class="eyebrow">SCOPE-UI / scope-shell / Integration guide</div>
   <h1>Integrate an application into SCOPE</h1>
-  <p class="lead">Build a Service Board that lists two services, reports health before its first visit and preserves a filter across a pop-out. Follow the steps in order for a working example, or use the file paths to adapt an existing React app.</p>
+  <p class="lead">Use a real service from the first build. Choose the path that matches the application you have.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
+    <tbody>
+      <tr><td>Replace the current BLOS application</td><td><a href="#i-blos">BLOS replacement procedure</a></td><td>Keep one <code>blos</code> registration. Connect the incoming UI and service to the shell and Display.</td></tr>
+      <tr><td>Keep the current UI and consume real responses</td><td><a href="#i-live">Live API setup</a></td><td>Configure the backend and map any response differences. The existing manifest can stay in place.</td></tr>
+      <tr><td>Add a new React application</td><td><a href="#i-plan">New app walkthrough</a></td><td>Use the five source files in the Service Board example. A local fixture is optional.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="i-blos">Replace the current BLOS application</h2>
+  <div class="callout"><strong>Planned integration</strong><br>The repository currently includes a BLOS implementation. These steps describe a future replacement. Confirm the incoming app's entry point, API and authentication with its owner before choosing the integration boundary.</div>
+  <div class="flow" aria-label="BLOS and Display integration">
+    <div class="box"><strong>Live services</strong>Inventory, groups and connectivity</div>
+    <div class="box"><strong>API adapters</strong>Validate responses and normalize IDs, units and coordinates</div>
+    <div class="box"><strong>Shared resources</strong>One inventory and one connectivity resource per browser document</div>
+    <div class="box"><strong>Consumers</strong>BLOS workspace, Display globe and app health monitors</div>
+  </div>
+  <ol class="steps">
+    <li><strong>Inventory the incoming application.</strong> Obtain its React entry component or hosting contract, package requirements, API schema, example success and error responses, authentication flow and refresh strategy. Identify which actions are read-only and which change server data. Check whether the app can run inside an existing React root without additional packages.</li>
+    <li><strong>Preserve one identity.</strong> Keep <code>src/apps/blos/manifest.ts</code> and its ID <code>blos</code>. This preserves <code>/apps/blos</code>, <code>/standalone.html?app=blos</code>, saved workspace preferences and registry overrides. A second manifest with that ID stops registry startup. Changing <code>scope-apps.json</code> alone cannot swap implementations.</li>
+    <li><strong>Choose the host boundary.</strong> For a React component, adapt <code>src/apps/blos/BlosApp.tsx</code> to default-export a component accepting <code>ScopeAppProps</code>. Render the incoming workspace inside the shell layout. Keep the host's router and React root. If the existing entry file stays in place, the manifest's <code>load</code> can remain unchanged. For a different entry filename, update the dynamic import in the same manifest.</li>
+    <li><strong>Connect the real reads first.</strong> Follow <a href="#i-live">Live API setup</a>. Compare the service contract with the table below. Use shared resources for information that Display also needs. When the backend uses different paths or payloads, translate them in the API layer or gateway. Read node positions from one authoritative source.</li>
+    <li><strong>Replace the background health check with the view.</strong> Inspect <code>src/apps/blos/health.ts</code>. Its current monitor requests nodes, groups and connectivity. Update it to use the incoming app's actual dependencies and status rules. Have the view and monitor call the same hook. If no lightweight monitor exists, omit <code>loadMonitor</code> and let the full view report status on startup. Leaving the old monitor in place can send obsolete requests before BLOS opens.</li>
+    <li><strong>Connect shell behavior.</strong> Publish meaningful status through <code>shell.setStatus</code>, record completed actions through <code>shell.logEvent</code> and use <code>shell.confirm</code> where confirmation is needed. Register the new view's serializable state with <code>useAppView</code>. Validate restored fields and supply defaults for incompatible older snapshots. Mark the snapshot busy during writes. See <a href="#d-pop-outs">managed pop-outs</a>.</li>
+    <li><strong>Enable writes after read parity.</strong> Check permissions, validation and revision conflicts on a test backend. Refresh the affected resources after each successful write. Use the <a href="#i-writes">write procedure</a> for same-window and cross-window updates. If the backend pushes changes, route them through the same cache updates and clean up subscriptions on unmount.</li>
+    <li><strong>Verify the replacement before release.</strong> Follow the <a href="#i-parity">BLOS acceptance checks</a>. Update tests that import retired modules, including the peer-index test in <code>scripts/test-ui.mjs</code> if <code>topologyNodes.ts</code> goes away. Retire obsolete UI and mock handlers once you have checked remaining consumers. Keep the previous build and compatible API configuration available for rollback.</li>
+  </ol>
+  <h3>Current contracts to reconcile with the incoming service</h3>
+  <p>These are the current shell paths with the default API prefix. Treat them as a mapping checklist until the real service contract is available.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Current read</th><th>Owner and consumers</th><th>Check against the real response</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /api/nodes</code></td><td><code>src/shared/api/nodes.ts</code><br>BLOS and Display</td><td>Stable string ID, label, numeric WGS84 latitude and longitude in degrees, status and layer flags. Match on ID. Keep missing positions distinct from zero. Display inventory records require valid coordinates.</td></tr>
+      <tr><td><code>GET /api/network/connectivity</code></td><td><code>src/shared/api/network.ts</code><br>BLOS and Display</td><td>Ordered groups and links. Resolve each link's <code>from</code> and <code>to</code> against inventory IDs. Display draws a connection only when both endpoints are in its inventory. Preserve group IDs and Native-LOS network IDs and names.</td></tr>
+      <tr><td><code>GET /api/blos/groups</code></td><td><code>src/apps/blos/api.ts</code><br>Current BLOS implementation</td><td>Check group IDs, membership and configured nodes against connectivity. If the incoming app uses a different group service, update the view and its monitor together.</td></tr>
+      <tr><td><code>GET /api/system/status</code></td><td><code>src/shell/systemApi.ts</code><br>Header and Status pane</td><td>The system connection is independent of BLOS health. Verify the shell service separately, including its Boolean <code>connected</code> field.</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>If the incoming application is separately hosted</strong>, first establish whether its owner can expose an embeddable component. A URL alone cannot satisfy the current component contract. A separate page would require an agreed hosting and messaging design for authentication, allowed origins, health, navigation, state transfer and data refresh. Treat this as a separate integration decision.</p>
+
+  <h2 id="i-live">Live API setup</h2>
+  <ol class="steps">
+    <li><strong>Confirm the base path.</strong> Obtain the backend origin and a read-only endpoint that your account can access. The example below uses the repository's local development target. Replace the target with the actual service or gateway origin.</li>
+    <li><strong>Configure development.</strong> Use the existing <code>.env.live</code> defaults or set overrides in the Git-ignored <code>scope-shell/.env.live.local</code>. Keep secrets out of <code>VITE_</code> variables and source files.
+<pre><code>VITE_API_MODE=live
+VITE_API_BASE_URL=/api
+VITE_API_PROXY_TARGET=http://localhost:8080</code></pre></li>
+    <li><strong>Start from <code>scope-shell/</code>.</strong> Run <code>npm run dev:live</code>. Restart after changing environment values. Open the address that Vite prints. The current proxy preserves the path. For example, <code>api.get('/nodes')</code> requests <code>/api/nodes</code> and forwards it to <code>http://localhost:8080/api/nodes</code>. Avoid adding the prefix a second time.</li>
+    <li><strong>Check routing for the whole shell.</strong> Live mode turns off the dev mock plugin for every app. If BLOS is the only live service available, first test <code>/standalone.html?app=blos</code>. For a complete shell, provide the remaining endpoints through the gateway. For different service origins, route each path at the gateway or explicitly configure per-path development proxies. Changing the shared base URL affects all apps.</li>
+    <li><strong>Verify access and payloads.</strong> In the browser Network panel, inspect the request URL, status, content type and JSON. Confirm the response belongs to the intended backend and user. Resolve 401 or 403 with the service owner. The current client has no built-in token acquisition or refresh. Coordinate session or authorization handling in <code>src/api/client.ts</code> or the gateway before relying on protected endpoints.</li>
+    <li><strong>Validate at the API boundary.</strong> Compare actual field names, nulls, pagination, timestamps and units with the UI model. A TypeScript type alone cannot validate incoming JSON. The <a href="#i-resource">Service Board resource</a> shows a runtime check. For a paginated endpoint, account for all pages needed by the view and health counts.</li>
+    <li><strong>Choose refresh behavior.</strong> A regular <code>createResource</code> read shares in-flight requests and reuses fresh data on mount. Use manual refresh, an agreed polling interval or backend events according to the service contract. An open page does not automatically poll every endpoint. The shell's 30-second system check only refreshes system status.</li>
+  </ol>
+  <div class="callout"><strong>Production routing</strong><br>Use <code>npm run build -- --mode live</code> and configure the deployment host to serve the API paths. The Vite development proxy is absent from the built files. See <a href="#i-deploy">release checks</a>.</div>
+
+  <h2 id="i-parity">BLOS acceptance checks</h2>
+  <ol class="steps">
+    <li>Load Display first. Verify BLOS publishes the expected health in the background. Open BLOS and confirm the same service data appears without requests to obsolete endpoints.</li>
+    <li>Compare several stable node IDs in the live response, the BLOS table and Display's Node Inventory. Verify latitude, longitude, status and the matching globe marker. Allow for display rounding. Compare the same response revision or timestamp if positions change.</li>
+    <li>Verify a group and a connection against the backend. On a test system, perform an authorized change, then check BLOS and Display in the main and detached windows. Confirm another reader sees the saved state after refresh.</li>
+    <li>Exercise empty, unavailable and access-denied responses in a test environment. Verify an error in BLOS leaves Display usable when its own reads succeed. Check that no placeholder values silently replace failed reads.</li>
+    <li>Test direct navigation, standalone, pop-out and return, unsaved edits, a pending save and recovery. Run <code>npm run check</code>, <code>npm test</code> and the live build. If acceptance fails, restore the previous compatible build and routing. Disabling the app only hides its shell entry.</li>
+  </ol>
+
+  <h2 id="i-example">Add a new Service Board app</h2>
+  <p>Use this separate example when adding a new application. It lists services, reports health before its first visit and preserves a filter across a pop-out.</p>
   <div class="flow" aria-label="Integration sequence">
     <div class="box"><strong>Prepare</strong>Choose a stable ID and map the app to the shell contract.</div>
-    <div class="box"><strong>Connect</strong>Read a mock endpoint and share its result with a health monitor.</div>
+    <div class="box"><strong>Connect</strong>Read a live endpoint and share its result with a health monitor.</div>
     <div class="box"><strong>Register</strong>Add a view, an icon and a discoverable manifest.</div>
     <div class="box"><strong>Verify</strong>Exercise both hosts, check failures and deploy with a live endpoint.</div>
   </div>
-  <div class="callout"><strong>What you will change</strong><br>Six new files give you a read-only app. Each file block below contains the full file. All paths start in <code>scope-shell/</code>. The example uses the installed React and SCOPE APIs. The deployment override and write support are optional.</div>
+  <div class="callout"><strong>What you will change</strong><br>Five source files give you a read-only app when the backend is available. The sixth file is an optional fixture for local testing. All paths start in <code>scope-shell/</code>. The example uses the installed React and SCOPE APIs. The deployment override and write support are optional.</div>
 
   <h2 id="i-plan">1. Map the application to the shell</h2>
   <p>Choose a unique, stable ID. Use lowercase letters and digits with single hyphens between words. The ID appears in routes, saved workspace settings and deployment overrides. This example uses <code>service-board</code> and the display name <strong>Service Board</strong>.</p>
@@ -818,20 +885,24 @@ npm run build</code></pre>
   <p>Import only types from <code>../../shell/contracts</code>. Keep reusable UI and cross-app data in <code>src/shared/</code>. The <a href="#a-boundaries">boundary check</a> rejects imports from sibling applications and shell implementation files.</p>
 
   <h2 id="i-setup">2. Prepare the workspace</h2>
-  <p>Check the <a href="#d-prereqs">prerequisites</a>. From the repository root, run <code>cd scope-shell</code>. On a fresh checkout, run <code>npm ci</code> here to install the locked packages. Then check the baseline and create the two folders.</p>
+  <p>Check the <a href="#d-prereqs">prerequisites</a>. From the repository root, run <code>cd scope-shell</code>. On a fresh checkout, run <code>npm ci</code> here to install the locked packages. Then check the baseline and create the application folder.</p>
   <pre><code>npm run check
-mkdir src/apps/service-board
-mkdir mock-api/service-board</code></pre>
-  <p>Use a different ID if either folder already belongs to another feature. Create the manifest last so the registry only discovers the app once all its imports exist. Leave <code>src/apps/registry.ts</code>, <code>AppNav.tsx</code> and the shell routes unchanged.</p>
+mkdir src/apps/service-board</code></pre>
+  <p>Use a different ID if the folder already belongs to another feature. Create the manifest last so the registry only discovers the app once all its imports exist. Leave <code>src/apps/registry.ts</code>, <code>AppNav.tsx</code> and the shell routes unchanged.</p>
 
-  <h2 id="i-data">3. Define the data and mock response</h2>
-  <p>The sample reads <code>GET /api/service-board/services</code>. Each row needs a unique string ID, a display name and a Boolean online flag. Save this JSON so the mock server can answer the GET directly.</p>
+  <h2 id="i-data">3. Connect the service</h2>
+  <p>The sample reads <code>GET /api/service-board/services</code>. Each row needs a unique string ID, a display name and a Boolean online flag. For a real integration, follow <a href="#i-live">Live API setup</a>, check that the endpoint returns a JSON array and proceed to <a href="#i-resource">the resource code</a>. Adapt the request path and decoder to your service. The example endpoint is illustrative.</p>
+  <details>
+  <summary><strong>Optional local fixture for development without a backend</strong></summary>
+  <p>Run <code>mkdir mock-api/service-board</code> and save this JSON for the mock server.</p>
   <h3><code>mock-api/service-board/services.json</code></h3>
   <pre><code data-file="mock-api/service-board/services.json">[
   { "id": "catalog", "name": "Catalog", "online": true },
   { "id": "reports", "name": "Reports", "online": false }
 ]</code></pre>
   <p>Start <code>npm run dev</code> from <code>scope-shell/</code>. Open <code>/api/service-board/services</code> at the local address Vite prints. Expect the two JSON records above. Keep the server running and use a second terminal in the same directory for checks.</p>
+  </details>
+  <h3 id="i-resource" style="scroll-margin-top:80px">Read and validate the response</h3>
   <p>Define the resource once at module scope. The client supplies the API prefix. Passing the abort signal allows the resource to cancel superseded reads. Validate the response before publishing it to consumers.</p>
   <h3><code>src/apps/service-board/api.ts</code></h3>
   <pre><code data-file="src/apps/service-board/api.ts">import { api } from '../../api/client';
@@ -897,7 +968,7 @@ export default function ServiceMonitor({ shell }: ScopeAppProps) {
   useServices(shell);
   return null;
 }</code></pre>
-  <p>The initial two records produce <strong>Attention</strong> with one offline service. This example treats an empty list as Ready. Choose a rule that fits your application. A failed read takes priority over cached data, while <code>dataUpdatedAt</code> retains the last successful response time.</p>
+  <p>One or more offline services produce <strong>Attention</strong>. This example treats an empty list as Ready. Choose a rule that fits your application. A failed read takes priority over cached data, while <code>dataUpdatedAt</code> retains the last successful response time.</p>
   <p>Use <code>shell.logEvent</code> for meaningful actions that the shell does not already record. The shell logs health transitions automatically. Avoid logging on every render or including credentials and private payloads.</p>
 
   <h2 id="i-view">5. Build the workspace and preserve state</h2>
@@ -984,7 +1055,7 @@ const manifest: ScopeAppManifest = {
 
 export default manifest;</code></pre>
   <p><code>order: 40</code> places the sample after the three default apps. The icon color identifies the app. The shell controls the health dot. Omitting <code>loadMonitor</code> causes the full UI to load as soon as the app is enabled. See the <a href="#a-apps">manifest contract and lifecycle</a>.</p>
-  <div class="callout"><strong>Checkpoint</strong><br>Reload the shell on an existing app. Service Board should appear in navigation and report Attention before you open it. Visit <code>/apps/service-board</code>. You should see Catalog online and Reports offline.</div>
+  <div class="callout"><strong>Checkpoint</strong><br>Reload the shell on an existing app. Service Board should report health before you open it. Visit <code>/apps/service-board</code> and compare the rows with the response in the Network panel. The optional fixture gives Catalog online and Reports offline.</div>
 
   <h2 id="i-verify">7. Verify both hosts and recovery</h2>
   <p>Run these commands in <code>scope-shell/</code>. The build includes strict TypeScript and import checks. The test suite runs separately. Add tests for your own data validation and state transitions alongside the <a href="#t-tests">existing suites</a>.</p>
@@ -994,12 +1065,13 @@ npm run build</code></pre>
   <div class="table-wrap"><table>
     <thead><tr><th>Action</th><th>Expected result</th></tr></thead>
     <tbody>
-      <tr><td>Select Offline only. Switch to another app and back.</td><td>Only Reports remains visible. The status card still counts both services.</td></tr>
+      <tr><td>Select Offline only. Switch to another app and back.</td><td>Only offline rows remain visible. The status card still counts the full list.</td></tr>
       <tr><td>Use Tab and Space to toggle the filter. Collapse the panes and resize the browser.</td><td>Focus stays visible and the panel scrolls within the workspace.</td></tr>
-      <tr><td>Open <code>/standalone.html?app=service-board</code> directly.</td><td>A fresh independent view opens with both services. It has its own page cache.</td></tr>
+      <tr><td>Open <code>/standalone.html?app=service-board</code> directly.</td><td>An independent view opens with the current service list. It has its own page cache.</td></tr>
       <tr><td>In the shell, enable the filter, choose Pop out and then Return to shell.</td><td>The managed window receives the filter. The shell restores it on return. See <a href="#d-pop-outs">managed pop-outs</a>.</td></tr>
-      <tr><td>In the sample JSON, set both flags to true. Save and click Refresh.</td><td>The app becomes Ready. With the filter on, the table shows No offline services. Editing a fixture alone does not refresh an open page.</td></tr>
-      <tr><td>Temporarily replace the sample array with <code>{}</code>. Refresh and wait for the retry. Restore the original array and click Retry.</td><td>The app reports Unavailable, then returns to Attention. Check Recent activity and the <a href="#t-snapshot">system snapshot</a>.</td></tr>
+      <tr><td>Live backend. Click Refresh and compare the GET response with the visible list.</td><td>The rows, offline count and health agree with the response. Test recovery using a controlled failure on a test service.</td></tr>
+      <tr><td>Optional fixture only. In the sample JSON, set both flags to true. Save and click Refresh.</td><td>The app becomes Ready. With the filter on, the table shows No offline services. Editing a fixture alone does not refresh an open page.</td></tr>
+      <tr><td>Optional fixture only. Temporarily replace the sample array with <code>{}</code>. Refresh and wait for the retry. Restore the original array and click Retry.</td><td>The app reports Unavailable, then returns to Attention. Check Recent activity and the <a href="#t-snapshot">system snapshot</a>.</td></tr>
     </tbody>
   </table></div>
 
@@ -1007,7 +1079,7 @@ npm run build</code></pre>
   <p>Skip this step for Service Board. For an editor, follow the mutation and mock route patterns in <code>src/apps/calibration/</code> as a reference.</p>
   <ol class="steps">
     <li>Define the write method, path, request, response, validation and conflict behavior with the backend. Document the endpoint alongside the <a href="#a-endpoints">REST endpoints</a>.</li>
-    <li>Export a <code>routes</code> array typed as <code>MockRoute[]</code> from <code>src/apps/&lt;id&gt;/mock/routes.ts</code>. Use <code>db.read</code> and <code>db.write</code> for fixtures. Test rejected writes against disposable data. See <a href="#d-mock">Mock API and data files</a>.</li>
+    <li>For local mock support only, export a <code>routes</code> array typed as <code>MockRoute[]</code> from <code>src/apps/&lt;id&gt;/mock/routes.ts</code>. Use <code>db.read</code> and <code>db.write</code> for fixtures. Test rejected writes against disposable data. See <a href="#d-mock">Mock API and data files</a>.</li>
     <li>Wrap the client call with <code>useApiMutation</code>. For a destructive action, await <code>shell.confirm</code> before submitting. Disable duplicate submissions, catch errors, retain the draft on failure and give the user a retry path.</li>
     <li>On success, update or invalidate the local resource. If other windows share it, add a resource key to <code>ChangedResource</code> in <code>src/api/dataChanges.ts</code>, subscribe with <code>watchDataChanges</code> and call <code>publishDataChanges</code> after the write. Check both windows.</li>
   </ol>

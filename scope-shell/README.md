@@ -253,7 +253,7 @@ To defer the UI until first use, add `loadMonitor: () => import('./health')` to 
 
 2. Add `icon.tsx`: a 24×24 outline SVG that takes `className` (default `'icon'`, so it picks up the shared stroke style).
 3. Write `MyApp.tsx` with a default export that takes `{ shell }: ScopeAppProps`. Use `shell.setStatus(...)` to feed the status pane, `shell.logEvent(...)` for the activity list, and `shell.confirm(...)` for confirmations. An app that never calls `setStatus` remains Initializing.
-4. Put the app's endpoint calls in its own `api.ts`. Define a shared read with `createResource`, expose it through `useResource`, and use `useApiMutation` to track pending writes. Place endpoints used by multiple apps in `src/shared/api`. Add data files under `mock-api/<id>/` and `mock/routes.ts` for writes. Routes read and save data with `await db.read(...)` and `await db.write(...)`.
+4. Put the app's endpoint calls in its own `api.ts`. Define a shared read with `createResource`, expose it through `useResource`, and use `useApiMutation` to track pending writes. Place endpoints used by multiple apps in `src/shared/api`. For a [live backend](../_Architecture/SCOPE-Reference-Architecture.html#i-live), skip fixtures and mock handlers. For optional offline development, add fixtures under `mock-api/<id>/` and write handlers in `mock/routes.ts`. See the [BLOS replacement procedure](../_Architecture/SCOPE-Reference-Architecture.html#i-blos) when replacing the existing app under the same ID.
 5. Add any new endpoints to the table above and to the endpoint table in the reference architecture.
 6. Run `npm run check`.
 
