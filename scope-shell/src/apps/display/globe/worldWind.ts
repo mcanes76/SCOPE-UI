@@ -1,5 +1,6 @@
 import sdkUrl from '@nasaworldwind/worldwind/build/dist/worldwind.min.js?url&no-inline';
 import blueMarbleUrl from '@nasaworldwind/worldwind/build/dist/images/BMNG_world.topo.bathy.200405.3.2048x1024.jpg?url&no-inline';
+import { MAX_ZOOM, MIN_ZOOM } from './zoom';
 import type { GlobeArc, GlobeMarker, GlobeView } from './types';
 
 interface Position {
@@ -17,10 +18,6 @@ interface BorderLines {
 interface GeographicOverlays {
   rivers: BorderLine[];
   roads: BorderLine[];
-}
-
-interface RegionalDetail extends GeographicOverlays {
-  tiles: { file: string; bounds: [west: number, south: number, east: number, north: number] }[];
 }
 
 interface Navigator {
@@ -110,7 +107,7 @@ export interface WorldWindSdk {
   Placemark: new (position: Position, eyeDistanceScaling: boolean, attributes: PlacemarkAttributes) => Placemark;
   ImageSource: new (canvas: HTMLCanvasElement) => object;
   Offset: new (xUnits: string, x: number, yUnits: string, y: number) => object;
-  Sector: { new (minLatitude: number, maxLatitude: number, minLongitude: number, maxLongitude: number): object; FULL_SPHERE: object };
+  Sector: { FULL_SPHERE: object };
   OFFSET_FRACTION: string;
   OFFSET_PIXELS: string;
   CLAMP_TO_GROUND: string;
@@ -124,7 +121,7 @@ export async function loadBorders(signal: AbortSignal): Promise<BorderLines> {
   return response.json();
 }
 
-export async function loadRegionalDetail(signal: AbortSignal): Promise<RegionalDetail> {
+export async function loadRegionalDetail(signal: AbortSignal): Promise<GeographicOverlays> {
   const response = await fetch(`${import.meta.env.BASE_URL}geodata/florida-detail.json`, { signal });
   if (!response.ok) throw new Error('Could not load the Florida map detail.');
   return response.json();
@@ -153,10 +150,7 @@ export function loadWorldWind(frame: HTMLIFrameElement, signal: AbortSignal): Pr
   });
 }
 
-const MIN_ZOOM = 0.8;
-const MAX_ZOOM = 320;
 const DETAIL_MIN_ZOOM = 2;
-const REGIONAL_IMAGERY_MIN_ZOOM = 28;
 const STATE_BORDERS_MIN_ZOOM = 3.5;
 const clampLat = (lat: number) => Math.max(-85, Math.min(85, lat));
 const wrapLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
@@ -195,8 +189,6 @@ export function createWorldWindGlobe(
   };
   world.addLayer(detailMap);
 
-  const regionalImagery = new sdk.RenderableLayer('USGS Florida imagery');
-  regionalImagery.enabled = false;
   const globalRivers = new sdk.RenderableLayer('Worldwide rivers');
   globalRivers.enabled = false;
   const globalRoads = new sdk.RenderableLayer('Worldwide roads');
@@ -207,7 +199,7 @@ export function createWorldWindGlobe(
   roads.enabled = false;
   const stateBorders = new sdk.RenderableLayer('State and province borders');
   const countryBorders = new sdk.RenderableLayer('Country borders');
-  for (const layer of [regionalImagery, stateBorders, countryBorders, globalRivers, globalRoads, rivers, roads]) {
+  for (const layer of [stateBorders, countryBorders, globalRivers, globalRoads, rivers, roads]) {
     layer.pickEnabled = false;
     world.addLayer(layer);
   }
@@ -315,8 +307,7 @@ export function createWorldWindGlobe(
       attributes.labelAttributes.offset = new sdk.Offset(sdk.OFFSET_PIXELS, -12, sdk.OFFSET_PIXELS, 5);
       const placemark = new sdk.Placemark(new sdk.Position(marker.lat, marker.lon, 0), false, attributes);
       placemark.altitudeMode = sdk.CLAMP_TO_GROUND;
-      const label = marker.nativeLosActive ? `${marker.id} · Native-LOS` : marker.id;
-      placemark.label = showLabels ? label : '';
+      placemark.label = showLabels ? marker.id : '';
       nodes.addRenderable(placemark);
       ids.set(placemark, marker.id);
     }
@@ -383,12 +374,7 @@ export function createWorldWindGlobe(
       drawLines(stateBorders, states, 'dce6e6a8', 1.2);
       world.redraw();
     },
-    setRegionalDetail(detail: RegionalDetail) {
-      const root = new URL(`${import.meta.env.BASE_URL}imagery/florida/`, window.location.href);
-      for (const { file, bounds: [west, south, east, north] } of detail.tiles) {
-        const sector = new sdk.Sector(south, north, west, east);
-        regionalImagery.addRenderable(new sdk.SurfaceImage(sector, new URL(file, root).href));
-      }
+    setRegionalDetail(detail: GeographicOverlays) {
       drawLines(rivers, detail.rivers, '64c9f4ec', 2, 0.15);
       drawLines(roads, detail.roads, 'ffd187ee', 1.5, 0.15);
       world.redraw();
@@ -412,19 +398,17 @@ export function createWorldWindGlobe(
       links.enabled = show;
       world.redraw();
     },
-    reset() {
+    reset(view: GlobeView) {
       navigator.heading = navigator.tilt = 0;
-      setView(initialView);
+      setView(view);
     },
     draw() {
       // Constrain native mouse and touch zoom to the same bounds as the buttons.
       navigator.range = Math.min(rangeAtOne / MIN_ZOOM, Math.max(rangeAtOne / MAX_ZOOM, navigator.range));
       const showDetail = navigator.range <= rangeAtOne / DETAIL_MIN_ZOOM;
-      const showRegionalImagery = navigator.range <= rangeAtOne / REGIONAL_IMAGERY_MIN_ZOOM;
       const showStateBorders = showStates && navigator.range <= rangeAtOne / STATE_BORDERS_MIN_ZOOM;
-      if (detailMap.enabled !== showDetail || regionalImagery.enabled !== showRegionalImagery || stateBorders.enabled !== showStateBorders) {
+      if (detailMap.enabled !== showDetail || stateBorders.enabled !== showStateBorders) {
         detailMap.enabled = showDetail;
-        regionalImagery.enabled = showRegionalImagery;
         stateBorders.enabled = showStateBorders;
         world.redraw();
       }

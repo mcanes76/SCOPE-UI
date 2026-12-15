@@ -28,7 +28,7 @@ interface DisplayView {
 const INITIAL_VIEW: GlobeView = API_MODE === 'mock'
   ? { lat: 34.0, lon: -84.3, zoom: 8 }
   : { lat: 30.5, lon: -86, zoom: 4.2 };
-const NATIVE_LOS_FOCUS_ZOOM = 140;
+const NATIVE_LOS_FOCUS_ZOOM = 72;
 
 export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
   const initial = viewTransfer?.initialState as DisplayView | undefined;
@@ -107,6 +107,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
             showRivers={showRivers}
             showRoads={showRoads}
             initialView={INITIAL_VIEW}
+            fitOnReset={API_MODE === 'mock'}
             restoredView={initial?.camera}
             focus={focus}
           />

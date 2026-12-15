@@ -43,6 +43,8 @@ export interface GlobeProps {
   showStateBorders?: boolean;
   showRivers?: boolean;
   showRoads?: boolean;
+  /** Frame the regional inventory on first open and reset. */
+  fitOnReset?: boolean;
   initialView?: GlobeView;
   restoredView?: GlobeView;
   /** Pass a new point to center the camera, with an optional zoom. */

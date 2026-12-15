@@ -126,3 +126,30 @@ test('the session keeps 50 entries and never reuses IDs after a clear', () => {
   assert.deepEqual(state.events, []);
   assert.equal(reducer(state, event).events[0].id, 57);
 });
+
+test('globe slider covers the full range with consistent proportional steps', async () => {
+  const { zoomAt, zoomPercent, MIN_ZOOM, MAX_ZOOM } = await import('../src/apps/display/globe/zoom.ts');
+  assert.equal(zoomAt(0), MIN_ZOOM);
+  assert.equal(zoomAt(100), MAX_ZOOM);
+  for (const value of [1, 8, 30, 72, 140, 320]) {
+    assert.ok(Math.abs(zoomAt(zoomPercent(value)) - value) < 1e-9);
+  }
+  assert.ok(Math.abs(zoomAt(20) / zoomAt(10) - zoomAt(90) / zoomAt(80)) < 1e-9);
+});
+
+test('regional overview adjusts to aspect ratio and handles empty and coincident markers', async () => {
+  const { regionalOverview } = await import('../src/apps/display/globe/zoom.ts');
+  const fallback = { lat: 0, lon: 0, zoom: 1 };
+  const nodes = [{ lat: 27, lon: -83 }, { lat: 29, lon: -81 }];
+  const fit = (points, w, h) => regionalOverview(points, w, h, fallback);
+  assert.equal(fit([], 800, 600), fallback);
+  assert.equal(fit(nodes, 0, 0), fallback);
+  assert.equal(fit([nodes[0], nodes[0]], 800, 600).zoom, 72);
+  const wide = fit(nodes, 1200, 500);
+  assert.equal(wide.lat, 28);
+  assert.equal(wide.lon, -82);
+  assert.ok(wide.zoom < fit(nodes, 800, 600).zoom);
+  const across = fit([{ lat: 0, lon: 179 }, { lat: 0, lon: -179 }], 800, 600);
+  assert.equal(Math.abs(across.lon), 180);
+  assert.ok(across.zoom > 50);
+});

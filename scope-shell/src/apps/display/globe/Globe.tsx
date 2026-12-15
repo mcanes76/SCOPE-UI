@@ -2,6 +2,7 @@ import { Button, IconButton } from '../../../shared/ui';
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 import type { GlobeProps, GlobeView } from './types';
 import type { createWorldWindGlobe, WorldWindGlobe, WorldWindSdk } from './worldWind';
+import { regionalOverview, zoomAt, zoomPercent, ZOOM_STEP } from './zoom';
 import './Globe.css';
 
 const DEFAULT_VIEW: GlobeView = { lat: 20, lon: 0, zoom: 1 };
@@ -15,7 +16,7 @@ export function Globe({
   ref, markers, arcs = EMPTY_ARCS, selectedId, onSelect, showArcs = true, showLabels = true,
   showCountryBorders = true, showStateBorders = true,
   showRivers = false, showRoads = false,
-  initialView = DEFAULT_VIEW, restoredView, focus,
+  fitOnReset = false, initialView = DEFAULT_VIEW, restoredView, focus,
 }: GlobeProps) {
   const container = useRef<HTMLDivElement>(null);
   const [globe, setGlobe] = useState<WorldWindGlobe | null>(null);
@@ -23,15 +24,20 @@ export function Globe({
   const [bordersUnavailable, setBordersUnavailable] = useState(false);
   const [regionalDetail, setRegionalDetail] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [globalOverlayStatus, setGlobalOverlayStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const loadedRegionalDetail = useRef<WorldWindGlobe | null>(null);
   const loadedGlobalOverlays = useRef<WorldWindGlobe | null>(null);
   const showGlobalOverlays = showRivers || showRoads;
   const [attempt, setAttempt] = useState(0);
-  const [camera, setCamera] = useState(() => readout(restoredView ?? initialView));
+  const [camera, setCamera] = useState(restoredView ?? initialView);
   const selectMarker = useEffectEvent((id: string) => onSelect?.(id));
+  function overview() {
+    const host = container.current;
+    return fitOnReset && host
+      ? regionalOverview(markers, host.clientWidth, host.clientHeight, initialView)
+      : initialView;
+  }
   const createGlobe = useEffectEvent((create: typeof createWorldWindGlobe, sdk: WorldWindSdk, canvas: HTMLCanvasElement) => {
-    const globe = create(sdk, canvas, initialView, (id) => selectMarker(id));
-    if (restoredView) globe.setView(restoredView);
-    return globe;
+    return create(sdk, canvas, restoredView ?? overview(), (id) => selectMarker(id));
   });
 
   useImperativeHandle(ref, () => ({
@@ -47,14 +53,17 @@ export function Globe({
     let animation = 0;
     let visible = false;
     let lastCamera = '';
+    let lastZoom = 0;
 
     function draw() {
       animation = 0;
       if (!renderer || !visible) return;
       renderer.draw();
-      const nextCamera = readout(renderer.getView());
-      if (nextCamera !== lastCamera) {
-        lastCamera = nextCamera;
+      const nextCamera = renderer.getView();
+      const nextReadout = readout(nextCamera);
+      if (nextReadout !== lastCamera || nextCamera.zoom !== lastZoom) {
+        lastZoom = nextCamera.zoom;
+        lastCamera = nextReadout;
         setCamera(nextCamera);
       }
       animation = requestAnimationFrame(draw);
@@ -66,7 +75,7 @@ export function Globe({
       frame.className = 'globe-frame';
       parent.append(frame);
       try {
-        const { createWorldWindGlobe, loadBorders, loadRegionalDetail, loadWorldWind } = await import('./worldWind');
+        const { createWorldWindGlobe, loadBorders, loadWorldWind } = await import('./worldWind');
         if (lifecycle.signal.aborted) return;
         const sdk = await loadWorldWind(frame, lifecycle.signal);
         if (lifecycle.signal.aborted) return;
@@ -86,13 +95,6 @@ export function Globe({
           if (!lifecycle.signal.aborted) globe.setBorders(borders);
         }).catch(() => {
           if (!lifecycle.signal.aborted) setBordersUnavailable(true);
-        });
-        void loadRegionalDetail(lifecycle.signal).then((detail) => {
-          if (lifecycle.signal.aborted) return;
-          globe.setRegionalDetail(detail);
-          setRegionalDetail('ready');
-        }).catch(() => {
-          if (!lifecycle.signal.aborted) setRegionalDetail('unavailable');
         });
       } catch {
         if (lifecycle.signal.aborted) return;
@@ -129,17 +131,32 @@ export function Globe({
   useEffect(() => globe?.showBorders(showCountryBorders, showStateBorders), [globe, showCountryBorders, showStateBorders]);
   useEffect(() => globe?.showOverlays(showRivers, showRoads), [globe, showRivers, showRoads]);
   useEffect(() => {
-    if (!globe || !showGlobalOverlays || loadedGlobalOverlays.current === globe) return;
+    if (!globe || !showGlobalOverlays) return;
     const controller = new AbortController();
-    setGlobalOverlayStatus('loading');
-    void import('./worldWind').then(({ loadGlobalOverlays }) => loadGlobalOverlays(controller.signal)).then((data) => {
-      if (controller.signal.aborted) return;
-      globe.setGlobalOverlays(data);
-      loadedGlobalOverlays.current = globe;
-      setGlobalOverlayStatus('ready');
-    }).catch(() => {
-      if (!controller.signal.aborted) setGlobalOverlayStatus('unavailable');
-    });
+    const { signal } = controller;
+    const sdk = import('./worldWind');
+    if (loadedGlobalOverlays.current !== globe) {
+      setGlobalOverlayStatus('loading');
+      void sdk.then(module => module.loadGlobalOverlays(signal)).then(data => {
+        if (signal.aborted) return;
+        globe.setGlobalOverlays(data);
+        loadedGlobalOverlays.current = globe;
+        setGlobalOverlayStatus('ready');
+      }).catch(() => {
+        if (!signal.aborted) setGlobalOverlayStatus('unavailable');
+      });
+    }
+    if (loadedRegionalDetail.current !== globe) {
+      setRegionalDetail('loading');
+      void sdk.then(module => module.loadRegionalDetail(signal)).then(data => {
+        if (signal.aborted) return;
+        globe.setRegionalDetail(data);
+        loadedRegionalDetail.current = globe;
+        setRegionalDetail('ready');
+      }).catch(() => {
+        if (!signal.aborted) setRegionalDetail('unavailable');
+      });
+    }
     return () => controller.abort();
   }, [globe, showGlobalOverlays]);
   useEffect(() => {
@@ -174,21 +191,28 @@ export function Globe({
               <IconButton label="Tilt south" onClick={() => move(-1, 0)}>▼</IconButton>
               <IconButton label="Rotate east" onClick={() => move(0, 1)}>▶</IconButton>
             </div>
-            <div className="overlay-group column" role="group" aria-label="Zoom">
-              <IconButton label="Zoom in" onClick={() => move(0, 0, 1.4)}>+</IconButton>
-              <IconButton label="Zoom out" onClick={() => move(0, 0, 1 / 1.4)}>−</IconButton>
+            <div className="overlay-group globe-zoom" role="group" aria-label="Zoom">
+              <IconButton label="Zoom out" onClick={() => move(0, 0, 1 / ZOOM_STEP)}>−</IconButton>
+              <input type="range" min="0" max="100" step="0.5" aria-label="Globe zoom"
+                aria-valuetext={camera.zoom.toFixed(1) + '×'} value={zoomPercent(camera.zoom)}
+                onChange={event => {
+                  const next = { ...globe.getView(), zoom: zoomAt(event.currentTarget.valueAsNumber) };
+                  globe.setView(next);
+                  setCamera(next);
+                }} />
+              <IconButton label="Zoom in" onClick={() => move(0, 0, ZOOM_STEP)}>+</IconButton>
             </div>
             <div className="overlay-group">
-              <button type="button" className="text" title="Reset view" onClick={() => globe.reset()}>Reset</button>
+              <button type="button" className="text" title="Reset view" onClick={() => globe.reset(overview())}>Reset</button>
             </div>
           </div>
           <div className="globe-readout mono">
             {bordersUnavailable && <div role="status">Borders unavailable</div>}
-            {regionalDetail === 'unavailable' && <div role="status">Florida map detail unavailable</div>}
+            {showGlobalOverlays && regionalDetail === 'unavailable' && <div role="status">Florida map detail unavailable</div>}
             {showGlobalOverlays && globalOverlayStatus === 'loading' && <div role="status">Loading worldwide overlays…</div>}
             {showGlobalOverlays && globalOverlayStatus === 'unavailable' && <div role="status">Worldwide overlays unavailable</div>}
-            <div>NASA{showGlobalOverlays && ' · Natural Earth'}{regionalDetail === 'ready' && ' · USDA/USGS · U.S. Census Bureau'}</div>
-            {camera}
+            <div>NASA{showGlobalOverlays && ' · Natural Earth'}{showGlobalOverlays && regionalDetail === 'ready' && ' \u00b7 USGS \u00b7 U.S. Census Bureau'}</div>
+            {readout(camera)}
           </div>
         </>
       )}
