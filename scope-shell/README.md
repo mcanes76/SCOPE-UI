@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite front end for SCOPE. The shell is the container: header, application navigation on the left, the active application in the middle, and a status pane on the right. It ships with BLOS, Display, and Sensor Alignment.
 
-The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (Architecture, Developer Notes and Testing & Diagnostics). This README is the short version. When the two disagree, fix both.
+The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (Architecture, Developer Notes, Testing & Diagnostics and [App Integration](../_Architecture/SCOPE-Reference-Architecture.html#integration)). This README is the short version. When the two disagree, fix both.
 
 ## Prerequisites
 

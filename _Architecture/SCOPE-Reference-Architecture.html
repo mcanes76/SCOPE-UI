@@ -108,20 +108,27 @@
   ol.steps { padding-left: 22px; }
   ol.steps > li { margin: 10px 0; }
 
+  #integration h3 code, #integration p code, #integration li code { overflow-wrap: anywhere; }
+  @media (max-width: 1080px) {
+    .crumb, .sep { display: none; }
+  }
   @media (max-width: 900px) {
     .layout { grid-template-columns: 1fr; }
     .toc { display: none; }
     .apps, .flow { grid-template-columns: 1fr; }
     .flow .box:not(:last-child)::after { content: '↓'; right: 50%; top: auto; bottom: -10px; transform: translate(50%, 50%); }
     .regions { grid-template-columns: 90px minmax(0, 1fr) 90px; }
-    .crumb, .sep { display: none; }
     .doc { padding: 16px 16px 60px; }
   }
-  @media (max-width: 680px) {
+  @media (max-width: 820px) {
     .top { padding: 0 6px; }
     .top .left { display: none; }
     .tabs { width: 100%; gap: 0; }
     .tabs button { flex: 1; padding: 6px 2px; font-size: 12px; }
+  }
+  @media (max-width: 480px) {
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+    .tabs button { padding: 4px 0; }
   }
 </style>
 </head>
@@ -137,6 +144,7 @@
     <button role="tab" id="tab-architecture" aria-controls="architecture" aria-selected="true" data-tab="architecture">Architecture</button>
     <button role="tab" id="tab-developer-notes" aria-controls="developer-notes" aria-selected="false" data-tab="developer-notes">Developer Notes</button>
     <button role="tab" id="tab-testing" aria-controls="testing" aria-selected="false" data-tab="testing">Testing &amp; Diagnostics</button>
+    <button role="tab" id="tab-integration" aria-controls="integration" aria-selected="false" data-tab="integration">App Integration</button>
   </nav>
 </header>
 
@@ -185,6 +193,7 @@
   <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. The shell saves widths and open states per application in this browser. See <a href="#d-panes">Pane state</a> for layout modes, shortcuts and narrow windows.</p>
 
   <h2 id="a-apps">Application model</h2>
+  <p>To build and register a new application, start with <a href="#i-plan">App Integration</a>.</p>
   <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> controls which apps the shell mounts and their order. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single bundled app with its own host and data providers.</p>
   <div class="apps">
     <div class="app-card" style="--app:var(--id-0)">
@@ -418,6 +427,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   </ul>
 
   <h2 id="d-add-app">Adding an application</h2>
+  <p>For a complete working example, follow the <a href="#integration">App Integration walkthrough</a>. The checklist below summarizes the main steps.</p>
   <ol class="steps">
     <li><strong>Create the folder</strong> <code>src/apps/&lt;id&gt;/</code>. Keep everything the app needs inside it.</li>
     <li><strong>Add an icon</strong> in <code>icon.tsx</code>: a 24×24 outline SVG that accepts <code>className</code>. Use <code>stroke="currentColor"</code> via the shared <code>.icon</code> class so the nav can color it.</li>
@@ -779,6 +789,255 @@ npm run build</code></pre>
     <li>Switch apps with an unsaved draft. Check that it survives navigation. Change the topology zoom, pop out and return, then check that the camera is restored. Discard test drafts without saving.</li>
   </ol>
   <p>See <a href="#d-checks">Checks before merging</a> for deployment checks and <a href="#a-data">Data flow</a> for resource ownership.</p>
+</article>
+
+<!-- ======================== APPLICATION INTEGRATION ======================== -->
+<article class="doc" id="integration" role="tabpanel" aria-labelledby="tab-integration" hidden>
+  <div class="eyebrow">SCOPE-UI / scope-shell / Integration guide</div>
+  <h1>Integrate an application into SCOPE</h1>
+  <p class="lead">Build a Service Board that lists two services, reports health before its first visit and preserves a filter across a pop-out. Follow the steps in order for a working example, or use the file paths to adapt an existing React app.</p>
+  <div class="flow" aria-label="Integration sequence">
+    <div class="box"><strong>Prepare</strong>Choose a stable ID and map the app to the shell contract.</div>
+    <div class="box"><strong>Connect</strong>Read a mock endpoint and share its result with a health monitor.</div>
+    <div class="box"><strong>Register</strong>Add a view, an icon and a discoverable manifest.</div>
+    <div class="box"><strong>Verify</strong>Exercise both hosts, check failures and deploy with a live endpoint.</div>
+  </div>
+  <div class="callout"><strong>What you will change</strong><br>Six new files give you a read-only app. Each file block below contains the full file. All paths start in <code>scope-shell/</code>. The example uses the installed React and SCOPE APIs. The deployment override and write support are optional.</div>
+
+  <h2 id="i-plan">1. Map the application to the shell</h2>
+  <p>Choose a unique, stable ID. Use lowercase letters and digits with single hyphens between words. The ID appears in routes, saved workspace settings and deployment overrides. This example uses <code>service-board</code> and the display name <strong>Service Board</strong>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Existing application part</th><th>Where it belongs in SCOPE</th></tr></thead>
+    <tbody>
+      <tr><td>Startup and layout</td><td>Export the workspace content as a React component. Leave <code>createRoot</code>, the router, shell header, navigation and status pane to the host. A separate executable or URL needs a React integration layer before it can use this contract.</td></tr>
+      <tr><td>Business logic and styles</td><td>Keep them in the app folder. Scope CSS to the app and use <a href="#d-styling">theme tokens</a>. Replace global page selectors, fixed viewport heights and global IDs with styles and IDs local to the component.</td></tr>
+      <tr><td>Data and events</td><td>Use the REST client and existing shared resources. Pass health, activity and confirmations through <a href="#d-shell-api">ShellApi</a>. Use the same interface when running standalone.</td></tr>
+      <tr><td>State</td><td>Keep filters and drafts in React. Transfer serializable view state through <code>useAppView</code>. Keep authoritative records in the API.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Import only types from <code>../../shell/contracts</code>. Keep reusable UI and cross-app data in <code>src/shared/</code>. The <a href="#a-boundaries">boundary check</a> rejects imports from sibling applications and shell implementation files.</p>
+
+  <h2 id="i-setup">2. Prepare the workspace</h2>
+  <p>Check the <a href="#d-prereqs">prerequisites</a>. From the repository root, run <code>cd scope-shell</code>. On a fresh checkout, run <code>npm ci</code> here to install the locked packages. Then check the baseline and create the two folders.</p>
+  <pre><code>npm run check
+mkdir src/apps/service-board
+mkdir mock-api/service-board</code></pre>
+  <p>Use a different ID if either folder already belongs to another feature. Create the manifest last so the registry only discovers the app once all its imports exist. Leave <code>src/apps/registry.ts</code>, <code>AppNav.tsx</code> and the shell routes unchanged.</p>
+
+  <h2 id="i-data">3. Define the data and mock response</h2>
+  <p>The sample reads <code>GET /api/service-board/services</code>. Each row needs a unique string ID, a display name and a Boolean online flag. Save this JSON so the mock server can answer the GET directly.</p>
+  <h3><code>mock-api/service-board/services.json</code></h3>
+  <pre><code data-file="mock-api/service-board/services.json">[
+  { "id": "catalog", "name": "Catalog", "online": true },
+  { "id": "reports", "name": "Reports", "online": false }
+]</code></pre>
+  <p>Start <code>npm run dev</code> from <code>scope-shell/</code>. Open <code>/api/service-board/services</code> at the local address Vite prints. Expect the two JSON records above. Keep the server running and use a second terminal in the same directory for checks.</p>
+  <p>Define the resource once at module scope. The client supplies the API prefix. Passing the abort signal allows the resource to cancel superseded reads. Validate the response before publishing it to consumers.</p>
+  <h3><code>src/apps/service-board/api.ts</code></h3>
+  <pre><code data-file="src/apps/service-board/api.ts">import { api } from '../../api/client';
+import { createResource } from '../../api/resource';
+
+interface Service {
+  id: string;
+  name: string;
+  online: boolean;
+}
+
+function isService(value: unknown): value is Service {
+  return typeof value === 'object' &amp;&amp; value !== null &amp;&amp;
+    'id' in value &amp;&amp; typeof value.id === 'string' &amp;&amp;
+    'name' in value &amp;&amp; typeof value.name === 'string' &amp;&amp;
+    'online' in value &amp;&amp; typeof value.online === 'boolean';
+}
+
+export const services = createResource(async signal =&gt; {
+  const data = await api.get&lt;unknown&gt;('/service-board/services', signal);
+  if (!Array.isArray(data) || !data.every(isService)) {
+    throw new Error('Unexpected service list.');
+  }
+  return data;
+});</code></pre>
+  <div class="callout"><strong>Reusing an endpoint</strong><br>If the app needs the same inventory as Display and BLOS, call <code>useNodes()</code> from <code>src/shared/api/nodes.ts</code>. Reuse its cache and refresh behavior. A new fixture and resource are only needed for new data.</div>
+
+  <h2 id="i-health">4. Report health before first use</h2>
+  <p>The named hook below subscribes to the resource and publishes status in an effect. The default export is the lightweight component that runs while the app is unvisited. Keep view imports out of this module to preserve lazy loading.</p>
+  <h3><code>src/apps/service-board/health.ts</code></h3>
+  <pre><code data-file="src/apps/service-board/health.ts">import { useEffect } from 'react';
+import { useResource } from '../../api/resource';
+import type { ScopeAppProps, ShellApi } from '../../shell/contracts';
+import { services } from './api';
+
+export function useServices(shell: ShellApi) {
+  const result = useResource(services);
+  const { data, isError, updatedAt } = result;
+
+  useEffect(() =&gt; {
+    if (isError) {
+      shell.setStatus({
+        level: 'unavailable', summary: 'Could not load services',
+        dataUpdatedAt: updatedAt,
+      });
+    } else if (!data) {
+      shell.setStatus({ level: 'initializing', summary: 'Loading services' });
+    } else {
+      const offline = data.filter(service =&gt; !service.online).length;
+      shell.setStatus({
+        level: offline ? 'warning' : 'ready',
+        summary: offline + ' offline out of ' + data.length,
+        details: { Services: data.length, Offline: offline },
+        dataUpdatedAt: updatedAt,
+      });
+    }
+  }, [shell, data, isError, updatedAt]);
+
+  return result;
+}
+
+export default function ServiceMonitor({ shell }: ScopeAppProps) {
+  useServices(shell);
+  return null;
+}</code></pre>
+  <p>The initial two records produce <strong>Attention</strong> with one offline service. This example treats an empty list as Ready. Choose a rule that fits your application. A failed read takes priority over cached data, while <code>dataUpdatedAt</code> retains the last successful response time.</p>
+  <p>Use <code>shell.logEvent</code> for meaningful actions that the shell does not already record. The shell logs health transitions automatically. Avoid logging on every render or including credentials and private payloads.</p>
+
+  <h2 id="i-view">5. Build the workspace and preserve state</h2>
+  <p>Use <code>ScopeAppProps</code> for the component boundary. The single scrollable panel below works in docked, compact, focus and standalone layouts. For multiple views, follow the <a href="#d-patterns">tab and panel patterns</a>.</p>
+  <h3><code>src/apps/service-board/ServiceBoard.tsx</code></h3>
+  <pre><code data-file="src/apps/service-board/ServiceBoard.tsx">import { useState } from 'react';
+import type { ScopeAppProps } from '../../shell/contracts';
+import { useAppView } from '../../shared/appView';
+import { Button, DataTable, QueryGate, StatusTag } from '../../shared/ui';
+import { useServices } from './health';
+
+export default function ServiceBoard({ shell, viewTransfer }: ScopeAppProps) {
+  const result = useServices(shell);
+  const saved = viewTransfer?.initialState;
+  const [offlineOnly, setOfflineOnly] = useState(
+    typeof saved === 'object' &amp;&amp; saved !== null &amp;&amp;
+    'offlineOnly' in saved &amp;&amp; saved.offlineOnly === true
+  );
+  useAppView(viewTransfer, () =&gt; ({ state: { offlineOnly } }));
+
+  const rows = (result.data ?? []).filter(s =&gt; !offlineOnly || !s.online);
+  const refresh = () =&gt; { void result.refetch(); };
+
+  return (
+    &lt;div className="app-root"&gt;
+      &lt;div className="tab-panel scroll"&gt;
+        &lt;div className="app-body"&gt;
+          &lt;div className="actions"&gt;
+            &lt;label&gt;
+              &lt;input type="checkbox" checked={offlineOnly}
+                onChange={e =&gt; setOfflineOnly(e.target.checked)} /&gt;
+              Offline only
+            &lt;/label&gt;
+            &lt;Button onClick={refresh}&gt;Refresh&lt;/Button&gt;
+          &lt;/div&gt;
+          &lt;QueryGate loading={result.isLoading} error={result.error} onRetry={refresh}&gt;
+            &lt;DataTable label="Services" columns={['Service', 'State']}
+              empty={offlineOnly ? 'No offline services.' : 'No services configured.'}&gt;
+              {rows.map(service =&gt; (
+                &lt;tr key={service.id}&gt;
+                  &lt;td&gt;{service.name}&lt;/td&gt;
+                  &lt;td&gt;
+                    &lt;StatusTag level={service.online ? 'ready' : 'warning'}&gt;
+                      {service.online ? 'Online' : 'Offline'}
+                    &lt;/StatusTag&gt;
+                  &lt;/td&gt;
+                &lt;/tr&gt;
+              ))}
+            &lt;/DataTable&gt;
+          &lt;/QueryGate&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+  <p>The filter changes only the rows on screen. Health still describes the full data set. <code>QueryGate</code> handles loading and retry, and <code>DataTable</code> renders the empty state. Keep hooks above conditional returns so snapshot registration also works while loading.</p>
+  <p><code>useAppView</code> registers a capture function for managed pop-outs. Restore fields from <code>viewTransfer?.initialState</code> and validate them before use. Keep snapshots small. Exclude DOM references, functions, credentials and request objects. For writes, include <code>busy: mutation.isPending</code> alongside <code>state</code> to prevent transfer during a pending save.</p>
+
+  <h2 id="i-register">6. Register the icon and manifest</h2>
+  <p>Forward the navigation class to the SVG. The shell supplies the accessible link name and its current health.</p>
+  <h3><code>src/apps/service-board/icon.tsx</code></h3>
+  <pre><code data-file="src/apps/service-board/icon.tsx">export function ServiceIcon({ className }: { className?: string }) {
+  return (
+    &lt;svg className={className} viewBox="0 0 24 24" aria-hidden="true"&gt;
+      &lt;rect x="3" y="4" width="18" height="16" rx="2" /&gt;
+      &lt;path d="M7 9h1m3 0h6M7 15h1m3 0h6" /&gt;
+    &lt;/svg&gt;
+  );
+}</code></pre>
+  <p>Save the following manifest last. The registry looks one directory below <code>src/apps/</code> for files named <code>manifest.ts</code>. Keep both imports dynamic and match file name capitalization exactly.</p>
+  <h3><code>src/apps/service-board/manifest.ts</code></h3>
+  <pre><code data-file="src/apps/service-board/manifest.ts">import type { ScopeAppManifest } from '../../shell/contracts';
+import { ServiceIcon } from './icon';
+
+const manifest: ScopeAppManifest = {
+  id: 'service-board',
+  name: 'Service Board',
+  order: 40,
+  identityColor: '#49E2CD',
+  icon: ServiceIcon,
+  loadMonitor: () =&gt; import('./health'),
+  load: () =&gt; import('./ServiceBoard'),
+};
+
+export default manifest;</code></pre>
+  <p><code>order: 40</code> places the sample after the three default apps. The icon color identifies the app. The shell controls the health dot. Omitting <code>loadMonitor</code> causes the full UI to load as soon as the app is enabled. See the <a href="#a-apps">manifest contract and lifecycle</a>.</p>
+  <div class="callout"><strong>Checkpoint</strong><br>Reload the shell on an existing app. Service Board should appear in navigation and report Attention before you open it. Visit <code>/apps/service-board</code>. You should see Catalog online and Reports offline.</div>
+
+  <h2 id="i-verify">7. Verify both hosts and recovery</h2>
+  <p>Run these commands in <code>scope-shell/</code>. The build includes strict TypeScript and import checks. The test suite runs separately. Add tests for your own data validation and state transitions alongside the <a href="#t-tests">existing suites</a>.</p>
+  <pre><code>npm run check
+npm test
+npm run build</code></pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Action</th><th>Expected result</th></tr></thead>
+    <tbody>
+      <tr><td>Select Offline only. Switch to another app and back.</td><td>Only Reports remains visible. The status card still counts both services.</td></tr>
+      <tr><td>Use Tab and Space to toggle the filter. Collapse the panes and resize the browser.</td><td>Focus stays visible and the panel scrolls within the workspace.</td></tr>
+      <tr><td>Open <code>/standalone.html?app=service-board</code> directly.</td><td>A fresh independent view opens with both services. It has its own page cache.</td></tr>
+      <tr><td>In the shell, enable the filter, choose Pop out and then Return to shell.</td><td>The managed window receives the filter. The shell restores it on return. See <a href="#d-pop-outs">managed pop-outs</a>.</td></tr>
+      <tr><td>In the sample JSON, set both flags to true. Save and click Refresh.</td><td>The app becomes Ready. With the filter on, the table shows No offline services. Editing a fixture alone does not refresh an open page.</td></tr>
+      <tr><td>Temporarily replace the sample array with <code>{}</code>. Refresh and wait for the retry. Restore the original array and click Retry.</td><td>The app reports Unavailable, then returns to Attention. Check Recent activity and the <a href="#t-snapshot">system snapshot</a>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="i-writes">8. Add writes if your app needs them</h2>
+  <p>Skip this step for Service Board. For an editor, follow the mutation and mock route patterns in <code>src/apps/calibration/</code> as a reference.</p>
+  <ol class="steps">
+    <li>Define the write method, path, request, response, validation and conflict behavior with the backend. Document the endpoint alongside the <a href="#a-endpoints">REST endpoints</a>.</li>
+    <li>Export a <code>routes</code> array typed as <code>MockRoute[]</code> from <code>src/apps/&lt;id&gt;/mock/routes.ts</code>. Use <code>db.read</code> and <code>db.write</code> for fixtures. Test rejected writes against disposable data. See <a href="#d-mock">Mock API and data files</a>.</li>
+    <li>Wrap the client call with <code>useApiMutation</code>. For a destructive action, await <code>shell.confirm</code> before submitting. Disable duplicate submissions, catch errors, retain the draft on failure and give the user a retry path.</li>
+    <li>On success, update or invalidate the local resource. If other windows share it, add a resource key to <code>ChangedResource</code> in <code>src/api/dataChanges.ts</code>, subscribe with <code>watchDataChanges</code> and call <code>publishDataChanges</code> after the write. Check both windows.</li>
+  </ol>
+
+  <h2 id="i-deploy">9. Configure and release</h2>
+  <p>Unlisted bundled apps are enabled by default. To override the order or hide an app, merge the entry into the existing <code>apps</code> object in <code>public/scope-apps.json</code> or its deployed copy. Preserve the other entries.</p>
+  <pre><code>{
+  "apps": {
+    "service-board": { "enabled": true, "order": 40 }
+  }
+}</code></pre>
+  <ol class="steps">
+    <li>Test with <code>enabled</code> set to false. Refocus the shell and verify the app disappears. Restore true and verify it returns. Disabling unmounts the view, so save work first.</li>
+    <li>Provide the live endpoint with the same response shape. Check <a href="#d-live">live API configuration</a> and run <code>npm run dev:live</code> against a test backend. The sample JSON is served only by the mock development server.</li>
+    <li>Run <code>npm run build -- --mode live</code> to load <code>.env.live</code> for the production bundle. Configure the deployed server to route the API prefix to the backend. The Vite development proxy runs only during development. Deploy the generated <code>dist/</code> files together, including <code>standalone.html</code> and lazy chunks. Route direct <code>/apps/...</code> visits to <code>index.html</code>. Keep API routes and static files out of the fallback.</li>
+    <li>Repeat the <a href="#d-checks">production smoke checks</a>. Update the app inventory, API documentation, sample data and README for the real integration.</li>
+  </ol>
+  <div class="callout warn"><strong>Deployment scope</strong><br>The registry controls shell visibility. Standalone can still resolve a bundled app by ID. Enforce access on the host and API. To remove an app from future bundles, first remove its deployment override, then remove its app files and unused fixtures and rebuild.</div>
+
+  <h2 id="i-troubleshoot">Troubleshooting</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Symptom</th><th>Check first</th></tr></thead>
+    <tbody>
+      <tr><td>App missing or shell fails at startup</td><td>Check the manifest path, unique ID and default export. Restart the dev server if necessary. Check deployment overrides and Recent activity. A config entry alone cannot add an unbundled app.</td></tr>
+      <tr><td>Status remains Initializing</td><td>Confirm both the monitor and view call the same status hook. Inspect the GET response and verify the effect reaches <code>setStatus</code>.</td></tr>
+      <tr><td>Module failed to load</td><td>Check import spelling and case, the default component export and whether all generated chunks were deployed. Use Reload application after fixing the problem.</td></tr>
+      <tr><td>Mock works but production fails</td><td>Verify the API root and response body. An HTML response often means the SPA fallback intercepted an API request.</td></tr>
+      <tr><td>Pop out stays disabled or loses edits</td><td>Check snapshot registration, the busy flag and restoration of each field. Verify both pages share the same origin and the deployment permits the opener connection.</td></tr>
+    </tbody>
+  </table></div>
 </article>
 
   </main>
