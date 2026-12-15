@@ -1,3 +1,4 @@
+import { Button, Dialog } from '../shared/ui';
 import { useState } from 'react';
 import { filterEvents, type ShellEvent } from './activity';
 import type { EventSeverity, ScopeAppManifest } from './contracts';
@@ -57,41 +58,36 @@ export function ActivityLog({ apps }: { apps: readonly ScopeAppManifest[] }) {
         <h3>Recent activity</h3>
         <span className="mono muted" role="status">{matches.length} of {events.length}</span>
       </div>
-      {pending ? (
-        <div className="clear-events">
-          <p>Clear {pending.size} {filtered ? 'matching ' : ''}{pending.size === 1 ? 'event' : 'events'} from this session?</p>
-          <div className="actions">
-            <button className="btn small" type="button" onClick={() => setPending(undefined)}>Cancel</button>
-            <button className="btn small error-text" type="button" onClick={() => {
-              clearEvents(pending);
-              setPending(undefined);
-            }}>Confirm clear</button>
-          </div>
+      {pending && (
+        <Dialog title="Clear recent activity?" onCancel={() => setPending(undefined)}
+          message={`Clear ${pending.size} ${filtered ? 'matching ' : ''}${pending.size === 1 ? 'event' : 'events'} from this session?`}>
+          <Button onClick={() => setPending(undefined)}>Cancel</Button>
+          <Button variant="primary" onClick={() => {
+            clearEvents(pending);
+            setPending(undefined);
+          }}>Confirm clear</Button>
+        </Dialog>
+      )}
+      <div className="actions">
+        <Button small aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen(!filtersOpen)}>{filtered ? 'Filtered' : 'Filter'}</Button>
+        <Button small disabled={!matches.length}
+          onClick={() => setPending(new Set(matches.map(event => event.id)))}>{filtered ? 'Clear matches' : 'Clear'}</Button>
+      </div>
+      {filtersOpen && (
+        <div className="event-filters" onChange={() => setLimit(8)}>
+          <select aria-label="Event severity" value={severity} onChange={e => setSeverity(e.target.value)}>
+            <option value="">All levels</option>
+            {Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <select aria-label="Event source" value={source} onChange={e => setSource(e.target.value)}>
+            <option value="">All sources</option>
+            <option value="shell">Shell</option>
+            {Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <input type="search" aria-label="Search activity" placeholder="Search activity" value={query} onChange={e => setQuery(e.target.value)} />
+          {filtered && <Button small onClick={reset}>Reset filters</Button>}
         </div>
-      ) : (
-        <>
-          <div className="actions">
-            <button type="button" className="btn small" aria-expanded={filtersOpen}
-              onClick={() => setFiltersOpen(!filtersOpen)}>{filtered ? 'Filtered' : 'Filter'}</button>
-            <button type="button" className="btn small" disabled={!matches.length}
-              onClick={() => setPending(new Set(matches.map(event => event.id)))}>{filtered ? 'Clear matches' : 'Clear'}</button>
-          </div>
-          {filtersOpen && (
-            <div className="event-filters" onChange={() => setLimit(8)}>
-              <select aria-label="Event severity" value={severity} onChange={e => setSeverity(e.target.value)}>
-                <option value="">All levels</option>
-                {Object.entries(labels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-              <select aria-label="Event source" value={source} onChange={e => setSource(e.target.value)}>
-                <option value="">All sources</option>
-                <option value="shell">Shell</option>
-                {Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select>
-              <input type="search" aria-label="Search activity" placeholder="Search activity" value={query} onChange={e => setQuery(e.target.value)} />
-              {filtered && <button className="btn small" type="button" onClick={reset}>Reset filters</button>}
-            </div>
-          )}
-        </>
       )}
       {!matches.length && <p className="card-note">{events.length ? 'No matching events.' : 'No recent activity.'}</p>}
       <ul className="events">
@@ -99,7 +95,7 @@ export function ActivityLog({ apps }: { apps: readonly ScopeAppManifest[] }) {
           <Entry key={event.id} event={event} source={event.appId ? names.get(event.appId) ?? event.appId : 'Shell'} />
         ))}
       </ul>
-      {matches.length > limit && <button type="button" className="btn small" onClick={() => setLimit(limit + 8)}>Show more ({matches.length - limit})</button>}
+      {matches.length > limit && <Button small onClick={() => setLimit(limit + 8)}>Show more ({matches.length - limit})</Button>}
     </section>
   );
 }

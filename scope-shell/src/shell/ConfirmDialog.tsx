@@ -1,28 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { Button, Dialog } from '../shared/ui';
 import type { ConfirmOptions } from './contracts';
 
 export function ConfirmDialog({ options, onSettle }: { options: ConfirmOptions | null; onSettle: (ok: boolean) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (options && !dialog.open) dialog.showModal();
-    if (!options && dialog.open) dialog.close();
-  }, [options]);
-
+  if (!options) return null;
   return (
-    <dialog ref={ref} className="confirm-dialog" onCancel={(e) => { e.preventDefault(); onSettle(false); }}>
-      {options && (
-        <>
-          <h3>{options.title}</h3>
-          <p>{options.message}</p>
-          <div className="actions end">
-            <button className="btn" type="button" onClick={() => onSettle(false)}>Cancel</button>
-            <button className="btn primary" type="button" onClick={() => onSettle(true)}>{options.confirmLabel ?? 'Confirm'}</button>
-          </div>
-        </>
-      )}
-    </dialog>
+    <Dialog title={options.title} message={options.message} onCancel={() => onSettle(false)}>
+      <Button onClick={() => onSettle(false)}>Cancel</Button>
+      <Button variant="primary" onClick={() => onSettle(true)}>{options.confirmLabel ?? 'Confirm'}</Button>
+    </Dialog>
   );
 }

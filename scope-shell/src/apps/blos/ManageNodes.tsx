@@ -1,3 +1,4 @@
+import { Button } from '../../shared/ui';
 import { useEffect, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { API_MODE } from '../../api/client';
 import type { AddNetworkNode, NetworkGroup, UpdateNetworkNode } from '../../shared/api/network';
@@ -130,14 +131,14 @@ export function ManageNodes({ groups, group, inventory, selectGroup, draft, setD
               {draft.layer === 'blos' && <p className="note node-field-wide">Both nodes must have BLOS set to Active.</p>}
             </>
           )}
-          <button className="btn primary node-field-wide" type="submit" disabled={!selected && draft.layer === 'blos' && !targetId}>
+          <Button variant="primary" className="node-field-wide" type="submit" disabled={!selected && draft.layer === 'blos' && !targetId}>
             {selected ? 'Update Node' : 'Add Node'}
-          </button>
+          </Button>
         </fieldset>
       </form>
       {selected && (
         <fieldset className="node-fields node-removal" disabled={!canEdit || busy}>
-          <button className="btn action group-leave node-field-wide" type="button" onClick={() => remove(selected.owner.id, selected.node.id)}>Remove Selected Node</button>
+          <Button variant="action" className="group-leave node-field-wide" onClick={() => remove(selected.owner.id, selected.node.id)}>Remove Selected Node</Button>
         </fieldset>
       )}
     </section>

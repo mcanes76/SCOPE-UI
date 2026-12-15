@@ -132,3 +132,22 @@ tr.selected td { background: var(--selection); }
 .context-menu-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .context-menu-note { padding: 6px 10px; color: var(--muted); font-size: 12px; }
 .overlay-error { max-width: 320px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--error) 50%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--error-text); font-size: 12px; }
+
+/* Keep the focus outline inside scroll containers that clip outside edges. */
+.app-tabs button:focus-visible, .tab-panel:focus-visible, .table-wrap:focus-visible,
+.context-menu-item:focus-visible { outline-offset: -3px; }
+.context-menu-item:focus-visible { background: var(--selection); }
+.node-select {
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--accent);
+  padding: 4px; text-align: left;
+}
+.node-select:hover strong, .node-select:focus-visible strong { text-decoration: underline; }
+.control-tip {
+  position: fixed; z-index: 100; pointer-events: none; max-width: calc(100vw - 12px);
+  padding: 5px 8px; font-size: 12px; color: var(--text); background: var(--raised);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 3px 10px var(--shadow);
+}
+@media (forced-colors: active) {
+  .app-tabs button[aria-selected="true"] { border-bottom-color: Highlight; }
+  .node-select[aria-pressed="true"] { outline: 2px solid Highlight; }
+}

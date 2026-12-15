@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { defaultApps, findBundledApp } from './apps/registry';
 import logo from './assets/scope-logo.png';
-import { StatusTag } from './shared/ui';
+import { Button, StatusTag } from './shared/ui';
 import { HostedApp } from './shell/AppHost';
 import type { ScopeAppManifest } from './shell/contracts';
 import { standaloneUrl } from './shell/popOutMessages';
@@ -37,10 +37,10 @@ function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | 
         <div className="app-context">
           <h1>{app.name}</h1>
           {managed && mounted && (
-            <button className="btn small" type="button" onClick={popOut.requestReturn}
+            <Button small onClick={popOut.requestReturn}
               disabled={!popOut.appReady || popOut.phase === 'requesting' || (popOut.phase === 'returning' && !popOut.notice)}>
               {popOut.phase === 'requesting' ? 'Contacting shell…' : popOut.phase === 'returning' ? 'Retry return' : 'Return to shell'}
-            </button>
+            </Button>
           )}
         </div>
         {popOut.notice && <div className="muted" role="status">{popOut.notice}</div>}

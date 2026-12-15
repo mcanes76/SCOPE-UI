@@ -20,7 +20,7 @@ npm install            # or npm ci for an exact, clean install
 npm run dev            # http://localhost:5173, mock API on /api backed by mock-api/*.json
 npm run dev:live       # same app, /api forwarded to the real REST service (uses .env.live)
 npm run check          # typecheck + boundary check (no build)
-npm test               # shell and shared resource regression tests
+npm test               # shell, shared UI and resource regression tests
 npm run test:resources # shared read, retry, write refresh and polling regression tests
 npm run build          # check + production build into dist/
 npm run preview        # serve the production build (no mock API, needs a real API)
@@ -49,6 +49,15 @@ The status pane lists enabled applications with their current health. Select a r
 **Recent activity** keeps the latest 50 events in memory for this window. Reloading starts a new log. The first eight matches appear newest first. Use **Show more** for older entries or expand an event for its date, source and any additional details. Filter by severity, source or text. **Clear matches** includes all matches, even those below the first eight. Confirmation preserves events received after you clicked Clear. Clearing the log leaves application and system data untouched.
 
 The shell records connection and application health transitions. Applications can call `shell.logEvent(text, severity)` with `info` (default), `warning` or `error`. The shell automatically identifies the source. The shell tracks pop-out health, while individual actions remain local to the window that logged them.
+
+## Keyboard controls and shared UI
+
+- In BLOS and Display, navigate the tab strip with Left and Right. Home and End select the first and last views. Tab moves into the active panel. Switching views keeps the other panels mounted.
+- In Network Topology, Tab into the node list, use the arrows to move between nodes, and use Enter or Space to toggle details. Shift+F10 or the context menu key opens actions on discovered nodes. Use Up, Down, Home or End in a menu. Escape closes it and returns focus to the node.
+- In Node Inventory, activate a node name to select it or use **Center on globe** to switch views. A table that overflows its container has a keyboard focus stop for scrolling.
+- Icon controls display hints on hover and keyboard focus. Escape dismisses the hint. Confirmation dialogs start on Cancel and support Escape.
+
+Use the exports in `src/shared/ui` for new views. Pass the same `useTabs(value)` result to `Tabs` and its `TabPanel` components. Supply a descriptive label and matching panel names. Use `DataTable` for a caption, column headings and an empty message, with native rows as children. `Button` defaults to a non-submitting button. Set `type="submit"` explicitly for form submissions. Application confirmations continue to use `shell.confirm`.
 
 ## Appearance
 
@@ -211,7 +220,7 @@ scope-shell/
    │  ├─ appView.ts         app snapshot registration for pop-outs
    │  ├─ api/               read-only services used by several apps (nodes, network)
    │  ├─ mock/routes.ts     mock handlers for shared endpoints
-   │  ├─ ui/                StatusTag, Tabs, QueryGate, OverlayControls, ContextMenu
+   │  ├─ ui/                buttons, tables, tabs, dialogs, query states and menus
    │  ├─ status.ts          status levels, colors and words
    │  └─ groupColors.ts     group colors used by every app
    └─ theme/                appearance selector, Dark and Light tokens, shared styles

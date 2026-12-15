@@ -3,7 +3,7 @@ import { API_MODE } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
 import { useAppView } from '../../shared/appView';
-import { QueryGate, StatusTag } from '../../shared/ui';
+import { Button, DataTable, QueryGate, StatusTag } from '../../shared/ui';
 import { alignmentLevel, alignmentWord, useApplyAlignment, useSensors, type Sensor } from './api';
 import './calibration.css';
 
@@ -79,32 +79,24 @@ export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
         <div className="app-body">
           <QueryGate loading={sensors.isLoading} error={sensors.error} onRetry={() => sensors.refetch()}>
             <p className="note">{canAlign ? 'Alignment is simulated in Mock API mode.' : 'Automatic alignment is unavailable in Live API mode.'}</p>
-            <div className="table-wrap">
-              <table className="sensor-table">
-                <thead><tr>
-                  <th>Align</th><th>Sensor</th><th>Status</th>
-                  {measurements.map(([key, label]) => <th key={key}>{label}</th>)}
-                </tr></thead>
-                <tbody>
-                  {(sensors.data ?? []).map((sensor) => (
-                    <tr key={sensor.id}>
-                      <td><button className="btn small" type="button" aria-label={`Align ${sensor.name}`} disabled={!canAlign || sensor.connected === false || pending.has(sensor.id)} onClick={() => void align(sensor)}>Align</button></td>
-                      <th scope="row">{sensor.name}</th>
-                      <td>
-                        <span role="status">
-                          {sensor.connected === false ? <StatusTag level="unavailable"><strong>Offline</strong> · not connected</StatusTag>
-                            : pending.has(sensor.id) ? 'Aligning…'
-                            : errors[sensor.id] ? <span className="error-text">Alignment failed: {errors[sensor.id]}</span>
-                            : <StatusTag level={alignmentLevel(sensor.alignmentState)}><strong>{alignmentWord[sensor.alignmentState]}</strong></StatusTag>}
-                        </span>
-                      </td>
-                      {measurements.map(([key]) => <td className="mono" key={key}>{(sensor.connected === false ? undefined : sensor.measurements?.[key]) ?? '—'}</td>)}
-                    </tr>
-                  ))}
-                  {sensors.data?.length === 0 && <tr><td colSpan={10}>No sensors returned.</td></tr>}
-                </tbody>
-              </table>
-            </div>
+            <DataTable label="Sensor alignment" className="sensor-table" empty="No sensors returned."
+              columns={['Align', 'Sensor', 'Status', ...measurements.map(([, label]) => label)]}>
+              {(sensors.data ?? []).map((sensor) => (
+                <tr key={sensor.id}>
+                  <td><Button small aria-label={`Align ${sensor.name}`} disabled={!canAlign || sensor.connected === false || pending.has(sensor.id)} onClick={() => void align(sensor)}>Align</Button></td>
+                  <th scope="row">{sensor.name}</th>
+                  <td>
+                    <span role="status">
+                      {sensor.connected === false ? <StatusTag level="unavailable"><strong>Offline</strong> · not connected</StatusTag>
+                        : pending.has(sensor.id) ? 'Aligning…'
+                        : errors[sensor.id] ? <span className="error-text">Alignment failed: {errors[sensor.id]}</span>
+                        : <StatusTag level={alignmentLevel(sensor.alignmentState)}><strong>{alignmentWord[sensor.alignmentState]}</strong></StatusTag>}
+                    </span>
+                  </td>
+                  {measurements.map(([key]) => <td className="mono" key={key}>{(sensor.connected === false ? undefined : sensor.measurements?.[key]) ?? '—'}</td>)}
+                </tr>
+              ))}
+            </DataTable>
           </QueryGate>
         </div>
       </div>

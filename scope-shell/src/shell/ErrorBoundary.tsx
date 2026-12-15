@@ -1,3 +1,4 @@
+import { Button } from '../shared/ui';
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 
 import type { ShellApi } from './contracts';
@@ -29,8 +30,8 @@ function Failure({ appName, shell, error, retry }: Pick<Props, 'appName' | 'shel
       <strong role="alert">{appName} {error instanceof AppLoadError ? 'could not load.' : 'stopped working.'}</strong>
       <span>{error.message}</span>
       <div className="actions">
-        <button className="btn" type="button" onClick={retry}>Reload application</button>
-        <button className="btn" type="button" onClick={copyDiagnostics}>Copy diagnostics</button>
+        <Button onClick={retry}>Reload application</Button>
+        <Button onClick={copyDiagnostics}>Copy diagnostics</Button>
       </div>
       <span role="status">{copy === 'success' ? 'Diagnostics copied.' : copy === 'manual' ? 'Select and copy the diagnostics below.' : ''}</span>
       {copy === 'manual' && <textarea readOnly aria-label="Diagnostics" value={diagnostics} onFocus={e => e.target.select()} />}

@@ -423,12 +423,15 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
 <span class="k">export default</span> manifest;</code></pre></li>
     <li><strong>Write the root component</strong> <code>MyApp.tsx</code> with a default export:
 <pre><code><span class="k">export default function</span> MyApp({ shell }: ScopeAppProps) {
+  const [tab, setTab] = useState('list');
+  const tabs = useTabs(tab);
+  const items = [{ id: 'list', label: 'List' }];
   <span class="k">return</span> (
     &lt;div className=<span class="s">"app-root"</span>&gt;
-      &lt;Tabs items={...} value={tab} onChange={setTab} /&gt;
-      &lt;div className=<span class="s">"tab-panel scroll"</span> hidden={tab !== <span class="s">'list'</span>}&gt;
+      &lt;Tabs {...tabs} label="My app views" items={items} onChange={setTab} /&gt;
+      &lt;TabPanel {...tabs} name="list" className="scroll"&gt;
         &lt;div className=<span class="s">"app-body"</span>&gt;...&lt;/div&gt;
-      &lt;/div&gt;
+      &lt;/TabPanel&gt;
     &lt;/div&gt;
   );
 }</code></pre></li>
@@ -606,9 +609,11 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
       <tr><td><code>.table-wrap</code>, <code>tr.selectable</code>, <code>tr.selected</code></td><td>Scrolling table container and row selection.</td></tr>
       <tr><td><code>.summary</code>, <code>.note</code>, <code>.error-text</code></td><td>Summary bar, small help text, inline error.</td></tr>
       <tr><td><code>.overlay .overlay-top-right</code> (and other corners), <code>.overlay-group</code>, <code>.overlay-card</code>, <code>.overlay-hint</code></td><td>Floating controls and info cards on full-panel views.</td></tr>
+      <tr><td><code>&lt;Button&gt;</code>, <code>&lt;IconButton&gt;</code>, <code>&lt;Dialog&gt;</code></td><td>Buttons submit forms only when explicitly configured. Icon buttons show focus and hover hints. The shell hosts named native dialogs with Cancel first.</td></tr>
+      <tr><td><code>&lt;DataTable&gt;</code></td><td>Pass a label, column names, an empty message and native table rows. Overflowing table regions support keyboard scrolling.</td></tr>
       <tr><td><code>&lt;StatusTag&gt;</code>, <code>&lt;Tabs&gt;</code>, <code>&lt;QueryGate&gt;</code></td><td>React pieces in <code>src/shared/ui</code>. <code>StatusTag</code> shows a colored dot and the status word (or your text). <code>QueryGate</code> shows Loading…, or the error with a Retry button when you pass <code>onRetry</code>.</td></tr>
       <tr><td><code>&lt;OverlayControls position&gt;</code></td><td>Wrapper that renders <code>.overlay .overlay-&lt;corner&gt;</code>. The current apps write the classes by hand; either is fine.</td></tr>
-      <tr><td><code>&lt;ContextMenu&gt;</code>, <code>&lt;ContextMenuItem&gt;</code>, <code>&lt;ContextMenuLabel&gt;</code>, <code>&lt;ContextMenuNote&gt;</code></td><td>Right-click menu placed at the pointer (<code>src/shared/ui/ContextMenu.tsx</code>). Stays on screen near edges and closes on an outside click, scroll wheel, resize, window blur or Escape. BLOS uses it on topology nodes. Ask for confirmation with <code>shell.confirm</code> before any change it triggers.</td></tr>
+      <tr><td><code>&lt;ContextMenu&gt;</code>, <code>&lt;ContextMenuItem&gt;</code>, <code>&lt;ContextMenuLabel&gt;</code>, <code>&lt;ContextMenuNote&gt;</code></td><td>Keyboard and pointer menu opened with Shift+F10 or right-click (<code>src/shared/ui/ContextMenu.tsx</code>). Stays on screen near edges and closes on an outside click, scroll wheel, resize, window blur or Escape. BLOS uses it on topology nodes. Ask for confirmation with <code>shell.confirm</code> before any change it triggers.</td></tr>
     </tbody>
   </table></div>
 
@@ -618,6 +623,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <h3>Click versus drag</h3>
   <p>WorldWind uses click and tap recognizers to pick node placemarks. The BLOS topology captures the pointer after it moves more than 3px and ignores the click that ends a drag.</p>
   <h3>Tabs</h3>
+  <p>Use <code>useTabs(value)</code> from <code>src/shared/ui</code> and spread its result into <code>Tabs</code> and each <code>TabPanel</code>. Supply a label for the tab list and a panel name matching each item ID. Left, Right, Home and End move both selection and focus.</p>
   <p>Keep every tab's panel mounted and hide inactive ones with the <code>hidden</code> attribute. That preserves scroll position, camera and form state when switching tabs, the same way the shell preserves whole apps.</p>
 
   <h2 id="d-mounted">Apps stay mounted</h2>

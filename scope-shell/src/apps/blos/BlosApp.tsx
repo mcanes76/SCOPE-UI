@@ -7,7 +7,7 @@ import { nativeLosNetworkNames, NATIVE_LOS_LINK_COLOR, useConnectivity } from '.
 import { isHybridNode, useNodes, useSetNodeBlos } from '../../shared/api/nodes';
 import { groupColor } from '../../shared/groupColors';
 import { statusTone } from '../../shared/status';
-import { ConnectionLegend, ContextMenu, ContextMenuItem, ContextMenuLabel, ContextMenuNote, LayerBadge, QueryGate, StatusTag, Tabs } from '../../shared/ui';
+import { Button, DataTable, ConnectionLegend, ContextMenu, ContextMenuItem, ContextMenuLabel, ContextMenuNote, LayerBadge, QueryGate, StatusTag, Tabs, TabPanel, useTabs } from '../../shared/ui';
 import { useAddTopologyNode, useCreateGroup, useDeleteGroup, useGroups, useJoinGroup, useLeaveGroup, useRemoveTopologyNode, useRenameGroup, useSetNodeGroup, useUpdateTopologyNode, type MulticastGroup } from './api';
 import { ExistingNodeControls, type ExistingNodeSelection } from './ExistingNodeControls';
 import { initialNodeDraft, ManageNodes, type NodeDraft } from './ManageNodes';
@@ -49,6 +49,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   const setNodeGroup = useSetNodeGroup();
 
   const [tab, setTab] = useState<Tab>(initial?.tab ?? 'groups');
+  const tabs = useTabs(tab);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(initial?.selectedGroupId ?? null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initial?.selectedNodeId ?? null);
   const [newName, setNewName] = useState(initial?.newName ?? '');
@@ -220,7 +221,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
         const blosGroup = topologyGroupList.find((group) => group.members.includes(node.id));
         const nativeNetworks = nativeNetworksById.filter((network) => network.nodeIds.has(node.id));
         return {
-          id: node.id, label: node.label, color: statusTone(node.status), nativeLosActive: node.layers?.nativeLos === true, hybrid: isHybridNode(node),
+          id: node.id, label: node.label, hasActions: true, color: statusTone(node.status), nativeLosActive: node.layers?.nativeLos === true, hybrid: isHybridNode(node),
           groupId: blosGroup?.id ?? (nativeNetworks.length === 1 ? `native-los:${nativeNetworks[0].id}` : null),
         };
       }),
@@ -267,32 +268,31 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
 
   return (
     <div className="app-root blos-app">
-      <Tabs<Tab>
+      <Tabs<Tab> label="BLOS views" {...tabs}
         items={[{ id: 'groups', label: 'Table' }, { id: 'discovery', label: 'Discovery Channel' }, { id: 'topology', label: 'Network Topology' }, { id: 'manage', label: 'Manage Nodes' }]}
-        value={tab}
         onChange={(t) => { setTab(t); setError(''); setMembershipNotice(''); closeMenu(); if (t === 'topology') setTopologyGroupId(null); }}
       />
 
-      <div className="tab-panel scroll" hidden={tab !== 'groups'}>
+      <TabPanel {...tabs} name="groups" className="scroll">
         <QueryGate loading={loading} error={loadError} onRetry={retry}>
           <div className="app-body">
             <form className="actions" onSubmit={onCreate}>
               <input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} placeholder="New group name" aria-label="New group name" />
-              <button className="btn action action-purple" type="submit" disabled={createGroup.isPending}>{createGroup.isPending ? 'Creating…' : 'Create Group'}</button>
+              <Button variant="action" className="action-purple" type="submit" disabled={createGroup.isPending}>{createGroup.isPending ? 'Creating…' : 'Create Group'}</Button>
             </form>
             <p className={error ? 'error-text' : 'note'} role="status">{error || membershipNotice}</p>
             {ownship && (
               <section className="card ownship-summary" aria-label="Ownship Node">
                 <h3>Ownship Node</h3>
-                <NodeTable nodes={[ownship]} ownshipBlosAction={
-                  <button className="btn small" type="button" disabled={API_MODE !== 'mock' || setNodeBlos.isPending}
+                <NodeTable label="Ownship node" nodes={[ownship]} ownshipBlosAction={
+                  <Button small disabled={API_MODE !== 'mock' || setNodeBlos.isPending}
                     title={API_MODE !== 'mock' ? 'Ownship BLOS control is unavailable in Live API mode' : undefined}
                     onClick={() => {
                       const active = ownship.layers?.blos !== true;
                       void run(() => setNodeBlos.mutateAsync({ id: ownship.id, active }), `${active ? 'activated' : 'deactivated'} ownship BLOS.`);
                     }}>
                     {setNodeBlos.isPending ? 'Updating BLOS…' : ownship.layers?.blos === true ? 'Deactivate BLOS' : 'Activate BLOS'}
-                  </button>
+                  </Button>
                 } />
               </section>
             )}
@@ -305,22 +305,22 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                 <section className="blos-group" key={group.id}>
                   <header className="actions between blos-group-header">
                     <div className="actions">
-                      <button className="btn small" type="button" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${group.name}`} aria-expanded={expanded} aria-controls={`group-panel-${group.id}`}
+                      <Button small aria-label={`${expanded ? 'Collapse' : 'Expand'} ${group.name}`} aria-expanded={expanded} aria-controls={`group-panel-${group.id}`}
                         onClick={() => setCollapsedGroups((current) => expanded ? [...current, group.id] : current.filter((id) => id !== group.id))}>
                         <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
-                      </button>
+                      </Button>
                       {renaming?.id === group.id ? (
                         <form className="rename" onSubmit={(event) => onRename(event, group)}>
                           <input autoFocus value={renaming.name} maxLength={40} aria-label={`New name for ${group.name}`} onChange={(event) => setRenaming({ id: group.id, name: event.target.value })} />
-                          <button className="btn small primary" type="submit" disabled={renameGroup.isPending}>Save</button>
-                          <button className="btn small" type="button" onClick={() => setRenaming(null)}>Cancel</button>
+                          <Button small variant="primary" type="submit" disabled={renameGroup.isPending}>Save</Button>
+                          <Button small onClick={() => setRenaming(null)}>Cancel</Button>
                         </form>
                       ) : (
-                        <button type="button" className="btn small group-name" aria-pressed={selectedGroup?.id === group.id} onClick={() => selectGroup(group.id)}>{group.name}</button>
+                        <Button small className="group-name" aria-pressed={selectedGroup?.id === group.id} onClick={() => selectGroup(group.id)}>{group.name}</Button>
                       )}
                     </div>
                     <div className="actions">
-                      <button className="btn small" type="button" onClick={() => {
+                      <Button small aria-label={`View Topology for ${group.name}`} onClick={() => {
                         selectGroup(group.id);
                         setSelectedNodeId(null);
                         setTopologyGroupId(group.id);
@@ -328,20 +328,20 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                         setError('');
                         closeMenu();
                         setTab('topology');
-                      }}>View Topology</button>
+                      }}>View Topology</Button>
                       {ownship && <>
-                        <button className="btn small action group-join" type="button" disabled={Boolean(groupOf(ownship.id)) || joinGroup.isPending}
-                          onClick={() => joinDiscoveredNode(group, ownship.id)}>Join</button>
-                        <button className="btn small action group-leave" type="button" disabled={!containsOwnship || leaveGroup.isPending}
-                          onClick={() => void onLeaveFromDiscovery(group, ownship.id)}>Leave</button>
+                        <Button small variant="action" className="group-join" aria-label={`Join ${group.name}`} disabled={Boolean(groupOf(ownship.id)) || joinGroup.isPending}
+                          onClick={() => joinDiscoveredNode(group, ownship.id)}>Join</Button>
+                        <Button small variant="action" className="group-leave" aria-label={`Leave ${group.name}`} disabled={!containsOwnship || leaveGroup.isPending}
+                          onClick={() => void onLeaveFromDiscovery(group, ownship.id)}>Leave</Button>
                       </>}
-                      <button className="btn small" type="button" disabled={renaming?.id === group.id} onClick={() => { setError(''); setRenaming({ id: group.id, name: group.name }); }}>Rename</button>
-                      <button className="btn small" type="button" disabled={hasNodes || deleteGroup.isPending}
-                        title={hasNodes ? 'Remove all members and configured nodes before deleting this group' : undefined} onClick={() => void onDelete(group)}>Delete</button>
+                      <Button small aria-label={`Rename ${group.name}`} disabled={renaming?.id === group.id} onClick={() => { setError(''); setRenaming({ id: group.id, name: group.name }); }}>Rename</Button>
+                      <Button small aria-label={`Delete ${group.name}`} disabled={hasNodes || deleteGroup.isPending}
+                        title={hasNodes ? 'Remove all members and configured nodes before deleting this group' : undefined} onClick={() => void onDelete(group)}>Delete</Button>
                     </div>
                   </header>
                   <div id={`group-panel-${group.id}`} hidden={!expanded}>
-                    <NodeTable nodes={nodesInGroup(group, nodeList)} />
+                    <NodeTable label={group.name} nodes={nodesInGroup(group, nodeList)} />
                   </div>
                 </section>
               );
@@ -355,14 +355,14 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                 return (
                   <section className="blos-group" key={network.id} aria-label={network.name}>
                     <header className="actions blos-group-header">
-                      <button className="btn small" type="button" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${network.name}`} aria-expanded={expanded} aria-controls={panelId}
+                      <Button small aria-label={`${expanded ? 'Collapse' : 'Expand'} ${network.name}`} aria-expanded={expanded} aria-controls={panelId}
                         onClick={() => setCollapsedGroups((current) => expanded ? [...current, panelId] : current.filter((id) => id !== panelId))}>
                         <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
-                      </button>
+                      </Button>
                       <strong>{network.name}</strong>
                     </header>
                     <div id={panelId} hidden={!expanded}>
-                      <NodeTable nodes={allNodes.filter((node) => network.nodeIds.has(node.id))}
+                      <NodeTable label={network.name} nodes={allNodes.filter((node) => network.nodeIds.has(node.id))}
                         nativeLosPeers={(nodeId) => nativeLosPeerLabels(network.links, nodeId, allNodes)} />
                     </div>
                   </section>
@@ -372,9 +372,9 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             </QueryGate>
           </div>
         </QueryGate>
-      </div>
+      </TabPanel>
 
-      <div className="tab-panel scroll" hidden={tab !== 'discovery'}>
+      <TabPanel {...tabs} name="discovery" className="scroll">
         <QueryGate loading={loading} error={loadError} onRetry={retry}>
           <div className="app-body">
             <div className="summary">
@@ -382,64 +382,60 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
               <span>{eligible.length} without a BLOS group · {groupList.length} BLOS group{groupList.length === 1 ? '' : 's'}</span>
             </div>
             <p className={error ? 'error-text' : 'note'} role="status">{error || membershipNotice}</p>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Node</th><th>BLOS Group</th><th>Native-LOS Network</th><th>Availability / action</th></tr></thead>
-                <tbody>
-                  {nodeList.map((n) => {
-                    const g = groupOf(n.id);
-                    const networks = nativeNetworksById.filter((network) => network.nodeIds.has(n.id));
-                    const peers = nativeLosPeerLabels(networks.flatMap((network) => network.links), n.id, allNodes);
-                    return (
-                      <tr key={n.id}>
-                        <td><strong>{n.id}</strong><small>{n.label}</small></td>
-                        <td>{g ? g.name : <span className="muted">Unassigned</span>}</td>
-                        <td>
-                          {networks.map((network) => network.name).join(', ') || '—'}
-                          {peers && <small>Direct peers: {peers}</small>}
-                        </td>
-                        <td>
-                          <div className="actions">
-                            <StatusTag level={n.status} />
-                            {g && (
-                              <button className="btn small action group-leave" type="button" disabled={leaveGroup.isPending} title={`Remove ${n.id} from ${g.name}`} onClick={() => void onLeaveFromDiscovery(g, n.id)}>
-                                <span aria-hidden="true">−</span>
-                                Leave {g.name}
-                              </button>
-                            )}
-                            {!g && groupList.length > 0 && (
-                              <span className="assign">
-                                <select
-                                  aria-label={`BLOS group for ${n.id}`}
-                                  value={targetFor(n.id)?.id ?? ''}
-                                  onChange={(e) => setAssignTo((a) => ({ ...a, [n.id]: e.target.value }))}
-                                  disabled={joinGroup.isPending || leaveGroup.isPending}
-                                >
-                                  <option value="" disabled>Choose a BLOS group</option>
-                                  {groupList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                                </select>
-                                <button className="btn small action group-join" type="button" disabled={!targetFor(n.id) || joinGroup.isPending || leaveGroup.isPending} onClick={() => onAssign(n.id)}>
-                                  <span aria-hidden="true">+</span>
-                                  Join Group
-                                </button>
-                              </span>
-                            )}
-                            {!g && groupList.length === 0 && (
-                              <span className="muted small-text">Create a group to assign this node</span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable label="Discovered nodes" empty="No nodes discovered."
+              columns={['Node', 'BLOS Group', 'Native-LOS Network', 'Availability / action']}>
+              {nodeList.map((n) => {
+                const g = groupOf(n.id);
+                const networks = nativeNetworksById.filter((network) => network.nodeIds.has(n.id));
+                const peers = nativeLosPeerLabels(networks.flatMap((network) => network.links), n.id, allNodes);
+                return (
+                  <tr key={n.id}>
+                    <td><strong>{n.id}</strong><small>{n.label}</small></td>
+                    <td>{g ? g.name : <span className="muted">Unassigned</span>}</td>
+                    <td>
+                      {networks.map((network) => network.name).join(', ') || '—'}
+                      {peers && <small>Direct peers: {peers}</small>}
+                    </td>
+                    <td>
+                      <div className="actions">
+                        <StatusTag level={n.status} />
+                        {g && (
+                          <Button small variant="action" className="group-leave" disabled={leaveGroup.isPending} aria-label={`Leave ${g.name} for ${n.id}`} title={`Remove ${n.id} from ${g.name}`} onClick={() => void onLeaveFromDiscovery(g, n.id)}>
+                            <span aria-hidden="true">−</span>
+                            Leave {g.name}
+                          </Button>
+                        )}
+                        {!g && groupList.length > 0 && (
+                          <span className="assign">
+                            <select
+                              aria-label={`BLOS group for ${n.id}`}
+                              value={targetFor(n.id)?.id ?? ''}
+                              onChange={(e) => setAssignTo((a) => ({ ...a, [n.id]: e.target.value }))}
+                              disabled={joinGroup.isPending || leaveGroup.isPending}
+                            >
+                              <option value="" disabled>Choose a BLOS group</option>
+                              {groupList.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                            </select>
+                            <Button small variant="action" className="group-join" disabled={!targetFor(n.id) || joinGroup.isPending || leaveGroup.isPending} aria-label={`Join group for ${n.id}`} onClick={() => onAssign(n.id)}>
+                              <span aria-hidden="true">+</span>
+                              Join Group
+                            </Button>
+                          </span>
+                        )}
+                        {!g && groupList.length === 0 && (
+                          <span className="muted small-text">Create a group to assign this node</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </DataTable>
           </div>
         </QueryGate>
-      </div>
+      </TabPanel>
 
-      <div className="tab-panel scroll" hidden={tab !== 'manage'}>
+      <TabPanel {...tabs} name="manage" className="scroll">
         {tab === 'manage' && (
           <QueryGate loading={loading} error={loadError} onRetry={retry}>
             <div className="app-body">
@@ -491,9 +487,9 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             </div>
           </QueryGate>
         )}
-      </div>
+      </TabPanel>
 
-      <div className="tab-panel dark-visualization" hidden={tab !== 'topology'}>
+      <TabPanel {...tabs} name="topology" className="dark-visualization">
         <QueryGate loading={loading || connectivity.isLoading} error={loadError ?? connectivity.error} onRetry={retry}>
           <TopologyView
             nodes={focusedGroup ? topologyNodes.filter((node) => visibleIds.has(node.id)) : topologyNodes}
@@ -508,7 +504,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             onNodeContextMenu={(nodeId, x, y) => {
               selectTopologyNode(nodeId);
               setError('');
-              setMenu(nodeList.some((node) => node.id === nodeId) ? { nodeId, x, y } : null);
+              setMenu({ nodeId, x, y });
             }}
           />
           <div className="overlay overlay-top-left">
@@ -518,7 +514,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
                 <button className="text" type="button" onClick={() => { setTopologyGroupId(null); setTopologyCamera(DEFAULT_TOPOLOGY_CAMERA); }}>Show all groups</button>
               </div>
             )}
-            <span className="overlay-hint">Scroll to zoom · drag to pan · right-click a discovered node for actions</span>
+            <span className="overlay-hint">Scroll to zoom · drag to pan · right-click or Shift+F10 for node actions</span>
             <ConnectionLegend />
             {tab === 'topology' && error && <span className="overlay-error" role="status">{error}</span>}
             {tab === 'topology' && membershipNotice && <span className="overlay-hint" role="status">{membershipNotice}</span>}
@@ -528,7 +524,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
               <div className="overlay-card">
                 <div className="actions between topology-details-header">
                   <h4>{selectedNode.label}</h4>
-                  <button className="btn small" type="button" aria-label="Close node details" onClick={dismissTopologyNode}>Close</button>
+                  <Button small aria-label="Close node details" onClick={dismissTopologyNode}>Close</Button>
                 </div>
                 <dl className="kv">
                   {selectedInventoryNode && <><dt>Status</dt><dd><StatusTag level={selectedInventoryNode.status} /></dd></>}
@@ -552,7 +548,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             if (!node) return null;
             const current = groupOf(node.id);
             return (
-              <ContextMenu x={menu.x} y={menu.y} onClose={closeMenu} title={<>{node.id}<small>{node.label} · {current ? current.name : 'Unassigned'}</small></>}>
+              <ContextMenu label={`Actions for ${node.label}`} x={menu.x} y={menu.y} onClose={closeMenu} title={<>{node.id}<small>{node.label} · {current ? current.name : 'Unassigned'}</small></>}>
                 {current ? (
                   <ContextMenuItem onSelect={() => onMenuLeave(current, node.id)} disabled={leaveGroup.isPending} swatch={colorOf(current)}>
                     Leave {current.name}
@@ -573,7 +569,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
             );
           })()}
         </QueryGate>
-      </div>
+      </TabPanel>
     </div>
   );
 }

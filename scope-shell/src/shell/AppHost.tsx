@@ -1,3 +1,4 @@
+import { LoadingState } from '../shared/ui';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CaptureAppView } from '../shared/appView';
 import type { AppStatus, ScopeAppManifest } from './contracts';
@@ -34,7 +35,7 @@ export function HostedApp({ app, initialState, registerView, onViewChange }: Hos
   }), [app.id, initialState, registerView, onViewChange]);
   return (
     <AppErrorBoundary appName={app.name} shell={shellApi} onRetry={() => setComponent(() => loadComponent(app))}>
-      <Suspense fallback={<div className="query-state">Loading {app.name}…</div>}>
+      <Suspense fallback={<LoadingState>Loading {app.name}...</LoadingState>}>
         <AppComponent shell={shellApi} viewTransfer={viewTransfer} />
       </Suspense>
     </AppErrorBoundary>

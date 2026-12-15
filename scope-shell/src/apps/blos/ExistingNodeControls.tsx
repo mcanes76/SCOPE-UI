@@ -3,7 +3,7 @@ import { API_MODE } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import type { NetworkGroup } from '../../shared/api/network';
 import type { NodeRecord } from '../../shared/api/nodes';
-import { LayerBadge } from '../../shared/ui';
+import { Button, LayerBadge } from '../../shared/ui';
 
 export interface ExistingNodeSelection {
   nodeId: string;
@@ -69,16 +69,16 @@ export function ExistingNodeControls({ inventory, groups, selection, onSelection
             </select>
           </label>
           <div className="actions">
-            <button className="btn small action group-join" type="button" disabled={!canEdit || busy || !destination || destination.id === group?.id}
+            <Button small variant="action" className="group-join" disabled={!canEdit || busy || !destination || destination.id === group?.id}
               onClick={() => {
                 if (destination) void update(() => onAssign(node.id, destination.id, group?.id ?? null), `${node.label} joined ${destination.name}.`);
               }}>
               {group ? 'Move to group' : 'Assign to group'}
-            </button>
-            <button className="btn small" type="button" disabled={!canEdit || busy}
+            </Button>
+            <Button small disabled={!canEdit || busy}
               onClick={() => void update(() => onSetBlos(node.id, !blosActive), `BLOS ${blosActive ? 'deactivated' : 'activated'} for ${node.label}.`)}>
               {blosActive ? 'Deactivate BLOS' : 'Activate BLOS'}
-            </button>
+            </Button>
           </div>
           <p className={feedback?.failed ? 'error-text' : 'note'} role="status">{feedback?.text}</p>
         </>

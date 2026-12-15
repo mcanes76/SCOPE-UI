@@ -1,3 +1,4 @@
+import { Button } from '../shared/ui';
 import { useEffect, useRef } from 'react';
 import { Link, Navigate, useMatch, useNavigate } from 'react-router-dom';
 import logo from '../assets/scope-logo.png';
@@ -99,17 +100,14 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
                   <option value="focus">Focus</option>
                   {workspace.mode === 'custom' && <option disabled value="custom">Custom</option>}
                 </select>
-                <button type="button" className="btn small" aria-keyshortcuts="Alt+3"
-                  title="Toggle focus (Alt+3)" onClick={workspace.toggleFocus}>{workspace.focus ? 'Exit focus' : 'Focus'}</button>
-                <button type="button" className="btn small" title="Reset workspace for this application" onClick={workspace.reset}>Reset</button>
-                <button
-                  type="button"
-                  className="btn small"
+                <Button small aria-keyshortcuts="Alt+3"
+                  title="Toggle focus (Alt+3)" onClick={workspace.toggleFocus}>{workspace.focus ? 'Exit focus' : 'Focus'}</Button>
+                <Button small title="Reset workspace for this application" onClick={workspace.reset}>Reset</Button>
+                <Button small
                   disabled={windowState ? windowState.phase !== 'detached' : !popOut.readyApps.has(app.id)}
-                  onClick={() => popOut.open(app.id)}
-                >
+                  onClick={() => popOut.open(app.id)}>
                   {windowState?.phase === 'detached' ? 'Focus pop-out' : windowState ? 'Connecting…' : 'Pop out'}
-                </button>
+                </Button>
                 <span className={pill(level)}>{statusWord[level]}</span>
               </div>
             </header>

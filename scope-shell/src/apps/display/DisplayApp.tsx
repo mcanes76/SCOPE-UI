@@ -6,7 +6,7 @@ import { nativeLosNetworkNames, NATIVE_LOS_LINK_COLOR, useConnectivity } from '.
 import { isHybridNode, useNodes } from '../../shared/api/nodes';
 import { groupColor } from '../../shared/groupColors';
 import { statusColor, statusWord } from '../../shared/status';
-import { ConnectionLegend, LayerBadge, QueryGate, StatusTag, Tabs } from '../../shared/ui';
+import { Button, DataTable, ConnectionLegend, LayerBadge, QueryGate, StatusTag, Tabs, TabPanel, useTabs } from '../../shared/ui';
 import { Globe, type GlobeArc, type GlobeHandle, type GlobeMarker, type GlobeProps, type GlobeView } from './globe';
 
 type Tab = 'globe' | 'inventory';
@@ -34,6 +34,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
   // Same connectivity as BLOS. The globe draws links with positions at both ends.
   const connectivity = useConnectivity();
   const [tab, setTab] = useState<Tab>(initial?.tab ?? 'globe');
+  const tabs = useTabs(tab);
   const [selectedId, setSelectedId] = useState<string | null>(initial?.selectedId ?? null);
   const [focus, setFocus] = useState<GlobeProps['focus']>(null);
   const [showArcs, setShowArcs] = useState(initial?.showArcs ?? true);
@@ -114,10 +115,10 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
 
   return (
     <div className="app-root">
-      <Tabs<Tab> items={[{ id: 'globe', label: 'Globe' }, { id: 'inventory', label: 'Node Inventory' }]} value={tab} onChange={setTab} />
+      <Tabs<Tab> label="Display views" {...tabs} items={[{ id: 'globe', label: 'Globe' }, { id: 'inventory', label: 'Node Inventory' }]} onChange={setTab} />
 
       {/* Both tabs stay mounted so the camera keeps its position. */}
-      <div className="tab-panel dark-visualization" hidden={tab !== 'globe'}>
+      <TabPanel {...tabs} name="globe" className="dark-visualization">
         <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
           <Globe
             ref={globe}
@@ -149,7 +150,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
             {connectivity.isError && (
               <div className="overlay-error actions">
                 <span role="status">Could not load connections.</span>
-                <button className="btn small" type="button" onClick={() => void connectivity.refetch()}>Retry connections</button>
+                <Button small onClick={() => void connectivity.refetch()}>Retry connections</Button>
               </div>
             )}
           </div>
@@ -171,41 +172,42 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
             </div>
           )}
         </QueryGate>
-      </div>
+      </TabPanel>
 
-      <div className="tab-panel scroll" hidden={tab !== 'inventory'}>
+      <TabPanel {...tabs} name="inventory" className="scroll">
         <QueryGate loading={nodes.isLoading} error={nodes.error} onRetry={retryNodes}>
           <div className="app-body">
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Node</th><th>Latitude</th><th>Longitude</th><th>Status</th><th>Native-LOS</th><th /></tr></thead>
-                <tbody>
-                  {nodeList.map((n) => (
-                    <tr key={n.id} className={`selectable ${n.id === selectedId ? 'selected' : ''}`} onClick={() => select(n.id, false)}>
-                      <td><strong>{n.id}</strong><small>{n.label}</small></td>
-                      <td className="mono">{n.lat.toFixed(2)}°</td>
-                      <td className="mono">{n.lon.toFixed(2)}°</td>
-                      <td><StatusTag level={n.status}>{statusWord[n.status]}</StatusTag></td>
-                      <td><LayerBadge active={n.layers?.nativeLos} /></td>
-                      <td>
-                        <button className="btn small action action-purple" type="button" onClick={(e) => {
-                          e.stopPropagation();
-                          select(n.id, true, n.layers?.nativeLos ? NATIVE_LOS_FOCUS_ZOOM : undefined);
-                          setTab('globe');
-                          shell.logEvent(`Display: centered on ${n.id}.`);
-                        }}>
-                          Center on globe
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable label="Node inventory" empty="No nodes in the inventory."
+              columns={['Node', 'Latitude', 'Longitude', 'Status', 'Native-LOS', 'Action']}>
+              {nodeList.map((n) => (
+                <tr key={n.id} className={`selectable ${n.id === selectedId ? 'selected' : ''}`} onClick={() => select(n.id, false)}>
+                  <td>
+                    <button className="node-select" type="button" aria-pressed={n.id === selectedId}
+                      onClick={event => { event.stopPropagation(); select(n.id, false); }}>
+                      <strong>{n.id}</strong><small>{n.label}</small>
+                    </button>
+                  </td>
+                  <td className="mono">{n.lat.toFixed(2)}°</td>
+                  <td className="mono">{n.lon.toFixed(2)}°</td>
+                  <td><StatusTag level={n.status}>{statusWord[n.status]}</StatusTag></td>
+                  <td><LayerBadge active={n.layers?.nativeLos} /></td>
+                  <td>
+                    <Button small variant="action" className="action-purple" aria-label={`Center on globe: ${n.id}`} onClick={(e) => {
+                      e.stopPropagation();
+                      select(n.id, true, n.layers?.nativeLos ? NATIVE_LOS_FOCUS_ZOOM : undefined);
+                      setTab('globe');
+                      shell.logEvent(`Display: centered on ${n.id}.`);
+                    }}>
+                      Center on globe
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
             <p className="note">Display draws connections from BLOS topology when both nodes have positions in the node inventory.</p>
           </div>
         </QueryGate>
-      </div>
+      </TabPanel>
     </div>
   );
 }

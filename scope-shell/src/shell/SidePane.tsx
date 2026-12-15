@@ -1,3 +1,4 @@
+import { IconButton } from '../shared/ui';
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import type { PaneController } from './usePaneState';
@@ -59,9 +60,9 @@ export function SidePane({ side, label, pane, heading, rail, children }: SidePan
       {pane.mode === 'rail' ? (
         <div className="rail">
           <div className="rail-head">
-            <button className="icon-btn" type="button" title={`Expand ${label.toLowerCase()} (Alt+${side === 'left' ? '1' : '2'})`} aria-label={`Expand ${label}`} onClick={pane.expand}>
+            <IconButton className="icon-btn" label={`Expand ${label}`} aria-keyshortcuts={side === 'left' ? 'Alt+1' : 'Alt+2'} onClick={pane.expand}>
               <ExpandIcon />
-            </button>
+            </IconButton>
           </div>
           {rail}
         </div>
@@ -71,9 +72,9 @@ export function SidePane({ side, label, pane, heading, rail, children }: SidePan
             <div className="pane-head">
               <div>{heading}</div>
               <div className="tools">
-                <button className="icon-btn" type="button" title={`Collapse (Alt+${side === 'left' ? '1' : '2'})`} aria-label={`Collapse ${label}`} onClick={pane.collapse}>
+                <IconButton className="icon-btn" label={`Collapse ${label}`} aria-keyshortcuts={side === 'left' ? 'Alt+1' : 'Alt+2'} onClick={pane.collapse}>
                   <CollapseIcon />
-                </button>
+                </IconButton>
               </div>
             </div>
             {children}

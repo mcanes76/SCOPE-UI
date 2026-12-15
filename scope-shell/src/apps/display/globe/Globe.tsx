@@ -1,3 +1,4 @@
+import { Button, IconButton } from '../../../shared/ui';
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 import type { GlobeProps, GlobeView } from './types';
 import type { createWorldWindGlobe, WorldWindGlobe, WorldWindSdk } from './worldWind';
@@ -158,9 +159,9 @@ export function Globe({
         <div className="globe-state query-state error-state" role="alert">
           <strong>The WorldWind globe could not start.</strong>
           <span>Check that WebGL is available, or open Node Inventory.</span>
-          <button className="btn small" type="button" onClick={() => { setError(false); setAttempt((value) => value + 1); }}>
+          <Button small onClick={() => { setError(false); setAttempt((value) => value + 1); }}>
             Retry
-          </button>
+          </Button>
         </div>
       )}
       {!error && !globe && <div className="globe-state query-state" role="status">Loading globe…</div>}
@@ -168,14 +169,14 @@ export function Globe({
         <>
           <div className="globe-controls">
             <div className="overlay-group" role="group" aria-label="Rotate and tilt">
-              <button type="button" title="Rotate west" aria-label="Rotate west" onClick={() => move(0, -1)}>◀</button>
-              <button type="button" title="Tilt north" aria-label="Tilt north" onClick={() => move(1, 0)}>▲</button>
-              <button type="button" title="Tilt south" aria-label="Tilt south" onClick={() => move(-1, 0)}>▼</button>
-              <button type="button" title="Rotate east" aria-label="Rotate east" onClick={() => move(0, 1)}>▶</button>
+              <IconButton label="Rotate west" onClick={() => move(0, -1)}>◀</IconButton>
+              <IconButton label="Tilt north" onClick={() => move(1, 0)}>▲</IconButton>
+              <IconButton label="Tilt south" onClick={() => move(-1, 0)}>▼</IconButton>
+              <IconButton label="Rotate east" onClick={() => move(0, 1)}>▶</IconButton>
             </div>
             <div className="overlay-group column" role="group" aria-label="Zoom">
-              <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => move(0, 0, 1.4)}>+</button>
-              <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => move(0, 0, 1 / 1.4)}>−</button>
+              <IconButton label="Zoom in" onClick={() => move(0, 0, 1.4)}>+</IconButton>
+              <IconButton label="Zoom out" onClick={() => move(0, 0, 1 / 1.4)}>−</IconButton>
             </div>
             <div className="overlay-group">
               <button type="button" className="text" title="Reset view" onClick={() => globe.reset()}>Reset</button>

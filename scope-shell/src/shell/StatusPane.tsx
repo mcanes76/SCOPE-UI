@@ -3,7 +3,7 @@ import { ActivityLog, LocalTime } from './ActivityLog';
 import { connectionLabel, initializing, inventory } from './health';
 import { API_BASE_URL, API_MODE } from '../api/client';
 import { statusTone, type HealthLevel } from '../shared/status';
-import { StatusTag } from '../shared/ui';
+import { Button, StatusTag } from '../shared/ui';
 import type { ScopeAppManifest } from './contracts';
 import { LinkIcon, ListIcon, PulseIcon } from './icons';
 import { useShellState } from './ShellContext';
@@ -81,7 +81,7 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
             </dl>
             {!system.isError && system.data?.message && <p className="card-note">{system.data.message}</p>}
           </details>
-          {system.isError && <button className="btn small" type="button" onClick={() => void system.refetch()}>Retry connection</button>}
+          {system.isError && <Button small onClick={() => void system.refetch()}>Retry connection</Button>}
         </section>
 
         <section className="card">

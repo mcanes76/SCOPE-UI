@@ -1,3 +1,4 @@
+import { IconButton } from '../../../shared/ui/Tooltip';
 /**
  * Full-panel network topology. Each set of connected nodes shares a bubble
  * across BLOS and Native-LOS links.
@@ -8,11 +9,13 @@
  * Overlay buttons zoom in, zoom out and reset.
  */
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { nextIndex } from '../../../shared/ui/navigation';
 import './TopologyView.css';
 
 export interface TopologyNode {
   id: string;
   displayId?: string;
+  hasActions?: boolean;
   nativeLosActive: boolean;
   hybrid: boolean;
   label: string;
@@ -162,6 +165,9 @@ function layout(nodes: TopologyNode[], links: TopologyLink[], components: readon
 
 export function TopologyView({ nodes, groups, links, components, selectedId, camera, setCamera, onSelect, onDeselect, onNodeContextMenu }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const [focusedNode, setFocusedNode] = useState<string>();
+  const tabStop = nodes.some(node => node.id === focusedNode) ? focusedNode
+    : nodes.some(node => node.id === selectedId) ? selectedId : nodes[0]?.id;
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; camera: TopologyCamera; moved: boolean; pointerId: number; scale: number } | null>(null);
   const lastDragEnd = useRef(-Infinity);
@@ -249,8 +255,8 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
         ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-label="Network topology. Scroll to zoom, drag to pan."
+        role="group"
+        aria-label="Network topology. Arrow keys move between nodes. Enter selects. Shift+F10 opens node actions."
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -283,15 +289,53 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
               </line>
             );
           })}
-          {nodes.map((node) => {
+          {nodes.map((node, index) => {
             const p = positions.get(node.id)!;
             const selected = node.id === selectedId;
+            const actions = node.hasActions && !!onNodeContextMenu;
             return (
               <g
                 key={node.id}
                 className="topology-node"
+                role="button"
+                aria-label={`${node.displayId ?? node.id}, ${nodeLabel(node)}`}
+                aria-pressed={selected}
+                aria-haspopup={actions ? 'menu' : undefined}
+                aria-keyshortcuts={actions ? 'Shift+F10' : undefined}
+                tabIndex={tabStop === node.id ? 0 : -1}
+                onFocus={event => {
+                  setFocusedNode(node.id);
+                  if (!event.currentTarget.matches(':focus-visible')) return;
+                  const x = p.x * camera.k + camera.x;
+                  const y = p.y * camera.k + camera.y;
+                  if (x < 0 || x > width || y < 0 || y > height) {
+                    setCamera({ ...camera, x: width / 2 - p.x * camera.k, y: height / 2 - p.y * camera.k });
+                  }
+                }}
+                onKeyDown={event => {
+                  if (event.altKey || event.ctrlKey || event.metaKey) return;
+                  const axis = event.key === 'ArrowUp' || event.key === 'ArrowDown' ? 'vertical' : 'horizontal';
+                  const next = nextIndex(event.key, index, nodes.length, axis);
+                  if (next !== null) {
+                    event.preventDefault();
+                    svgRef.current?.querySelectorAll<SVGGElement>('.topology-node')[next]?.focus({ preventScroll: true });
+                  } else if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    if (!event.repeat) select(node.id);
+                  } else if (actions && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    onNodeContextMenu?.(node.id, rect.left + rect.width / 2, rect.top + rect.height / 2);
+                  }
+                }}
                 onClick={(event) => { event.stopPropagation(); select(node.id); }}
-                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onNodeContextMenu?.(node.id, e.clientX, e.clientY); }}
+                onContextMenu={event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (!actions) return;
+                  event.currentTarget.focus({ preventScroll: true });
+                  onNodeContextMenu?.(node.id, event.clientX, event.clientY);
+                }}
               >
                 <title>{`${node.displayId ?? node.id} · ${node.label}${node.hybrid ? ' · Hybrid: BLOS and Native-LOS active' : node.nativeLosActive ? ' · Native-LOS active' : ''}`}</title>
                 {selected && <circle cx={p.x} cy={p.y} r={node.hybrid ? 50 : 46} fill="none" stroke="var(--text)" strokeWidth={3} />}
@@ -308,8 +352,8 @@ export function TopologyView({ nodes, groups, links, components, selectedId, cam
 
       <div className="overlay overlay-top-right" onPointerDown={(e) => e.stopPropagation()}>
         <div className="overlay-group column" role="group" aria-label="Zoom">
-          <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoomAround(1.3)}>+</button>
-          <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoomAround(1 / 1.3)}>−</button>
+          <IconButton label="Zoom in" onClick={() => zoomAround(1.3)}>+</IconButton>
+          <IconButton label="Zoom out" onClick={() => zoomAround(1 / 1.3)}>−</IconButton>
         </div>
         <div className="overlay-group">
           <button type="button" className="text" title="Reset view" onClick={() => setCamera(DEFAULT_TOPOLOGY_CAMERA)}>Reset</button>
