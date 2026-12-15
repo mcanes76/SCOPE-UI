@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite front end for SCOPE. The shell is the container: header, application navigation on the left, the active application in the middle, and a status pane on the right. It ships with BLOS, Display, and Sensor Alignment.
 
-The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (open it in a browser; it has an Architecture tab and a Developer Notes tab). This README is the short version. When the two disagree, fix both.
+The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (Architecture, Developer Notes and Testing & Diagnostics). This README is the short version. When the two disagree, fix both.
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ npm install            # or npm ci for an exact, clean install
 npm run dev            # http://localhost:5173, mock API on /api backed by mock-api/*.json
 npm run dev:live       # same app, /api forwarded to the real REST service (uses .env.live)
 npm run check          # typecheck + boundary check (no build)
-npm test               # shell, shared UI and resource regression tests
+npm test               # shell, UI, resource and integration tests
 npm run test:resources # shared read, retry, write refresh and polling regression tests
 npm run build          # check + production build into dist/
 npm run preview        # serve the production build (no mock API, needs a real API)
@@ -30,7 +30,7 @@ npm run preview        # serve the production build (no mock API, needs a real A
 
 If port 5173 is taken, Vite picks the next free port and prints it.
 
-Resource tests use Node's built-in test runner. Check UI changes in the browser as well.
+The suites use Node's built-in test runner. UI and integration tests share Vite transforms without opening a port. The mock write test uses a temporary fixture directory. Check browser interactions separately.
 
 ## Workspace and application health
 
@@ -45,6 +45,8 @@ For a browser recovery check, open `/scripts/test-recovery.html` on the dev serv
 ## Status and recent activity
 
 The status pane lists enabled applications with their current health. Select a row to open the application. Expand **Connection details** for the environment, API root and backend message. **Last response** is the local time the browser received the most recent successful system check, including a response reporting a disconnected system. **Data updated** shows the most recent successful read or write across the active application's resources. **Status changed** tracks changes to the active application's health, summary or details. Hover over a time for the full date.
+
+Under **System link**, choose **System diagnostics** to review a point-in-time JSON snapshot. Copy or download the preview locally. Reopen it to refresh. It includes the API mode, last successful response time, app IDs, health, pop-out phases and activity totals across all retained events. It omits raw responses, URLs, tokens, drafts, free text and stack traces. See [Testing & Diagnostics](../_Architecture/SCOPE-Reference-Architecture.html#testing) for the field guide and recovery checks.
 
 **Recent activity** keeps the latest 50 events in memory for this window. Reloading starts a new log. The first eight matches appear newest first. Use **Show more** for older entries or expand an event for its date, source and any additional details. Filter by severity, source or text. **Clear matches** includes all matches, even those below the first eight. Confirmation preserves events received after you clicked Clear. Clearing the log leaves application and system data untouched.
 
@@ -71,7 +73,7 @@ The production build needs a REST backend. Set `VITE_API_MODE=live` at build tim
 
 ### Release verification
 
-Run `npm run test:resources` and `npm run build`. Use a disposable copy of the mock data for checks that write to the API.
+Run `npm test` and `npm run build`. Use a disposable copy of the mock data for checks that write to the API.
 
 - Open `/apps/display` directly, switch apps, and use Back and Forward. Check that enabled apps report status in the background and keep their state when revisited.
 - Reorder and disable apps through `scope-apps.json`. Return focus to the shell and check the navigation and status count. Open each `standalone.html?app=<id>` entry directly to check that it runs only the selected app.
@@ -200,7 +202,7 @@ scope-shell/
    │  ├─ contracts.ts       ScopeAppManifest, ShellApi (the app contract)
    │  ├─ ScopeShell.tsx     routes, header and the overall grid
    │  ├─ AppNav.tsx         scrollable app list
-   │  ├─ StatusPane.tsx     connection, inventory, active app status, events
+   │  ├─ StatusPane.tsx     connection, diagnostics, inventory, active app status, events
    │  ├─ AppHost.tsx        hosts app views and background health monitors
    │  ├─ popOutMessages.ts  same-origin handoff message contract
    │  ├─ useDetachedApps.ts manages pop-outs from the shell

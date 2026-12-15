@@ -114,8 +114,14 @@
     .apps, .flow { grid-template-columns: 1fr; }
     .flow .box:not(:last-child)::after { content: '↓'; right: 50%; top: auto; bottom: -10px; transform: translate(50%, 50%); }
     .regions { grid-template-columns: 90px minmax(0, 1fr) 90px; }
-    .crumb { display: none; }
+    .crumb, .sep { display: none; }
     .doc { padding: 16px 16px 60px; }
+  }
+  @media (max-width: 680px) {
+    .top { padding: 0 6px; }
+    .top .left { display: none; }
+    .tabs { width: 100%; gap: 0; }
+    .tabs button { flex: 1; padding: 6px 2px; font-size: 12px; }
   }
 </style>
 </head>
@@ -130,6 +136,7 @@
   <nav class="tabs" role="tablist" aria-label="Document sections">
     <button role="tab" id="tab-architecture" aria-controls="architecture" aria-selected="true" data-tab="architecture">Architecture</button>
     <button role="tab" id="tab-developer-notes" aria-controls="developer-notes" aria-selected="false" data-tab="developer-notes">Developer Notes</button>
+    <button role="tab" id="tab-testing" aria-controls="testing" aria-selected="false" data-tab="testing">Testing &amp; Diagnostics</button>
   </nav>
 </header>
 
@@ -152,7 +159,7 @@
     <div class="hdr"><strong>Header · 63px</strong>SCOPE brand, "Command Deck / current application", system connection, attention summary</div>
     <div class="nav"><strong>App navigation</strong>225px docked<br>56px rail<br><br>Scrollable flat list. Status dot per app.</div>
     <div class="host"><strong>Workspace</strong>Current application title and status, then the application host.<div class="app">Active application<br>(opened views stay mounted)</div></div>
-    <div class="stat"><strong>Status pane</strong>250px docked<br>48px rail<br><br>Connection, app inventory, active app status, recent activity.</div>
+    <div class="stat"><strong>Status pane</strong>250px docked<br>48px rail<br><br>Connection, diagnostics, app inventory, active app status and recent activity.</div>
   </div>
   <div class="table-wrap"><table>
     <thead><tr><th>Region</th><th>Size</th><th>Owner</th><th>Source</th></tr></thead>
@@ -165,7 +172,7 @@
   </table></div>
 
   <h2 id="a-panes">Collapsible, resizable side panes</h2>
-  <p>The navigation and status panes share one behavior (<code>shell/SidePane.tsx</code>, <code>shell/usePaneState.ts</code>). Each pane is either expanded or collapsed, and it changes on a mouse click.</p>
+  <p>The navigation and status panes share one behavior (<code>shell/SidePane.tsx</code>, <code>shell/usePaneState.ts</code>). Each pane can dock, collapse to a rail or open as an overlay. Focus mode hides both panes. Use the pane controls or keyboard shortcuts to change the layout.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>State</th><th>Result</th><th>Control</th></tr></thead>
     <tbody>
@@ -175,7 +182,7 @@
     </tbody>
   </table></div>
   <p>Arrows point the way the pane will move: the navigation pane collapses with ◀ and expands with ▶, and the status pane the other way round.</p>
-  <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. Open state and width are saved per browser.</p>
+  <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. The shell saves widths and open states per application in this browser. See <a href="#d-panes">Pane state</a> for layout modes, shortcuts and narrow windows.</p>
 
   <h2 id="a-apps">Application model</h2>
   <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> controls which apps the shell mounts and their order. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single bundled app with its own host and data providers.</p>
@@ -202,6 +209,7 @@
   order?: number;             <span class="c">// lower comes first; ties sort by name</span>
   identityColor: string;      <span class="c">// category color for the icon, never a status color</span>
   icon: ComponentType&lt;{ className?: string }&gt;;
+  loadMonitor?: () =&gt; Promise&lt;{ default: ComponentType&lt;ScopeAppProps&gt; }&gt;;
   load: () =&gt; Promise&lt;{ default: ComponentType&lt;ScopeAppProps&gt; }&gt;;
 }
 
@@ -224,6 +232,10 @@
     <li>Until an app calls <code>setStatus</code> it is shown as Initializing.</li>
     <li>The shell itself logs "Opened &lt;app&gt;." to Recent activity when the route changes.</li>
   </ul>
+
+  <h2 id="a-health">Health and diagnostics</h2>
+  <p>The header and Status pane share one system status resource. Each enabled app publishes its own health through <code>ShellApi.setStatus</code>. The shell reducer in <code>activity.ts</code> records changes and retains the latest 50 events in memory. <code>health.ts</code> computes the same inventory for the header, status ring and <a href="#t-snapshot">system snapshot</a>.</p>
+  <p>The snapshot reads the current shell state on demand. App failures also have a separate <a href="#t-recovery">recovery path</a> through <code>ErrorBoundary.tsx</code>. Neither report requires a logging service.</p>
 
   <h2 id="a-data">Data flow</h2>
   <p>All data comes from a REST API that returns JSON. Until the API exists, the same calls are answered from local JSON files so the UI always has data.</p>
@@ -328,7 +340,7 @@ scope-shell/
 ├─ scripts/
 │  ├─ mockApiPlugin.ts      serves the mock API on /api in the dev server
 │  ├─ check-boundaries.mjs  import rules
-│  └─ test-resource.mjs     shared read and refresh regression tests
+│  └─ test-*.mjs            shell, UI, resources, integration tests and Vite setup
 └─ src/
    ├─ main.tsx              router and shell providers
    ├─ standalone.tsx        mounts one app in its own React root
@@ -381,12 +393,13 @@ npm install            <span class="c"># or npm ci for an exact, clean install</
 npm run dev            <span class="c"># http://localhost:5173, mock API on /api backed by mock-api/*.json</span>
 npm run dev:live       <span class="c"># same app, calls the real API (uses .env.live)</span>
 npm run check          <span class="c"># typecheck + check:boundaries</span>
+npm test               <span class="c"># full regression suite</span>
 npm run test:resources <span class="c"># shared data resource regression tests</span>
 npm run typecheck      <span class="c"># tsc --noEmit only</span>
 npm run check:boundaries  <span class="c"># import rules only</span>
 npm run build          <span class="c"># check + production build into dist/</span>
 npm run preview        <span class="c"># serve the production build (no mock; needs a real API)</span></code></pre>
-  <div class="callout">Run <code>npm run test:resources</code> for the shared data lifecycle tests. Check UI changes by hand in the browser, and see <a href="#d-checks">Checks before merging</a>.</div>
+  <div class="callout">See <a href="#t-tests">Testing &amp; Diagnostics</a> for the test suites, the browser recovery fixture and the system snapshot format.</div>
 
   <h2 id="d-build">Build and deployment</h2>
   <ul>
@@ -507,7 +520,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   });
 }</code></pre>
   <ul>
-    <li>Subscribers share concurrent reads and reuse successful data for 30 seconds on mount. A read retries once after a failure. The view can call <code>refetch()</code> to retry manually. The system status resource polls once every 30 seconds while observed and visible.</li>
+    <li>Subscribers share concurrent reads and reuse successful data for 30 seconds on mount. A read retries once after a failure. The view can call <code>refetch()</code> to retry manually. The shared system status resource polls once every 30 seconds while observed and visible.</li>
     <li>After a write, invalidate affected resources to reread the backend, or publish the returned record with <code>update</code>. Obsolete in-flight reads are canceled. BLOS refreshes groups and connectivity, and Sensor Alignment merges the returned sensor record. <code>useApiMutation</code> tracks pending writes and surfaces errors to the caller.</li>
     <li>Failed HTTP calls throw <code>ApiError</code> with <code>status</code> and <code>message</code>. Show <code>errorMessage(e)</code> from <code>src/api/errors.ts</code>.</li>
     <li>The client sends and expects JSON. An empty response body such as a <code>204</code> resolves to <code>null</code>. An invalid JSON body throws <code>ApiError</code>. Resource reads pass an <code>AbortSignal</code> to the client.</li>
@@ -667,7 +680,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <h2 id="d-checks">Checks before merging</h2>
   <ul>
     <li><code>npm run check</code> must pass: strict TypeScript (including no unused locals or parameters) and the boundary rules. <code>npm run build</code> should also pass.</li>
-    <li>Run <code>npm run test:resources</code> when changing how apps read, refresh or share data.</li>
+    <li>Run <code>npm test</code> and the relevant <a href="#t-browser">browser checks</a>.</li>
     <li>If the boundary check fails, move the shared piece into <code>src/shared</code> instead of importing across apps.</li>
     <li>Check the change in the browser in mock mode: the app you touched, switching between apps, both panes collapsed and widened, and an API failure (stop the dev server or point live mode at nothing) showing red rather than crashing.</li>
     <li>Reset or review <code>mock-api/</code> so test clicks are not committed as seed data.</li>
@@ -692,11 +705,80 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
       <tr><td>Topology layout</td><td>Grid of group clusters</td><td>Server positions or a force layout</td></tr>
       <tr><td>Authentication</td><td>None</td><td>Added in the HTTP transport</td></tr>
       <tr><td>System status</td><td>Static mock file with <code>"connected": false</code>, so the header reads "No system connection"</td><td>Real health endpoint</td></tr>
-      <tr><td>Tests and linting</td><td>Type check, boundary check and resource regression tests</td><td>Broader app and mock route tests, plus linting</td></tr>
-      <tr><td>Error reporting</td><td>App crashes go to the browser console</td><td>Send them to a logging service from <code>shell/ErrorBoundary.tsx</code></td></tr>
+      <tr><td>Tests and linting</td><td>Type and boundary checks plus shell, resource, UI and integration tests</td><td>Automated browser coverage and linting</td></tr>
+      <tr><td>Error reporting</td><td>Local system snapshots, crash details and browser console errors</td><td>Optional centralized reporting with a separate data policy</td></tr>
       <tr><td>Sensor alignment state</td><td>Stored in <code>mock-api/calibration/sensors.json</code>. Set a sensor to <code>"out-of-alignment"</code> there to simulate drift.</td><td>Reported by the sensor hardware through the backend</td></tr>
     </tbody>
   </table></div>
+</article>
+
+<article class="doc" id="testing" role="tabpanel" aria-labelledby="tab-testing" hidden>
+  <div class="eyebrow">SCOPE-UI / scope-shell</div>
+  <h1>Testing &amp; diagnostics</h1>
+  <p class="lead">Use a system snapshot to investigate a connection problem or compare application health. For a single application crash, use the recovery controls in that application's workspace.</p>
+
+  <h2 id="t-snapshot">Capture a system snapshot</h2>
+  <ol>
+    <li>Exit Focus with <kbd>Alt+3</kbd> if needed. Expand the right Status pane with <kbd>Alt+2</kbd> if it is collapsed.</li>
+    <li>Under <strong>System link</strong>, choose <strong>System diagnostics</strong>. The read-only preview captures the current state once. Close and reopen it for a new reading.</li>
+    <li>Review the JSON. Choose <strong>Copy JSON</strong> or <strong>Download JSON</strong>. If clipboard access fails, copy the selected text manually. Press <kbd>Escape</kbd> to close.</li>
+  </ol>
+  <div class="flow" aria-label="Snapshot data flow">
+    <div class="box"><strong>Read current state</strong>System status, app reports, pop-out phases and retained events</div>
+    <div class="box"><strong>Select fields</strong><code>diagnostics.ts</code> counts events and takes timestamps from the existing reports</div>
+    <div class="box"><strong>Review</strong><code>SystemDiagnostics.tsx</code> holds one snapshot while the shell updates</div>
+    <div class="box"><strong>Export locally</strong>Clipboard or a time-stamped JSON file, using the exact preview text</div>
+  </div>
+  <div class="callout">Taking a snapshot makes no API request and sends no telemetry. The export includes app IDs and times. It omits URLs, handoff tokens, drafts, selections, event messages, status text, stack traces and raw responses.</div>
+
+  <h2 id="t-fields">Read the report</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>JSON field</th><th>Meaning in schema version 1</th></tr></thead>
+    <tbody>
+      <tr><td><code>capturedAt</code> and <code>source</code></td><td>Browser capture time in UTC and the configured API mode, <code>mock</code> or <code>live</code>. All report times use ISO 8601 UTC. Unknown times are null.</td></tr>
+      <tr><td><code>connection.state</code></td><td><code>checking</code> means the first read is pending. A successful read reports <code>connected</code> or <code>disconnected</code>. A failed check reports <code>unreachable</code> even if cached data exists.</td></tr>
+      <tr><td><code>connection.lastSuccessAt</code></td><td>Last successful status response, including a response that reported disconnection. Compare this with capture time to spot old data.</td></tr>
+      <tr><td><code>activeApp</code> and <code>counts</code></td><td>Current app ID or null, and totals for enabled apps by health level. The UI displays <code>warning</code> as Attention. An app awaiting its first report counts as initializing.</td></tr>
+      <tr><td><code>applications</code></td><td>One row per enabled app in navigation order. Each includes its ID, health level and window state (shell, opening, detached or reconnecting). A background monitor also runs in the shell.</td></tr>
+      <tr><td><code>statusChangedAt</code> and <code>dataUpdatedAt</code></td><td>Per app, the last change to the level, summary or details and the latest reported data update. A data refresh can advance the second timestamp alone.</td></tr>
+      <tr><td><code>activity</code></td><td>Info, warning and error counts across the current window's retained events, up to 50. Filters leave these totals unchanged. Clearing events or reloading changes the totals.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="t-recovery">Troubleshoot and recover</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Observation</th><th>Next check</th></tr></thead>
+    <tbody>
+      <tr><td>No system connection</td><td>Check the source. The default mock fixture reports <code>connected: false</code>. The REST request can still succeed.</td></tr>
+      <tr><td>API unreachable</td><td>Check Connection details and Last response. Choose <strong>Retry connection</strong> after restoring service, then take a fresh snapshot.</td></tr>
+      <tr><td>One app needs attention</td><td>Open the app from the Status pane. Compare Application details with Recent activity filtered by that app. Check whether it is reconnecting to a pop-out.</td></tr>
+      <tr><td>Application unavailable after a load or render failure</td><td>Use <strong>Copy diagnostics</strong> in the failed app before choosing <strong>Reload application</strong>. This separate report can include a stack trace and error details. Review it before sharing. Reloading may discard unsaved edits in that app.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="t-tests">Run automated checks</h2>
+  <p>From <code>scope-shell/</code>, run both commands. The production build runs the TypeScript and import boundary checks. The test suite runs separately.</p>
+  <pre><code>npm test
+npm run build</code></pre>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Suite in <code>scripts/</code></th><th>Coverage</th></tr></thead>
+    <tbody>
+      <tr><td><code>test-shell.mjs</code></td><td>Health transitions, workspace restoration and sizing, event filtering and confirmed clearing</td></tr>
+      <tr><td><code>test-resource.mjs</code></td><td>Shared reads, retries, stale responses, writes, polling and recovery. Run alone with <code>npm run test:resources</code>.</td></tr>
+      <tr><td><code>test-ui.mjs</code></td><td>Keyboard navigation logic, accessible markup, initial app loading, peer indexing, snapshot contents and exclusions</td></tr>
+      <tr><td><code>test-integration.mjs</code></td><td>Registry overrides, REST client responses, mock write validation and persistence, pop-out message envelopes</td></tr>
+    </tbody>
+  </table></div>
+  <p>Node's test runner uses the existing Vite transforms in <code>test-vite.mjs</code> for UI and integration tests. These tests run without a listening server. The mock write test creates a temporary directory and removes it after the test. Browser checks still matter for focus, WebGL, clipboard access and real windows.</p>
+
+  <h2 id="t-browser">Browser checks</h2>
+  <p>Start <code>npm run dev</code> in mock mode. Use the local address Vite prints. Changes made through the normal mock UI persist to disk.</p>
+  <ol>
+    <li>Open <code>/scripts/test-recovery.html</code>. The first import fails intentionally. Verify Unavailable and one failure entry. Reload the application and verify Ready. Choose <strong>Simulate render failure</strong>, check for one new error, then retry and verify Ready again.</li>
+    <li>In the shell, compare app counts with the snapshot. Keep the dialog open through a status poll and verify that capture time stays fixed. Compare the downloaded file with the preview. Check Escape and keyboard focus on return.</li>
+    <li>Switch apps with an unsaved draft. Check that it survives navigation. Change the topology zoom, pop out and return, then check that the camera is restored. Discard test drafts without saving.</li>
+  </ol>
+  <p>See <a href="#d-checks">Checks before merging</a> for deployment checks and <a href="#a-data">Data flow</a> for resource ownership.</p>
 </article>
 
   </main>
@@ -726,7 +808,10 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     const panel = document.getElementById(id);
     if (!panel) return;
     current = id;
-    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.tab === id));
+    for (const t of tabs) {
+      t.setAttribute('aria-selected', String(t.dataset.tab === id));
+      t.tabIndex = t.dataset.tab === id ? 0 : -1;
+    }
     for (const t of tabs) document.getElementById(t.dataset.tab).hidden = t.dataset.tab !== id;
     buildToc(panel);
     if (scrollTo) document.getElementById(scrollTo)?.scrollIntoView();
@@ -746,13 +831,27 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
 
   function fromHash() {
     const hash = decodeURIComponent(location.hash.slice(1));
-    if (hash === 'architecture' || hash === 'developer-notes') return show(hash);
+    if (tabs.some(tab => tab.dataset.tab === hash)) return show(hash);
     const target = hash ? document.getElementById(hash) : null;
     const panel = target?.closest('[role="tabpanel"]');
     show(panel ? panel.id : 'architecture', panel ? hash : null);
   }
 
-  tabs.forEach((t) => t.addEventListener('click', () => { history.replaceState(null, '', '#' + t.dataset.tab); show(t.dataset.tab); }));
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      history.replaceState(null, '', '#' + tab.dataset.tab);
+      show(tab.dataset.tab);
+    });
+    tab.addEventListener('keydown', event => {
+      if (event.altKey || event.metaKey || event.ctrlKey) return;
+      const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    });
+  });
   window.addEventListener('hashchange', fromHash);
   window.addEventListener('scroll', highlight, { passive: true });
   fromHash();
