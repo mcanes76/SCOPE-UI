@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inventory, connectionLabel, initializing, reconnecting } from '../src/shell/health.ts';
+import { filterEvents, initialShellState, reducer } from '../src/shell/activity.ts';
 import { defaults, fitWorkspace, preset, restoreWorkspace } from '../src/shell/workspace.ts';
 
 const apps = [{ id: 'a' }, { id: 'b' }];
@@ -61,4 +62,67 @@ test('narrow windows temporarily collapse panes without mutating the saved layou
   assert.equal(fitWorkspace(state, 900).status.open, false);
   assert.equal(fitWorkspace(state, 1600).status.width, 480);
   assert.equal(fitWorkspace(state, 1600).nav.width, 420);
+});
+
+const start = new Date('2026-01-01T16:00:00Z');
+const later = new Date('2026-01-01T16:00:01Z');
+const report = (state, status, time = start) => reducer(state, { type: 'status', name: 'Display', appId: 'display', status, time });
+
+test('health changes have timestamps and repeated reports do not add events', () => {
+  const warning = { level: 'warning', summary: 'Two nodes need attention' };
+  const state = report(initialShellState(start), warning);
+  assert.equal(state.events.at(-1).severity, 'warning');
+  assert.equal(report(state, { ...warning }, later), state);
+  assert.equal(state.changedAt.display, start);
+  const refreshed = report(state, { ...warning, dataUpdatedAt: later.getTime() }, later);
+  assert.equal(refreshed.statuses.display.dataUpdatedAt, later.getTime());
+  assert.equal(refreshed.changedAt.display, start);
+  assert.equal(refreshed.events.length, 2);
+  const changed = report(state, { ...warning, details: { selected: 'B' } }, later);
+  assert.equal(changed.changedAt.display, later);
+  assert.equal(changed.events.length, 2);
+  const disabled = reducer(changed, { type: 'unregister', appId: 'display' });
+  assert.equal(disabled.changedAt.display, undefined);
+  assert.equal(disabled.statuses.display, undefined);
+  assert.deepEqual(disabled.events, changed.events);
+});
+
+test('a crash, retry and recovery produce one error and a ready event', () => {
+  const failure = { level: 'unavailable', summary: 'Application stopped working' };
+  const crashed = report(report(initialShellState(start), ready), failure);
+  const retried = report(report(crashed, failure), initializing);
+  const recovered = report(retried, ready, later);
+  assert.deepEqual(recovered.events.map(e => e.severity), ['info', 'error', 'info']);
+  assert.equal(recovered.events[1].text, 'Display: Application stopped working');
+  assert.equal(recovered.events[2].text, 'Display is ready.');
+});
+
+test('filters combine severity, source and case-insensitive search across event details', () => {
+  const state = report(initialShellState(start), { level: 'warning', summary: 'Missing connection' });
+  assert.deepEqual(filterEvents(state.events, 'warning', 'display', '  CONNECTION '), [state.events[1]]);
+  assert.deepEqual(filterEvents(state.events, 'error', 'display', ''), []);
+  assert.deepEqual(filterEvents(state.events, '', 'shell', ''), [state.events[0]]);
+  assert.deepEqual(filterEvents(state.events, '', '', '').map(e => e.id), [2, 1]);
+  assert.equal(state.events[0].id, 1);
+});
+
+test('confirmed clear preserves other sources and events arriving during confirmation', () => {
+  const state = report(initialShellState(start), { level: 'warning', summary: 'Offline' });
+  const ids = new Set(filterEvents(state.events, '', 'display', '').map(e => e.id));
+  const updated = report(state, ready, later);
+  const cleared = reducer(updated, { type: 'clear', ids });
+  assert.deepEqual(cleared.events.map(e => e.id), [1, 3]);
+  assert.equal(cleared.statuses.display.level, 'ready');
+  assert.equal(cleared.changedAt.display, later);
+});
+
+test('the session keeps 50 entries and never reuses IDs after a clear', () => {
+  let state = initialShellState(start);
+  const event = { type: 'event', event: { time: start, text: 'Example', severity: 'info' } };
+  for (let i = 0; i < 55; i++) state = reducer(state, event);
+  assert.equal(state.events.length, 50);
+  assert.equal(state.events[0].id, 7);
+  state = reducer(state, { type: 'clear', ids: new Set(state.events.map(e => e.id)) });
+  assert.deepEqual(state.events, []);
+  assert.equal(reducer(state, event).events[0].id, 57);
 });

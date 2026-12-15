@@ -64,15 +64,55 @@
 .app-host { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--app-border, var(--border)); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 
 /* Status pane */
-.status-scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 12px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.status-scroll {
+  overflow: auto; flex: 1; min-height: 0; padding: 10px; display: flex; flex-direction: column;
+  gap: 8px; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
 .card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); padding: 12px; }
 .card h3 { margin: 4px 0 10px; font-size: 13px; font-weight: 600; }
-.card-note { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
-.card-line { margin: 0 0 8px; font-size: 12px; }
-.ring-row { display: flex; align-items: center; gap: 12px; }
-.legend { display: flex; flex-direction: column; gap: 4px; }
-.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
-.events time { display: block; font-size: 10px; color: var(--muted); letter-spacing: .08em; }
+.status-scroll .card {
+  flex: none;
+  padding: 10px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere;
+}
+.status-scroll h3 { margin: 0; }
+.status-heading, .app-health, .status-stamp { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+.status-heading { margin: 0 0 8px; }
+.eyebrow + .status-heading { margin-top: 5px; }
+.status-scroll .kv { grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 4px 8px; }
+.status-scroll .kv dd { max-width: 15ch; }
+.status-scroll .card-note { margin: 6px 0 0; font-size: 11px; color: var(--secondary); }
+.status-scroll .error-text { color: var(--error-text); }
+.status-scroll .card-line { margin: 0 0 6px; }
+.status-stamp, .activity .muted { font-size: 11px; color: var(--muted); }
+.status-scroll summary { cursor: pointer; }
+.status-scroll summary::marker { color: var(--muted); }
+.status-scroll summary:hover { color: var(--accent); }
+.status-details { margin-top: 7px; border-top: 1px solid var(--border); padding-top: 6px; }
+.status-details summary { font-size: 12px; color: var(--accent); }
+.status-details[open] summary, .status-details:has(+ button) { margin-bottom: 7px; }
+.ring-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.app-health {
+  border-top: 1px solid var(--border); color: var(--secondary); padding: 6px 0;
+  text-decoration: none; font-size: 12px;
+}
+.app-health:last-child { padding-bottom: 0; }
+.app-health[aria-current] > span:first-child { color: var(--accent); font-weight: 600; }
+.app-health:hover > span:first-child { text-decoration: underline; }
+.status-scroll .status-tag { gap: 5px; font-size: 11px; }
+.status-scroll .status-tag::before { width: 7px; height: 7px; }
+.activity .btn.small { font-size: 11px; }
+.activity .btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.event-filters { display: grid; gap: 6px; margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.event-filters select, .event-filters input[type="search"] { width: 100%; min-width: 0; min-height: 30px; font-size: 12px; padding: 4px 6px; }
+.events { list-style: none; margin: 0; padding: 0; }
+.events li { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border); }
+.events time, .event-detail { font-size: 11px; color: var(--muted); }
+.event-level { margin-left: 10px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.event-level.warning { color: var(--warning-text, var(--warning)); }
+.event-level.error { color: var(--error-text); }
+.event-text { display: block; margin-top: 2px; }
+.event-detail { margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); color: var(--secondary); }
+.events + button { margin-top: 10px; }
 .rail-status { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; }
 .rail-badge { width: 34px; height: 34px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--raised); display: grid; place-items: center; font-size: 11px; position: relative; color: var(--secondary); }
 .rail-badge .icon { width: 17px; height: 17px; }

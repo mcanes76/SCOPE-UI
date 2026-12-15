@@ -42,6 +42,14 @@ An application stays **Initializing** until it reports health. **Reconnecting** 
 
 For a browser recovery check, open `/scripts/test-recovery.html` on the dev server. The fixture intentionally fails its first import. Check for Unavailable and one event, reload the application, trigger **Simulate render failure**, then reload the application again. Verify that each retry reaches Ready and each failure logs once.
 
+## Status and recent activity
+
+The status pane lists enabled applications with their current health. Select a row to open the application. Expand **Connection details** for the environment, API root and backend message. **Last response** is the local time the browser received the most recent successful system check, including a response reporting a disconnected system. **Data updated** shows the most recent successful read or write across the active application's resources. **Status changed** tracks changes to the active application's health, summary or details. Hover over a time for the full date.
+
+**Recent activity** keeps the latest 50 events in memory for this window. Reloading starts a new log. The first eight matches appear newest first. Use **Show more** for older entries or expand an event for its date, source and any additional details. Filter by severity, source or text. **Clear matches** includes all matches, even those below the first eight. Confirmation preserves events received after you clicked Clear. Clearing the log leaves application and system data untouched.
+
+The shell records connection and application health transitions. Applications can call `shell.logEvent(text, severity)` with `info` (default), `warning` or `error`. The shell automatically identifies the source. The shell tracks pop-out health, while individual actions remain local to the window that logged them.
+
 ## Appearance
 
 Use the compact **Dark / Light** dropdown in the top-right header. Dark uses the DISCO palette and is the default. Light uses light-gray panels, medium-gray app borders, and blue accents from the Design Studio Civic Neutral Blue mock-up. The BLOS Network Topology and Display Globe retain the DISCO palette inside their viewports, including their controls and overlays. The preference is saved in browser storage and shared by the shell, standalone apps, and open pop-outs on the same origin.
@@ -229,7 +237,7 @@ scope-shell/
    ```
 
 2. Add `icon.tsx`: a 24×24 outline SVG that takes `className` (default `'icon'`, so it picks up the shared stroke style).
-3. Write `MyApp.tsx` with a default export that takes `{ shell }: ScopeAppProps`. Use `shell.setStatus(...)` to feed the status pane, `shell.logEvent(...)` for the activity list, and `shell.confirm(...)` for confirmations. An app that never calls `setStatus` is counted as Ready.
+3. Write `MyApp.tsx` with a default export that takes `{ shell }: ScopeAppProps`. Use `shell.setStatus(...)` to feed the status pane, `shell.logEvent(...)` for the activity list, and `shell.confirm(...)` for confirmations. An app that never calls `setStatus` remains Initializing.
 4. Put the app's endpoint calls in its own `api.ts`. Define a shared read with `createResource`, expose it through `useResource`, and use `useApiMutation` to track pending writes. Place endpoints used by multiple apps in `src/shared/api`. Add data files under `mock-api/<id>/` and `mock/routes.ts` for writes. Routes read and save data with `await db.read(...)` and `await db.write(...)`.
 5. Add any new endpoints to the table above and to the endpoint table in the reference architecture.
 6. Run `npm run check`.
@@ -262,9 +270,9 @@ Both panes work the same way, and everything is done with the mouse:
 
 The arrow in each pane's header collapses it, and the arrow on the rail expands it again. Arrows point the way the pane moves: the left pane collapses with ◀ and expands with ▶, and the status pane the other way round.
 
-Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Drag it to widen the pane, and double-click it to go back to the default width. The defaults (225px navigation, 250px status) are also the minimum. The maximum is 420px for navigation and 480px for status, and never more than 40% of the window. Defaults and maximums are `NAV_SIZING` and `STATUS_SIZING` in `src/shell/ScopeShell.tsx`.
+Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Drag it to widen the pane, and double-click it to go back to the default width. The defaults (225px navigation, 250px status) are also the minimum. The maximum is 420px for navigation and 480px for status, and never more than 40% of the window. Sizing rules live in `src/shell/workspace.ts`.
 
-Whether each pane is open, and its width, are saved in `localStorage` under `scope.shell.pane.nav` and `scope.shell.pane.status`.
+Each application saves its layout in `localStorage` under `scope.shell.workspace.v1.<appId>`.
 
 ## The globe
 

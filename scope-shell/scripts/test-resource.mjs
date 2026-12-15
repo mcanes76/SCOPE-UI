@@ -15,6 +15,7 @@ test('subscribers share a read and a remount reuses fresh data', async (context)
   context.mock.method(Date, 'now', () => now);
   const { resource, requests } = controlledReads();
   const unsubscribeFirst = resource.subscribe(() => {});
+  assert.equal(resource.getSnapshot().updatedAt, undefined);
   const firstRead = resource.refetch();
   const unsubscribeSecond = resource.subscribe(() => {});
   assert.equal(resource.refetch(), firstRead);
@@ -24,6 +25,7 @@ test('subscribers share a read and a remount reuses fresh data', async (context)
   unsubscribeSecond();
   requests[0].resolve(['node']);
   await firstRead;
+  assert.equal(resource.getSnapshot().updatedAt, now);
 
   const unsubscribeRemount = resource.subscribe(() => {});
   assert.equal(requests.length, 1);
@@ -33,9 +35,11 @@ test('subscribers share a read and a remount reuses fresh data', async (context)
   now += 30_001;
   const unsubscribeStale = resource.subscribe(() => {});
   assert.equal(requests.length, 2);
+  assert.equal(resource.getSnapshot().updatedAt, 100_000);
   requests[1].resolve(['updated node']);
   await resource.refetch();
   assert.deepEqual(resource.getSnapshot().data, ['updated node']);
+  assert.equal(resource.getSnapshot().updatedAt, now);
   unsubscribeStale();
 });
 

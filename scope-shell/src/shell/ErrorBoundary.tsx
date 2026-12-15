@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 
 import type { ShellApi } from './contracts';
 import { initializing } from './health';
@@ -7,16 +7,13 @@ export class AppLoadError extends Error {}
 
 function Failure({ appName, shell, error, retry }: Pick<Props, 'appName' | 'shell'> & { error: Error; retry(): void }) {
   const [copy, setCopy] = useState<'success' | 'manual'>();
-  const reported = useRef(false);
   const [time] = useState(() => new Date().toISOString());
   const summary = error instanceof AppLoadError ? 'Application module failed to load' : 'Application stopped working';
   const diagnostics = [appName, time, summary, error.stack ?? error.message, String(error.cause ?? '')].join('\n');
   // Passive effects run after the parent session is activated, even on first mount.
   useEffect(() => {
     shell.setStatus({ level: 'unavailable', summary });
-    if (!reported.current) shell.logEvent(`${appName}: ${summary}.`);
-    reported.current = true;
-  }, [appName, shell, summary]);
+  }, [shell, summary]);
 
   async function copyDiagnostics() {
     try {

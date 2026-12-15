@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 interface ResourceSnapshot<T> {
   readonly data: T | undefined;
+  /** Last successful read or write, retained while revalidating or offline. */
+  readonly updatedAt?: number;
   readonly error: unknown;
   readonly isError: boolean;
   readonly isLoading: boolean;
@@ -45,7 +47,7 @@ export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pol
 
   function publishData(data: T) {
     updatedAt = Date.now();
-    publish({ data, error: null, isError: false, isLoading: false });
+    publish({ data, updatedAt, error: null, isError: false, isLoading: false });
   }
 
   function discardPendingRead() {
@@ -64,7 +66,7 @@ export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pol
         if (!signal.aborted) publishData(data);
       },
       (error: unknown) => {
-        if (!signal.aborted) publish({ data: snapshot.data, error, isError: true, isLoading: false });
+        if (!signal.aborted) publish({ ...snapshot, error, isError: true, isLoading: false });
       },
     ).finally(() => {
       if (pending?.controller === controller) pending = undefined;

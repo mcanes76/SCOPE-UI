@@ -100,6 +100,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
     }
     const attention = nodes.data.filter((n) => n.status !== 'ready').length;
     shell.setStatus({
+      dataUpdatedAt: Math.max(nodes.updatedAt ?? 0, groups.updatedAt ?? 0, connectivity.updatedAt ?? 0),
       level: attention ? 'warning' : 'ready',
       summary: `${groups.data.length} groups · ${eligible.length} ungrouped`,
       details: {
@@ -110,7 +111,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
         'Nodes needing attention': attention,
       },
     });
-  }, [shell, nodes.data, groups.data, nodes.isError, groups.isError, connectivity.data, connectivity.isError, eligible.length]);
+  }, [shell, nodes.updatedAt, groups.updatedAt, connectivity.updatedAt, nodes.data, groups.data, nodes.isError, groups.isError, connectivity.data, connectivity.isError, eligible.length]);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setError('');
@@ -120,6 +121,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
       shell.logEvent(`BLOS: ${success}`);
     } catch (e) {
       setError(errorMessage(e));
+      shell.logEvent(`BLOS: ${errorMessage(e)}`, 'error');
     }
   };
 

@@ -30,6 +30,8 @@ export interface ScopeAppProps {
 
 export interface AppStatus {
   level: HealthLevel;
+  /** Most recent successful resource update in milliseconds since the epoch. */
+  dataUpdatedAt?: number;
   /** One line shown under the app name in the status pane. */
   summary: string;
   /** Key/value rows shown in the status pane. */
@@ -42,11 +44,13 @@ export interface ConfirmOptions {
   confirmLabel?: string;
 }
 
+export type EventSeverity = 'info' | 'warning' | 'error';
+
 export interface ShellApi {
   /** Publish this application's status to the status pane and the nav. */
   setStatus(status: AppStatus): void;
   /** Add a line to the shell's recent activity list. */
-  logEvent(text: string): void;
+  logEvent(text: string, severity?: EventSeverity): void;
   /** Show the shell's confirmation dialog. Resolves true if the user confirms. */
   confirm(options: ConfirmOptions): Promise<boolean>;
 }

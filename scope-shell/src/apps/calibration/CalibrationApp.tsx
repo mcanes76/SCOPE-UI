@@ -44,13 +44,14 @@ export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
       offline ? `${offline} offline` : '',
     ].filter(Boolean);
     shell.setStatus({
+      dataUpdatedAt: sensors.updatedAt,
       level: attention.length ? 'warning' : 'ready',
       summary: attention.join(' · ') || 'All sensors aligned',
       details: Object.fromEntries(sensors.data.map((sensor) => [
         sensor.name, sensor.connected === false ? 'Offline · not connected' : pending.has(sensor.id) ? 'Aligning' : alignmentWord[sensor.alignmentState],
       ])),
     });
-  }, [shell, sensors.data, sensors.isError, pending]);
+  }, [shell, sensors.updatedAt, sensors.data, sensors.isError, pending]);
 
   async function align(sensor: Sensor) {
     if (!canAlign || sensor.connected === false || inFlight.current.has(sensor.id)) return;
@@ -63,6 +64,7 @@ export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
       await apply.mutateAsync({ id: sensor.id, values: sensor.values, expectedRevision: sensor.revision });
       shell.logEvent(`Sensor Alignment: aligned ${sensor.name} (simulation).`);
     } catch (error) {
+      shell.logEvent(`Sensor Alignment: ${sensor.name} failed to align. ${errorMessage(error)}`, 'error');
       setErrors((current) => ({ ...current, [sensor.id]: errorMessage(error) }));
       void sensors.refetch();
     } finally {

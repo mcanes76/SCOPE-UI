@@ -25,6 +25,15 @@ function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; 
   const system = useSystemStatus();
   const connected = system.data?.connected === true && !system.isError;
   const { level, summary } = inventory(apps, statuses);
+  const { logEvent } = useShellActions();
+  const lastLink = useRef<string | undefined>(undefined);
+  const link = connectionLabel(system.isLoading, system.isError, connected);
+  useEffect(() => {
+    if (system.isLoading || lastLink.current === link) return;
+    lastLink.current = link;
+    logEvent(link, system.isError ? 'error' : connected ? 'info' : 'warning', undefined,
+      system.isError ? 'The system status request failed.' : system.data?.message);
+  }, [link, connected, system.isLoading, system.isError, system.data, logEvent]);
   return (
     <header className="shell-top">
       <div className="left">
@@ -33,7 +42,7 @@ function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; 
         <span className="crumb">Command Deck {activeName && <span className="muted">/ {activeName}</span>}</span>
       </div>
       <div className="right">
-        <span className={`connection ${connected ? 'on' : system.isError ? 'down' : ''}`}>{connectionLabel(system.isLoading, system.isError, connected)}</span>
+        <span className={`connection ${connected ? 'on' : system.isError ? 'down' : ''}`}>{link}</span>
         <span className={pill(level)} role="status">{summary}</span>
         <AppearanceSelect />
       </div>
@@ -55,7 +64,7 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
 
   const lastLogged = useRef<string | null>(null);
   useEffect(() => {
-    if (app && lastLogged.current !== app.id) logEvent(`Opened ${app.name}.`);
+    if (app && lastLogged.current !== app.id) logEvent(`Opened ${app.name}.`, 'info', app.id);
     lastLogged.current = app?.id ?? null;
   }, [app, logEvent]);
 

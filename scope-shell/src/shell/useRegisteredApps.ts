@@ -26,7 +26,7 @@ export function useRegisteredApps() {
       } catch (error) {
         if (lifetime.signal.aborted) return;
         const message = error instanceof Error ? error.message : String(error);
-        if (message !== lastError) logEvent(`Application configuration could not be loaded. ${message}`);
+        if (message !== lastError) logEvent('Application configuration could not be loaded.', 'error', undefined, message);
         lastError = message;
         setApps((current) => current ?? defaultApps);
       } finally {

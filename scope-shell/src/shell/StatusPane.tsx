@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ActivityLog, LocalTime } from './ActivityLog';
 import { connectionLabel, initializing, inventory } from './health';
 import { API_BASE_URL, API_MODE } from '../api/client';
 import { statusTone, type HealthLevel } from '../shared/status';
@@ -20,23 +22,25 @@ function InventoryRing({ ready, warning, unavailable, initializing, reconnecting
     return el;
   };
   return (
-    <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`${ready} ready, ${warning} attention, ${unavailable} unavailable, ${initializing} initializing, ${reconnecting} reconnecting`}>
+    <svg width="44" height="44" viewBox="0 0 80 80" role="img" aria-label={`${ready} ready, ${warning} attention, ${unavailable} unavailable, ${initializing} initializing, ${reconnecting} reconnecting`}>
       <circle cx="40" cy="40" r="30" fill="none" stroke="var(--row-line)" strokeWidth="9" />
       {segment(ready, statusTone('ready'))}
       {segment(warning, statusTone('warning'))}
       {segment(unavailable, statusTone('unavailable'))}
       {segment(initializing, statusTone('initializing'))}
       {segment(reconnecting, statusTone('reconnecting'))}
-      <text x="40" y="45" textAnchor="middle" fontSize="16" fill="var(--text)">{String(total).padStart(2, '0')}</text>
+      <text x="40" y="45" textAnchor="middle" fontSize="23" fill="var(--text)">{String(total).padStart(2, '0')}</text>
     </svg>
   );
 }
 
 export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppManifest[]; pane: PaneController; active?: ScopeAppManifest }) {
-  const { statuses, events } = useShellState();
+  const { statuses, changedAt, events } = useShellState();
   const system = useSystemStatus();
   const activeStatus = active ? statuses[active.id] ?? initializing : undefined;
 
+  const changed = active && changedAt[active.id];
+  const latest = active && events.findLast(event => event.appId === active.id);
   const { counts, level, summary } = inventory(apps, statuses);
   const connected = system.data?.connected === true && !system.isError;
 
@@ -45,7 +49,7 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
       side="right"
       label="Status"
       pane={pane}
-      heading={<><div className="eyebrow">Status</div><span className="pane-sub">Shell-owned</span></>}
+      heading={<><div className="eyebrow">Status</div><span className="pane-sub">System and activity</span></>}
       rail={
         <div className="rail-status">
           <span className="rail-badge" style={{ ['--st' as string]: connected ? statusTone('ready') : system.isError ? statusTone('unavailable') : 'var(--muted)' }} title={connectionLabel(system.isLoading, system.isError, connected)}><LinkIcon /><i /></span>
@@ -57,60 +61,75 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
     >
       <div className="status-scroll">
         <section className="card">
-          <div className="eyebrow">Connection</div>
-          <h3>System link</h3>
+          <div className="status-heading">
+            <h3>System link</h3>
+            {system.isLoading ? <span className="muted">Checking...</span> :
+              <StatusTag level={connected ? 'ready' : system.isError ? 'unavailable' : 'warning'}>
+                {connected ? 'Connected' : system.isError ? 'API unreachable' : 'Not connected'}
+              </StatusTag>}
+          </div>
           <dl className="kv">
-            <dt>Backend</dt>
-            <dd>{system.isLoading ? 'Checking…' : <StatusTag level={connected ? 'ready' : system.isError ? 'unavailable' : 'warning'}>{connected ? 'Connected' : system.isError ? 'API unreachable' : 'Not connected'}</StatusTag>}</dd>
-            <dt>Data source</dt>
-            <dd>{API_MODE === 'mock' ? 'Mock API (JSON files)' : 'Live REST'}</dd>
-            <dt>API root</dt>
-            <dd className="mono">{API_BASE_URL}</dd>
+            <dt>Source</dt><dd>{API_MODE === 'mock' ? 'Mock API' : 'Live REST'}</dd>
+            <dt>Last response</dt><dd>{system.updatedAt !== undefined ? <LocalTime time={new Date(system.updatedAt)} /> : system.isError ? 'None' : 'Pending'}</dd>
           </dl>
-          {system.data?.message && <p className="card-note">{system.data.message}</p>}
+          {system.isError && <p className="card-note error-text">Status check failed. {system.data && 'Showing the last successful response.'}</p>}
+          <details className="status-details">
+            <summary>Connection details</summary>
+            <dl className="kv">
+              <dt>API root</dt><dd className="mono">{API_BASE_URL}</dd>
+              {system.data?.environment && <><dt>Environment</dt><dd>{system.data.environment}</dd></>}
+            </dl>
+            {!system.isError && system.data?.message && <p className="card-note">{system.data.message}</p>}
+          </details>
+          {system.isError && <button className="btn small" type="button" onClick={() => void system.refetch()}>Retry connection</button>}
         </section>
 
         <section className="card">
-          <div className="eyebrow">Inventory</div>
-          <h3>Applications</h3>
           <div className="ring-row">
             <InventoryRing {...counts} />
-            <div className="legend">
-              <StatusTag level="ready">{counts.ready} ready</StatusTag>
-              <StatusTag level="warning">{counts.warning} attention</StatusTag>
-              <StatusTag level="unavailable">{counts.unavailable} unavailable</StatusTag>
-              {counts.initializing > 0 && <StatusTag level="initializing">{counts.initializing} initializing</StatusTag>}
-              {counts.reconnecting > 0 && <StatusTag level="reconnecting">{counts.reconnecting} reconnecting</StatusTag>}
+            <div>
+              <h3>Applications</h3>
+              <span className="muted">{counts.ready} of {apps.length} ready</span>
             </div>
           </div>
+          {apps.map(app => {
+            const report = statuses[app.id] ?? initializing;
+            return (
+              <Link key={app.id} className="app-health" to={`/apps/${app.id}`} title={report.summary}
+                aria-current={active?.id === app.id ? 'page' : undefined}
+                onClick={() => { if (pane.mode === 'overlay') pane.collapse(); }}>
+                <span>{app.name}</span><StatusTag level={report.level} />
+              </Link>
+            );
+          })}
         </section>
 
-        <section className="card">
-          <div className="eyebrow">Active application</div>
-          <h3>{active?.name ?? 'None'}</h3>
-          {activeStatus ? (
-            <>
-              <p className="card-line"><StatusTag level={activeStatus.level} /> <span className="muted">· {activeStatus.summary}</span></p>
-              <dl className="kv">
-                {Object.entries(activeStatus.details ?? {}).map(([k, v]) => (
-                  <div key={k} className="kv-row"><dt>{k}</dt><dd className="mono">{v}</dd></div>
-                ))}
-              </dl>
-            </>
-          ) : (
-            <p className="card-note">No status published yet.</p>
-          )}
-        </section>
+        {active && activeStatus && (
+          <section className="card" key={active.id}>
+            <div className="eyebrow">Active application</div>
+            <div className="status-heading"><h3>{active.name}</h3><StatusTag level={activeStatus.level} /></div>
+            <p className="card-line">{activeStatus.summary}</p>
+            {activeStatus.dataUpdatedAt !== undefined && (
+              <div className="status-stamp" title="Most recent data update from any application resource">
+                Data updated <LocalTime time={new Date(activeStatus.dataUpdatedAt)} />
+              </div>
+            )}
+            {changed && <div className="status-stamp">Status changed <LocalTime time={changed} /></div>}
+            {(latest || Object.keys(activeStatus.details ?? {}).length > 0) && (
+              <details className="status-details">
+                <summary>Application details</summary>
+                <dl className="kv">
+                  {Object.entries(activeStatus.details ?? {}).map(([key, value]) => (
+                    <div key={key} className="kv-row"><dt>{key}</dt><dd className="mono">{value}</dd></div>
+                  ))}
+                </dl>
+                {latest && <p className="card-note">Latest activity at <LocalTime time={latest.time} /> {latest.text}</p>}
+              </details>
+            )}
+          </section>
+        )}
 
-        <section className="card">
-          <div className="eyebrow">Shell events</div>
-          <h3>Recent activity</h3>
-          <ul className="events">
-            {events.slice(-8).reverse().map((e) => (
-              <li key={e.id}><time>{e.time.toLocaleTimeString()}</time>{e.text}</li>
-            ))}
-          </ul>
-        </section>
+        <ActivityLog apps={apps} />
       </div>
     </SidePane>
   );

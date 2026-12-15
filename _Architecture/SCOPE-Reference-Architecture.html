@@ -208,8 +208,8 @@
 <span class="k">interface</span> ScopeAppProps { shell: ShellApi; viewTransfer?: AppViewTransfer }
 
 <span class="k">interface</span> ShellApi {
-  setStatus(status: { level: 'ready' | 'warning' | 'unavailable' | 'initializing' | 'reconnecting'; summary: string; details?: Record&lt;string, string | number&gt; }): void;
-  logEvent(text: string): void;
+  setStatus(status: { level: 'ready' | 'warning' | 'unavailable' | 'initializing' | 'reconnecting'; dataUpdatedAt?: number; summary: string; details?: Record&lt;string, string | number&gt; }): void;
+  logEvent(text: string, severity?: 'info' | 'warning' | 'error'): void;
   confirm(options: { title: string; message: string; confirmLabel?: string }): Promise&lt;boolean&gt;;
 }</code></pre>
 
@@ -221,7 +221,7 @@
     <li>Inactive apps stay mounted and hidden. Tabs, camera positions, selections and drafts survive navigation and registry reordering. Disabling an app unmounts it, clears its status, and cancels its open confirmation. Enabling it again mounts a fresh instance.</li>
     <li>Pop out transfers view state and edits to one standalone window. The shell hosts a detached placeholder and publishes the app's forwarded status until the app returns.</li>
     <li>Each app runs inside its own error boundary and Suspense fallback, so a failing app does not take down the shell. A crashed app shows "&lt;name&gt; stopped working" with a <strong>Reload application</strong> button, and in the dev server it retries after every hot update (<code>shell/ErrorBoundary.tsx</code>).</li>
-    <li>Until an app calls <code>setStatus</code> it is counted as Ready everywhere.</li>
+    <li>Until an app calls <code>setStatus</code> it is shown as Initializing.</li>
     <li>The shell itself logs "Opened &lt;app&gt;." to Recent activity when the route changes.</li>
   </ul>
 
@@ -432,7 +432,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     &lt;/div&gt;
   );
 }</code></pre></li>
-    <li><strong>Publish a status</strong> with <code>shell.setStatus</code> once data loads, and <code>'unavailable'</code> when it fails (see <a href="#d-shell-api">Talking to the shell</a>). An app that never calls it is shown as Ready.</li>
+    <li><strong>Publish a status</strong> with <code>shell.setStatus</code> once data loads, and <code>'unavailable'</code> when it fails (see <a href="#d-shell-api">Talking to the shell</a>). An app that never calls it stays Initializing.</li>
     <li><strong>Add its API calls</strong> in <code>api.ts</code>, its data files under <code>mock-api/&lt;id&gt;/</code>, and a <code>mock/routes.ts</code> if it writes data (see below).</li>
     <li><strong>Update the docs</strong>: the endpoint table here and in <code>scope-shell/README.md</code>, the app card on the Architecture tab, and the <code>order</code> list in the manifest example.</li>
     <li>Run <code>npm run check</code>. The next build includes the manifest and makes the app available in the shell and standalone entry point.</li>
@@ -470,7 +470,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <thead><tr><th>Call</th><th>Use it for</th></tr></thead>
     <tbody>
       <tr><td><code>shell.setStatus({ level, summary, details })</code></td><td>Drives the status dot in the nav, the pill above the app, the inventory ring and the Active application card. Call it from an effect whenever the underlying data changes. Identical repeat calls are ignored.</td></tr>
-      <tr><td><code>shell.logEvent(text)</code></td><td>One line in Recent activity. Prefix with the app name, e.g. <code>"BLOS: N07 joined Group 01."</code> The shell keeps the last 50 events in memory and shows the newest 8. Events are not saved across reloads.</td></tr>
+      <tr><td><code>shell.logEvent(text, severity?)</code></td><td>Recent activity records the source and local time. The severity defaults to info and can also be warning or error. Each window retains 50 events until reload. Filter by source, severity or text, expand entries for details and use Show more after the first eight matches. Clear removes only the confirmed set of events.</td></tr>
       <tr><td><code>await shell.confirm({ title, message, confirmLabel })</code></td><td>The shell's modal confirmation. It resolves <code>false</code> on Escape or app removal. If a confirmation is already open, additional requests resolve <code>false</code>.</td></tr>
     </tbody>
   </table></div>

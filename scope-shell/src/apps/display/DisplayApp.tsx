@@ -88,6 +88,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
     }
     const attention = nodes.data.filter((n) => n.status !== 'ready').length;
     shell.setStatus({
+      dataUpdatedAt: Math.max(nodes.updatedAt ?? 0, connectivity.updatedAt ?? 0),
       level: attention ? 'warning' : 'ready',
       summary: `${nodes.data.length} nodes · ${arcs.length} connections`,
       details: {
@@ -96,7 +97,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
         Connections: arcs.length,
       },
     });
-  }, [shell, nodes.data, nodes.isError, arcs.length, connectivity.data, connectivity.isError, selectedId]);
+  }, [shell, nodes.updatedAt, connectivity.updatedAt, nodes.data, nodes.isError, arcs.length, connectivity.data, connectivity.isError, selectedId]);
 
   const select = (id: string, recenter = true, minimumZoom?: number) => {
     setSelectedId(id);

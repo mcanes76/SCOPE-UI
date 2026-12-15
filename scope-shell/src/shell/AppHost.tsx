@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { CaptureAppView } from '../shared/appView';
 import type { AppStatus, ScopeAppManifest } from './contracts';
 import { AppErrorBoundary, AppLoadError } from './ErrorBoundary';
@@ -25,7 +25,7 @@ interface HostedAppProps {
 }
 
 export function HostedApp({ app, initialState, registerView, onViewChange }: HostedAppProps) {
-  const shellApi = useAppShellApi(app.id);
+  const shellApi = useAppShellApi(app.id, app.name);
   const [AppComponent, setComponent] = useState(() => loadComponent(app));
   const viewTransfer = useMemo(() => registerView && ({
     initialState,
@@ -42,15 +42,10 @@ export function HostedApp({ app, initialState, registerView, onViewChange }: Hos
 }
 
 function DetachedApp({ app, status }: { app: ScopeAppManifest; status?: AppStatus }) {
-  const shellApi = useAppShellApi(app.id);
-  const previous = useRef<AppStatus | undefined>(undefined);
+  const shellApi = useAppShellApi(app.id, app.name);
   useEffect(() => {
     shellApi.setStatus(status ?? initializing);
-    if (status?.level === 'unavailable' && previous.current?.level !== 'unavailable') {
-      shellApi.logEvent(`${app.name} pop-out: ${status.summary}.`);
-    }
-    previous.current = status;
-  }, [app.name, shellApi, status]);
+  }, [shellApi, status]);
   if (status?.level === 'reconnecting') return <div className="query-state" role="status">Reconnecting to {app.name}...</div>;
   return <div className="query-state"><strong>{app.name} is open in another window.</strong><span>Use Return to shell in that window to bring it back.</span></div>;
 }
