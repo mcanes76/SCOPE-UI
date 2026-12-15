@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { Diagnostics } from './SystemDiagnostics';
+import type { DiagnosticInput } from './diagnostics';
 import { ActivityLog, LocalTime } from './ActivityLog';
 import { connectionLabel, initializing, inventory } from './health';
 import { API_BASE_URL, API_MODE } from '../api/client';
@@ -34,7 +36,7 @@ function InventoryRing({ ready, warning, unavailable, initializing, reconnecting
   );
 }
 
-export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppManifest[]; pane: PaneController; active?: ScopeAppManifest }) {
+export function StatusPane({ apps, pane, active, windows }: { windows: DiagnosticInput['windows']; apps: readonly ScopeAppManifest[]; pane: PaneController; active?: ScopeAppManifest }) {
   const { statuses, changedAt, events } = useShellState();
   const system = useSystemStatus();
   const activeStatus = active ? statuses[active.id] ?? initializing : undefined;
@@ -81,7 +83,10 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
             </dl>
             {!system.isError && system.data?.message && <p className="card-note">{system.data.message}</p>}
           </details>
-          {system.isError && <Button small onClick={() => void system.refetch()}>Retry connection</Button>}
+          <div className="actions">
+            {system.isError && <Button small onClick={() => void system.refetch()}>Retry connection</Button>}
+            <Diagnostics apps={apps} activeId={active?.id} source={API_MODE} system={system} windows={windows} />
+          </div>
         </section>
 
         <section className="card">

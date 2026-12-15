@@ -151,3 +151,26 @@ test('polling is shared, pauses in a hidden tab, and ends with the last subscrib
   context.mock.timers.tick(30_000);
   assert.equal(reads, 3);
 });
+
+test('failed refresh retains the last successful data and timestamp until recovery', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100 });
+  let online = true;
+  const resource = createResource(async () => {
+    if (!online) throw new Error('Offline');
+    return Date.now();
+  });
+  await resource.refetch();
+  online = false;
+  const refresh = resource.refetch();
+  await Promise.resolve();
+  t.mock.timers.tick(1000);
+  await refresh;
+  assert.equal(resource.getSnapshot().isError, true);
+  assert.equal(resource.getSnapshot().updatedAt, 100);
+  assert.equal(resource.getSnapshot().data, 100);
+  online = true;
+  await resource.refetch();
+  assert.equal(resource.getSnapshot().isError, false);
+  assert.equal(resource.getSnapshot().updatedAt, 1100);
+  assert.equal(resource.getSnapshot().data, 1100);
+});

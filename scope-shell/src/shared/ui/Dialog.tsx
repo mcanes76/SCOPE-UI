@@ -4,10 +4,11 @@ interface DialogProps {
   title: string;
   message: string;
   onCancel(): void;
+  body?: ReactNode;
   children: ReactNode;
 }
 
-export function Dialog({ title, message, onCancel, children }: DialogProps) {
+export function Dialog({ title, message, body, onCancel, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useLayoutEffect(() => {
@@ -21,6 +22,7 @@ export function Dialog({ title, message, onCancel, children }: DialogProps) {
       onCancel={event => { event.preventDefault(); onCancel(); }}>
       <h3 id={id}>{title}</h3>
       <p id={id + '-message'}>{message}</p>
+      {body}
       <div className="actions end">{children}</div>
     </dialog>
   );

@@ -89,7 +89,7 @@
 .status-scroll summary:hover { color: var(--accent); }
 .status-details { margin-top: 7px; border-top: 1px solid var(--border); padding-top: 6px; }
 .status-details summary { font-size: 12px; color: var(--accent); }
-.status-details[open] summary, .status-details:has(+ button) { margin-bottom: 7px; }
+.status-details[open] summary, .status-details:has(+ .actions) { margin-bottom: 7px; }
 .ring-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .app-health {
   border-top: 1px solid var(--border); color: var(--secondary); padding: 6px 0;
@@ -146,6 +146,8 @@
 }
 .pill.reconnecting { color: var(--accent); }
 .error-state { overflow: auto; overflow-wrap: anywhere; }
+.diagnostic-preview { box-sizing: border-box; width: 100%; height: min(36vh, 320px); padding: 8px; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border); }
+.diagnostic-preview + [role=status] { margin-bottom: 12px; }
 .error-state textarea { width: 100%; min-height: 90px; }
 .app-context select { min-height: 28px; padding: 2px 6px; font-size: 12px; }
 .app-context .actions { flex-wrap: wrap; gap: 6px; }

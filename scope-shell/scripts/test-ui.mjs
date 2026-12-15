@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup as render } from 'react-dom/server';
-import { createServer } from 'vite';
+import { vite } from './test-vite.mjs';
 import { nextIndex } from '../src/shared/ui/navigation.ts';
 
-// Transform the app's TSX with the existing toolchain, without opening a port.
-const vite = await createServer({
-  configFile: false,
-  server: { middlewareMode: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true },
-});
-after(() => vite.close());
 const { Button, DataTable, Dialog, QueryGate, Tabs, TabPanel, useTabs } = await vite.ssrLoadModule('/src/shared/ui/index.tsx');
 
 test('navigation wraps, respects orientation and leaves unrelated keys alone', () => {
@@ -105,4 +98,51 @@ test('network index keeps per-network peers, inventory order and deduplicated di
   assert.equal(index.peers('a'), 'B, C, missing');
   assert.equal(index.peers('isolated'), '');
   assert.deepEqual(index.memberships.get('a').map(network => network.id), ['one', 'two']);
+});
+
+const { captureDiagnostics } = await vite.ssrLoadModule('/src/shell/diagnostics.ts');
+const { SnapshotDialog } = await vite.ssrLoadModule('/src/shell/SystemDiagnostics.tsx');
+
+test('diagnostics freeze enabled app health and exclude free text, URLs and transfer state', () => {
+  const now = new Date('2026-01-01T00:00:00Z');
+  const report = { level: 'warning', summary: 'private summary', details: { selected: 'private draft' }, dataUpdatedAt: 0 };
+  const snapshot = captureDiagnostics({
+    apps: [{ id: 'one', name: 'private name' }, { id: 'two' }], activeId: 'one', source: 'mock',
+    system: { data: { connected: true, message: 'private URL' }, updatedAt: 0 },
+    windows: new Map([['one', { phase: 'detached', token: 'private token', state: 'private view' }]]),
+  }, {
+    statuses: { one: report, disabled: { level: 'ready' } }, changedAt: { one: now },
+    events: [{ severity: 'error', text: 'private event', details: 'private error' }],
+  }, now);
+  report.level = 'ready';
+  assert.equal(snapshot.capturedAt, now.toISOString());
+  assert.equal(snapshot.activeApp, 'one');
+  assert.equal(snapshot.connection.state, 'connected');
+  assert.deepEqual(snapshot.activity, { error: 1, info: 0, warning: 0 });
+  assert.deepEqual(snapshot.counts, { ready: 0, warning: 1, unavailable: 0, initializing: 1, reconnecting: 0 });
+  assert.deepEqual(snapshot.applications, [
+    { id: 'one', level: 'warning', window: 'detached', statusChangedAt: now.toISOString(), dataUpdatedAt: new Date(0).toISOString() },
+    { id: 'two', level: 'initializing', window: 'shell', statusChangedAt: null, dataUpdatedAt: null },
+  ]);
+  assert.doesNotMatch(JSON.stringify(snapshot), /private|disabled/);
+});
+
+test('diagnostic preview is read-only and offers both local export actions', () => {
+  const html = render(h(SnapshotDialog, { snapshot: { schemaVersion: 1 }, close() {} }));
+  assert.match(html, /<textarea[^>]*readOnly[^>]*aria-label="Snapshot JSON"/i);
+  assert.match(html, /schemaVersion/);
+  assert.match(html, /Copy JSON/);
+  assert.match(html, /Download JSON/);
+});
+
+test('diagnostics distinguish a failed refresh with cached data from a disconnected system', () => {
+  const capture = system => captureDiagnostics({
+    apps: [], source: 'live', system, windows: new Map(),
+  }, { statuses: {}, changedAt: {}, events: [] });
+  assert.equal(capture({ isLoading: true }).connection.state, 'checking');
+  assert.equal(capture({ data: { connected: false } }).connection.state, 'disconnected');
+  const failure = capture({ isError: true, data: { connected: true }, updatedAt: 1234 });
+  assert.deepEqual(failure.connection, { state: 'unreachable', lastSuccessAt: new Date(1234).toISOString() });
+  assert.equal(failure.activeApp, null);
+  assert.deepEqual(failure.applications, []);
 });

@@ -126,7 +126,7 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
           )}
           <AppHost apps={apps} activeId={app?.id ?? redirect?.id} popOut={popOut} />
         </main>
-        {!workspace.focus && <StatusPane apps={apps} pane={status} active={app} />}
+        {!workspace.focus && <StatusPane windows={popOut.windows} apps={apps} pane={status} active={app} />}
       </div>
     </div>
   );

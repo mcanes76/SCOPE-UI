@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check": "npm run typecheck && npm run check:boundaries",
-    "test": "node --experimental-strip-types --test scripts/test-resource.mjs scripts/test-shell.mjs scripts/test-ui.mjs",
+    "test": "node --experimental-strip-types --test scripts/test-resource.mjs scripts/test-shell.mjs scripts/test-ui.mjs scripts/test-integration.mjs",
     "test:resources": "node --experimental-strip-types --test scripts/test-resource.mjs"
   },
   "dependencies": {
