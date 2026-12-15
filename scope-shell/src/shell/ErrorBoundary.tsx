@@ -1,6 +1,49 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+
+import type { ShellApi } from './contracts';
+import { initializing } from './health';
+
+export class AppLoadError extends Error {}
+
+function Failure({ appName, shell, error, retry }: Pick<Props, 'appName' | 'shell'> & { error: Error; retry(): void }) {
+  const [copy, setCopy] = useState<'success' | 'manual'>();
+  const reported = useRef(false);
+  const [time] = useState(() => new Date().toISOString());
+  const summary = error instanceof AppLoadError ? 'Application module failed to load' : 'Application stopped working';
+  const diagnostics = [appName, time, summary, error.stack ?? error.message, String(error.cause ?? '')].join('\n');
+  // Passive effects run after the parent session is activated, even on first mount.
+  useEffect(() => {
+    shell.setStatus({ level: 'unavailable', summary });
+    if (!reported.current) shell.logEvent(`${appName}: ${summary}.`);
+    reported.current = true;
+  }, [appName, shell, summary]);
+
+  async function copyDiagnostics() {
+    try {
+      await navigator.clipboard.writeText(diagnostics);
+      setCopy('success');
+    } catch {
+      setCopy('manual');
+    }
+  }
+
+  return (
+    <div className="query-state error-state">
+      <strong role="alert">{appName} {error instanceof AppLoadError ? 'could not load.' : 'stopped working.'}</strong>
+      <span>{error.message}</span>
+      <div className="actions">
+        <button className="btn" type="button" onClick={retry}>Reload application</button>
+        <button className="btn" type="button" onClick={copyDiagnostics}>Copy diagnostics</button>
+      </div>
+      <span role="status">{copy === 'success' ? 'Diagnostics copied.' : copy === 'manual' ? 'Select and copy the diagnostics below.' : ''}</span>
+      {copy === 'manual' && <textarea readOnly aria-label="Diagnostics" value={diagnostics} onFocus={e => e.target.select()} />}
+    </div>
+  );
+}
 
 interface Props {
+  shell: ShellApi;
+  onRetry(): void;
   appName: string;
   children: ReactNode;
 }
@@ -16,8 +59,8 @@ interface Props {
 export class AppErrorBoundary extends Component<Props, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
 
-  static getDerivedStateFromError(error: Error) {
-    return { error };
+  static getDerivedStateFromError(error: unknown) {
+    return { error: error instanceof Error ? error : new Error(String(error)) };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -25,7 +68,10 @@ export class AppErrorBoundary extends Component<Props, { error: Error | null }> 
   }
 
   private reset = () => {
-    if (this.state.error) this.setState({ error: null });
+    if (!this.state.error) return;
+    this.props.shell.setStatus(initializing);
+    this.props.onRetry();
+    this.setState({ error: null });
   };
 
   componentDidMount() {
@@ -38,12 +84,6 @@ export class AppErrorBoundary extends Component<Props, { error: Error | null }> 
 
   render() {
     if (!this.state.error) return this.props.children;
-    return (
-      <div className="query-state error-state">
-        <strong>{this.props.appName} stopped working.</strong>
-        <span>{this.state.error.message}</span>
-        <button className="btn" type="button" onClick={this.reset}>Reload application</button>
-      </div>
-    );
+    return <Failure appName={this.props.appName} shell={this.props.shell} error={this.state.error} retry={this.reset} />;
   }
 }

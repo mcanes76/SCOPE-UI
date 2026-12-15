@@ -20,6 +20,7 @@ npm install            # or npm ci for an exact, clean install
 npm run dev            # http://localhost:5173, mock API on /api backed by mock-api/*.json
 npm run dev:live       # same app, /api forwarded to the real REST service (uses .env.live)
 npm run check          # typecheck + boundary check (no build)
+npm test               # shell and shared resource regression tests
 npm run test:resources # shared read, retry, write refresh and polling regression tests
 npm run build          # check + production build into dist/
 npm run preview        # serve the production build (no mock API, needs a real API)
@@ -30,6 +31,16 @@ npm run preview        # serve the production build (no mock API, needs a real A
 If port 5173 is taken, Vite picks the next free port and prints it.
 
 Resource tests use Node's built-in test runner. Check UI changes in the browser as well.
+
+## Workspace and application health
+
+Choose **Standard** to dock both panels, **Compact** to show icon rails or **Focus** to hide both. **Exit focus** restores the previous layout. Double-click the application heading to toggle focus. **Reset** restores the default widths and Standard layout for the current application. The shell remembers each application's layout in local storage and uses existing global pane settings as initial preferences.
+
+Narrow windows temporarily collapse panels to preserve working space. Expand a rail to open its panel over the workspace if it cannot fit. Escape dismisses the overlay or exits Focus. Use **Alt+1** for navigation, **Alt+2** for status and **Alt+3** for Focus. Drag a divider or focus it and use the arrow keys. Double-click the divider or press Home to reset its width.
+
+An application stays **Initializing** until it reports health. **Reconnecting** indicates a pending pop-out handshake after a shell reload. A render or module failure marks the application **Unavailable** and adds a timestamped event. **Copy diagnostics** provides the error details for troubleshooting. **Reload application** retries just that application. In-memory edits within a crashed component may be lost.
+
+For a browser recovery check, open `/scripts/test-recovery.html` on the dev server. The fixture intentionally fails its first import. Check for Unavailable and one event, reload the application, trigger **Simulate render failure**, then reload the application again. Verify that each retry reaches Ready and each failure logs once.
 
 ## Appearance
 

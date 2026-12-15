@@ -90,11 +90,14 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   const eligible = nodeList.filter((n) => !groupOf(n.id));
 
   useEffect(() => {
-    if (nodes.isError || groups.isError) {
+    if (nodes.isError || groups.isError || connectivity.isError) {
       shell.setStatus({ level: 'unavailable', summary: 'Could not load BLOS data' });
       return;
     }
-    if (!nodes.data || !groups.data) return;
+    if (!nodes.data || !groups.data || !connectivity.data) {
+      shell.setStatus({ level: 'initializing', summary: 'Waiting for application data' });
+      return;
+    }
     const attention = nodes.data.filter((n) => n.status !== 'ready').length;
     shell.setStatus({
       level: attention ? 'warning' : 'ready',
@@ -107,7 +110,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
         'Nodes needing attention': attention,
       },
     });
-  }, [shell, nodes.data, groups.data, nodes.isError, groups.isError, eligible.length]);
+  }, [shell, nodes.data, groups.data, nodes.isError, groups.isError, connectivity.data, connectivity.isError, eligible.length]);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setError('');

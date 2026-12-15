@@ -1,5 +1,6 @@
+import { connectionLabel, initializing, inventory } from './health';
 import { API_BASE_URL, API_MODE } from '../api/client';
-import { statusTone, type StatusLevel } from '../shared/status';
+import { statusTone, type HealthLevel } from '../shared/status';
 import { StatusTag } from '../shared/ui';
 import type { ScopeAppManifest } from './contracts';
 import { LinkIcon, ListIcon, PulseIcon } from './icons';
@@ -8,8 +9,8 @@ import { SidePane } from './SidePane';
 import { useSystemStatus } from './systemApi';
 import type { PaneController } from './usePaneState';
 
-function InventoryRing({ ready, warning, unavailable }: Record<StatusLevel, number>) {
-  const total = ready + warning + unavailable;
+function InventoryRing({ ready, warning, unavailable, initializing, reconnecting }: Record<HealthLevel, number>) {
+  const total = ready + warning + unavailable + initializing + reconnecting;
   const circumference = 2 * Math.PI * 30;
   let offset = 0;
   const segment = (count: number, color: string) => {
@@ -19,11 +20,13 @@ function InventoryRing({ ready, warning, unavailable }: Record<StatusLevel, numb
     return el;
   };
   return (
-    <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`${ready} ready, ${warning} attention, ${unavailable} unavailable`}>
+    <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`${ready} ready, ${warning} attention, ${unavailable} unavailable, ${initializing} initializing, ${reconnecting} reconnecting`}>
       <circle cx="40" cy="40" r="30" fill="none" stroke="var(--row-line)" strokeWidth="9" />
       {segment(ready, statusTone('ready'))}
       {segment(warning, statusTone('warning'))}
       {segment(unavailable, statusTone('unavailable'))}
+      {segment(initializing, statusTone('initializing'))}
+      {segment(reconnecting, statusTone('reconnecting'))}
       <text x="40" y="45" textAnchor="middle" fontSize="16" fill="var(--text)">{String(total).padStart(2, '0')}</text>
     </svg>
   );
@@ -32,11 +35,9 @@ function InventoryRing({ ready, warning, unavailable }: Record<StatusLevel, numb
 export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppManifest[]; pane: PaneController; active?: ScopeAppManifest }) {
   const { statuses, events } = useShellState();
   const system = useSystemStatus();
-  const activeStatus = active ? statuses[active.id] : undefined;
+  const activeStatus = active ? statuses[active.id] ?? initializing : undefined;
 
-  const counts: Record<StatusLevel, number> = { ready: 0, warning: 0, unavailable: 0 };
-  for (const app of apps) counts[statuses[app.id]?.level ?? 'ready']++;
-  const attention = counts.warning + counts.unavailable;
+  const { counts, level, summary } = inventory(apps, statuses);
   const connected = system.data?.connected === true && !system.isError;
 
   return (
@@ -47,9 +48,9 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
       heading={<><div className="eyebrow">Status</div><span className="pane-sub">Shell-owned</span></>}
       rail={
         <div className="rail-status">
-          <span className="rail-badge" style={{ ['--st' as string]: connected ? statusTone('ready') : system.isError ? statusTone('unavailable') : 'var(--muted)' }} title={connected ? 'System connected' : system.isError ? 'API unreachable' : 'No system connection'}><LinkIcon /><i /></span>
-          <span className="rail-badge" style={{ ['--st' as string]: statusTone(counts.unavailable ? 'unavailable' : attention ? 'warning' : 'ready') }} title={`${counts.ready} of ${apps.length} applications ready`}>{apps.length}<i /></span>
-          <span className="rail-badge" style={{ ['--st' as string]: statusTone(activeStatus?.level ?? 'ready') }} title={`${active?.name ?? ''}: ${activeStatus?.summary ?? 'No status'}`}><PulseIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: connected ? statusTone('ready') : system.isError ? statusTone('unavailable') : 'var(--muted)' }} title={connectionLabel(system.isLoading, system.isError, connected)}><LinkIcon /><i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: statusTone(level) }} title={summary}>{apps.length}<i /></span>
+          <span className="rail-badge" style={{ ['--st' as string]: statusTone(activeStatus?.level ?? initializing.level) }} title={`${active?.name ?? ''}: ${activeStatus?.summary ?? 'No status'}`}><PulseIcon /><i /></span>
           <span className="rail-badge" style={{ ['--st' as string]: 'var(--accent)' }} title={`${events.length} recent events`}><ListIcon /><i /></span>
         </div>
       }
@@ -78,6 +79,8 @@ export function StatusPane({ apps, pane, active }: { apps: readonly ScopeAppMani
               <StatusTag level="ready">{counts.ready} ready</StatusTag>
               <StatusTag level="warning">{counts.warning} attention</StatusTag>
               <StatusTag level="unavailable">{counts.unavailable} unavailable</StatusTag>
+              {counts.initializing > 0 && <StatusTag level="initializing">{counts.initializing} initializing</StatusTag>}
+              {counts.reconnecting > 0 && <StatusTag level="reconnecting">{counts.reconnecting} reconnecting</StatusTag>}
             </div>
           </div>
         </section>

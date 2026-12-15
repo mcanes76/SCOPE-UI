@@ -208,7 +208,7 @@
 <span class="k">interface</span> ScopeAppProps { shell: ShellApi; viewTransfer?: AppViewTransfer }
 
 <span class="k">interface</span> ShellApi {
-  setStatus(status: { level: 'ready' | 'warning' | 'unavailable'; summary: string; details?: Record&lt;string, string | number&gt; }): void;
+  setStatus(status: { level: 'ready' | 'warning' | 'unavailable' | 'initializing' | 'reconnecting'; summary: string; details?: Record&lt;string, string | number&gt; }): void;
   logEvent(text: string): void;
   confirm(options: { title: string; message: string; confirmLabel?: string }): Promise&lt;boolean&gt;;
 }</code></pre>
@@ -482,7 +482,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     details: { Items: data.length },
   });
 }, [shell, data]);</code></pre>
-  <p>There are three levels: <code>'ready'</code> (green), <code>'warning'</code> (yellow, shown as Attention) and <code>'unavailable'</code> (red). Use <code>'unavailable'</code> when the app cannot reach the API or load its data, with a summary that says what failed. It shows red in the nav, the pill above the app, the header and the inventory ring. Use <code>'warning'</code> for conditions in the data, such as a node needing attention or a sensor out of alignment.</p>
+  <p>Missing reports count as <code>'initializing'</code> (gray). During a pop-out handshake after a shell reload the shell uses <code>'reconnecting'</code> (blue). A completed report can be <code>'ready'</code> (green), <code>'warning'</code> (yellow, shown as Attention) and <code>'unavailable'</code> (red). Use <code>'unavailable'</code> when the app cannot reach the API or load its data, with a summary that says what failed. It shows red in the nav, the pill above the app, the header and the inventory ring. Use <code>'warning'</code> for conditions in the data, such as a node needing attention or a sensor out of alignment.</p>
   <p>The shell also shows the REST API itself: when <code>GET /system/status</code> fails, the header and the Connection card say <strong>API unreachable</strong> in red. When it succeeds with <code>"connected": false</code>, as the mock file does, they say <strong>No system connection</strong>.</p>
   <p>The header pill counts apps that are not Ready and turns red if any is unavailable. Status is compared as JSON, so build <code>details</code> in a stable key order to avoid needless updates.</p>
   <div class="callout"><strong>Changing the contract.</strong> <code>contracts.ts</code> is imported by every app. Prefer adding optional fields and new <code>ShellApi</code> functions over changing existing ones, and update the contract block on the Architecture tab when you do.</div>
@@ -655,7 +655,8 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   <p><code>BlosApp.tsx</code> groups nodes by connected component across reported BLOS and Native-LOS links. <code>TopologyView.tsx</code> draws one bubble per connected component and labels it with the networks within it. A focused BLOS group includes all peers reachable through its reported links, including peers multiple Native-LOS hops away. Nodes without reported links are shown separately. Selecting a node keeps links in its connected component emphasized. Zoom is 0.5× to 4× around the pointer, and Reset restores 1× and the original position.</p>
 
   <h2 id="d-panes">Pane state</h2>
-  <p>Pane state is stored in <code>localStorage</code> under <code>scope.shell.pane.nav</code> and <code>scope.shell.pane.status</code>. Clear those keys to reset a user's layout. Each key holds <code>{ "open": true | false, "width": number | null }</code>, where <code>null</code> means the default width. If storage is unavailable the panes start expanded and work for the session. Default and maximum widths are <code>NAV_SIZING</code> and <code>STATUS_SIZING</code> in <code>src/shell/ScopeShell.tsx</code>; the shell sets <code>--nav-w</code> and <code>--status-w</code> from them on the <code>.shell</code> element. Collapsed rail widths come from <code>--rail-w</code> and <code>--status-rail-w</code> in <code>disco.css</code>.</p>
+  <p>Each application stores its Focus setting and both pane widths and open states under <code>scope.shell.workspace.v1.&lt;appId&gt;</code> in <code>localStorage</code>. Existing <code>scope.shell.pane.nav</code> and <code>scope.shell.pane.status</code> settings seed new layouts. Reset restores Standard and default widths for the current app. If storage is unavailable the layout remains usable for the session.</p>
+  <p>Standard docks both panes, Compact shows rails and Focus hides both panes. Alt+1 toggles navigation, Alt+2 toggles status and Alt+3 toggles Focus. Escape dismisses an overlay or exits Focus. The sizing rules in <code>src/shell/workspace.ts</code> reserve 560 pixels for the application when docking panels. When space runs out, rails temporarily replace panels and expand as overlays. Keep the 56 and 48 pixel rail sizes in sync with <code>disco.css</code>.</p>
 
   <h2 id="d-checks">Checks before merging</h2>
   <ul>

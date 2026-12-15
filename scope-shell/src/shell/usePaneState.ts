@@ -1,22 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-
-/**
- * docked: full width, takes space from the workspace
- * rail:   collapsed to icons only
- */
-export type PaneMode = 'docked' | 'rail';
-
-export interface PaneSizing {
-  /** Default (and minimum) width in pixels. */
-  defaultWidth: number;
-  /** Largest width in pixels. Also capped at 40% of the window. */
-  maxWidth: number;
-}
+import { useEffect, useMemo, useState } from 'react';
+import { defaults, fitWorkspace, preset, restoreWorkspace, type Layout, type Side, type Workspace } from './workspace';
 
 export interface PaneController {
-  open: boolean;
-  mode: PaneMode;
-  /** Current expanded width in pixels. */
+  mode: 'docked' | 'rail' | 'overlay';
   width: number;
   minWidth: number;
   maxWidth: number;
@@ -26,63 +12,108 @@ export interface PaneController {
   resetWidth(): void;
 }
 
-interface Saved {
-  open: boolean;
-  width: number | null;
-}
+const key = (id: string) => 'scope.shell.workspace.v1.' + id;
 
-const storageKey = (id: string) => `scope.shell.pane.${id}`;
-
-function load(id: string): Saved {
+function load(id: string) {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(id)) ?? 'null') as { open?: unknown; width?: unknown } | null;
-    if (saved && typeof saved.open === 'boolean') {
-      return { open: saved.open, width: typeof saved.width === 'number' ? saved.width : null };
-    }
+    const read = (name: string) => JSON.parse(localStorage.getItem(name) ?? 'null');
+    return restoreWorkspace(read(key(id)) ?? {
+      nav: read('scope.shell.pane.nav'), status: read('scope.shell.pane.status'),
+    });
   } catch {
-    // Storage can be unavailable (private windows, blocked site data). Fall back to defaults.
+    return defaults;
   }
-  return { open: true, width: null };
 }
 
-const maxFor = (sizing: PaneSizing) =>
-  Math.max(sizing.defaultWidth, Math.min(sizing.maxWidth, Math.round(window.innerWidth * 0.4)));
-
-export function usePaneState(id: string, sizing: PaneSizing): PaneController {
-  const [state, setState] = useState<Saved>(() => load(id));
-  const [max, setMax] = useState(() => maxFor(sizing));
-
-  // The maximum follows the window size.
-  useEffect(() => {
-    const onResize = () => setMax(maxFor(sizing));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [sizing]);
+export function useWorkspace(id: string) {
+  const [saved, setSaved] = useState(() => new Map<string, Workspace>());
+  const [viewport, setViewport] = useState(window.innerWidth);
+  const [overlay, setOverlay] = useState<Side>();
+  const state = useMemo(() => saved.get(id) ?? load(id), [saved, id]);
+  const fit = fitWorkspace(state, viewport);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey(id), JSON.stringify(state));
-    } catch {
-      // Ignore; the layout still works for this session.
+    const resize = () => {
+      setViewport(window.innerWidth);
+      setOverlay(undefined);
+    };
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  useEffect(() => { setOverlay(undefined); }, [id]);
+
+  function save(next: Workspace) {
+    setSaved(current => new Map(current).set(id, next));
+    try { localStorage.setItem(key(id), JSON.stringify(next)); } catch { /* Keep session preferences. */ }
+  }
+
+  function select(mode: Layout) {
+    setOverlay(undefined);
+    save(preset(state, mode));
+  }
+
+  function toggleFocus() {
+    setOverlay(undefined);
+    save({ ...state, focus: !state.focus });
+  }
+
+  function controller(side: Side): PaneController {
+    const current = state[side];
+    const size = fit[side];
+    const min = defaults[side].width;
+    function setWidth(width: number) {
+      save({ ...state, [side]: { ...current, width: Math.round(width) } });
     }
-  }, [id, state]);
+    return {
+      mode: overlay === side ? 'overlay' : size.open ? 'docked' : 'rail',
+      width: size.open ? size.width : min,
+      minWidth: min,
+      maxWidth: Math.max(min, size.max),
+      expand() {
+        const next = { ...state, focus: false, [side]: { ...current, open: true } };
+        if (!fitWorkspace(next, viewport)[side].open) {
+          if (state.focus) save({ ...state, focus: false });
+          setOverlay(side);
+        } else {
+          setOverlay(undefined);
+          save(next);
+        }
+      },
+      collapse() {
+        setOverlay(undefined);
+        if (overlay !== side) save({ ...state, [side]: { ...current, open: false } });
+      },
+      setWidth,
+      resetWidth: () => setWidth(min),
+    };
+  }
 
-  const expand = useCallback(() => setState((s) => ({ ...s, open: true })), []);
-  const collapse = useCallback(() => setState((s) => ({ ...s, open: false })), []);
-  const setWidth = useCallback((width: number) => setState((s) => ({ ...s, width: Math.round(width) })), []);
-  const resetWidth = useCallback(() => setState((s) => ({ ...s, width: null })), []);
-
-  const width = Math.max(sizing.defaultWidth, Math.min(max, state.width ?? sizing.defaultWidth));
+  const nav = controller('nav');
+  const status = controller('status');
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || document.querySelector('dialog[open]') ||
+          (event.target instanceof HTMLElement && event.target.closest('input, textarea, select:not(.workspace-select), [contenteditable]'))) return;
+      if (event.key === 'Escape' && overlay) setOverlay(undefined);
+      else if (event.key === 'Escape' && state.focus) toggleFocus();
+      else if (event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        if (event.key === '3') toggleFocus();
+        else if (event.key === '1' || event.key === '2') {
+          const pane = event.key === '1' ? nav : status;
+          if (state.focus || pane.mode === 'rail') pane.expand();
+          else pane.collapse();
+        } else return;
+      } else return;
+      event.preventDefault();
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  });
 
   return {
-    open: state.open,
-    mode: state.open ? 'docked' : 'rail',
-    width,
-    minWidth: sizing.defaultWidth,
-    maxWidth: max,
-    expand,
-    collapse,
-    setWidth,
-    resetWidth,
+    nav, status, overlay, dismiss: () => setOverlay(undefined), select, toggleFocus, focus: state.focus,
+    mode: state.focus ? 'focus' : state.nav.open && state.status.open ? 'standard'
+      : !state.nav.open && !state.status.open ? 'compact' : 'custom',
+    reset() { setOverlay(undefined); save(defaults); },
   };
 }

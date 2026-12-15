@@ -82,7 +82,10 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
       shell.setStatus({ level: 'unavailable', summary: nodes.isError ? 'Could not load node data' : 'Could not load connections' });
       return;
     }
-    if (!nodes.data) return;
+    if (!nodes.data || !connectivity.data) {
+      shell.setStatus({ level: 'initializing', summary: 'Waiting for application data' });
+      return;
+    }
     const attention = nodes.data.filter((n) => n.status !== 'ready').length;
     shell.setStatus({
       level: attention ? 'warning' : 'ready',
@@ -93,7 +96,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
         Connections: arcs.length,
       },
     });
-  }, [shell, nodes.data, nodes.isError, arcs.length, connectivity.isError, selectedId]);
+  }, [shell, nodes.data, nodes.isError, arcs.length, connectivity.data, connectivity.isError, selectedId]);
 
   const select = (id: string, recenter = true, minimumZoom?: number) => {
     setSelectedId(id);

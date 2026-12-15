@@ -32,7 +32,10 @@ export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
       shell.setStatus({ level: 'unavailable', summary: 'Could not load sensors' });
       return;
     }
-    if (!sensors.data) return;
+    if (!sensors.data) {
+      shell.setStatus({ level: 'initializing', summary: 'Waiting for application data' });
+      return;
+    }
     const offline = sensors.data.filter((sensor) => sensor.connected === false).length;
     const outOfAlignment = sensors.data.filter((sensor) => sensor.connected !== false && sensor.alignmentState !== 'aligned' && !pending.has(sensor.id)).length;
     const attention = [

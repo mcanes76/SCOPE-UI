@@ -1,3 +1,4 @@
+:root { --initializing: var(--muted); --reconnecting: var(--accent); }
 /* Shell frame: header, navigation, workspace, status pane. */
 .shell { height: 100vh; min-height: 480px; display: grid; grid-template-rows: var(--header-h) minmax(0, 1fr); background: var(--bg); overflow: hidden; }
 
@@ -15,7 +16,7 @@
 .connection.down { color: var(--unavailable); }
 .connection.down::before { background: var(--unavailable); }
 
-.shell-body { --nav-col: var(--nav-w); --status-col: var(--status-w); position: relative; display: grid; min-height: 0; grid-template-columns: var(--nav-col) minmax(0, 1fr) var(--status-col); transition: grid-template-columns .18s ease; }
+.shell-body { --nav-col: var(--nav-w); --status-col: var(--status-w); position: relative; display: grid; min-height: 0; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--nav-col) minmax(0, 1fr) var(--status-col); transition: grid-template-columns .18s ease; }
 .shell[data-nav="rail"] .shell-body { --nav-col: var(--rail-w); }
 .shell[data-status="rail"] .shell-body { --status-col: var(--status-rail-w); }
 
@@ -83,4 +84,37 @@
 @media (max-width: 640px) {
   .shell-top { padding: 0 12px; }
   .shell-top .pill { display: none; }
+}
+
+/* The center column stays mounted through layout changes and app switches. */
+.shell-body > .main { grid-column: 2; grid-row: 1; container-type: inline-size; }
+.shell-body > .left { grid-column: 1; grid-row: 1; }
+.shell-body > .right { grid-column: 3; grid-row: 1; }
+.shell[data-nav="overlay"] .shell-body { --nav-col: var(--rail-w); }
+.shell[data-status="overlay"] .shell-body { --status-col: var(--status-rail-w); }
+.shell[data-focus="true"] .shell-body { --nav-col: 0px; --status-col: 0px; }
+.shell-body > .side[data-mode="overlay"] {
+  position: absolute; grid-area: auto; inset-block: 0; max-width: 95%; z-index: 8;
+  box-shadow: 0 8px 24px var(--shadow);
+}
+.side.left[data-mode="overlay"] { left: 0; width: var(--nav-w); }
+.side.right[data-mode="overlay"] { right: 0; width: var(--status-w); }
+.pane-backdrop { position: absolute; inset: 0; z-index: 7; background: #0005; border: 0; }
+.pane-resizer:focus-visible .pane-resizer-grip { opacity: 1; }
+.pill.initializing, .pill.reconnecting {
+  color: var(--muted); border-color: var(--border); background: var(--raised);
+}
+.pill.reconnecting { color: var(--accent); }
+.error-state { overflow: auto; overflow-wrap: anywhere; }
+.error-state textarea { width: 100%; min-height: 90px; }
+.app-context select { min-height: 28px; padding: 2px 6px; font-size: 12px; }
+.app-context .actions { flex-wrap: wrap; gap: 6px; }
+@container (max-width: 700px) {
+  .app-context { flex-wrap: wrap; gap: 6px; }
+  .app-context .actions { justify-content: flex-start; }
+  .app-context .eyebrow { display: none; }
+  .app-context h2 { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-body { transition: none; }
 }

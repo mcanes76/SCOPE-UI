@@ -7,7 +7,7 @@
  */
 import type { ComponentType } from 'react';
 import type { AppViewTransfer } from '../shared/appView';
-import type { StatusLevel } from '../shared/status';
+import type { HealthLevel } from '../shared/status';
 
 export interface ScopeAppManifest {
   /** Stable id, used in the URL: /apps/<id>. */
@@ -29,7 +29,7 @@ export interface ScopeAppProps {
 }
 
 export interface AppStatus {
-  level: StatusLevel;
+  level: HealthLevel;
   /** One line shown under the app name in the status pane. */
   summary: string;
   /** Key/value rows shown in the status pane. */

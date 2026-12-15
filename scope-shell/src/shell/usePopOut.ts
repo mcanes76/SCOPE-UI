@@ -14,6 +14,7 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
   const [appReady, setAppReady] = useState(false);
   const view = useRef<CaptureAppView | undefined>(undefined);
   const lastCheckpoint = useRef({ serialized: '', sentAt: 0 });
+  const lastView = useRef<unknown>(undefined);
   const finalView = useRef<unknown>(undefined);
   const current = useRef({ phase, status });
   useLayoutEffect(() => { current.current = { phase, status }; }, [phase, status]);
@@ -34,6 +35,7 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
     if (!opener || event.source !== opener || !message || message.token !== token) return;
 
     if (message.type === 'attach' && phase === 'connecting') {
+      lastView.current = message.state;
       setInitialState(() => message.state);
       setPhase('active');
     } else if (message.type === 'return-declined' && phase === 'requesting') {
@@ -82,8 +84,9 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
     const { phase, status } = current.current;
     if (!opener || opener.closed || !isPopOutToken(token) || (phase !== 'active' && phase !== 'requesting')) return;
     const snapshot = view.current?.();
-    if (!snapshot) return;
-    const payload = { type: 'checkpoint' as const, state: snapshot.state, status };
+    // A failed component unregisters its view. Keep its last draft while reporting health.
+    if (snapshot) lastView.current = snapshot.state;
+    const payload = { type: 'checkpoint' as const, state: lastView.current, status };
     const serialized = JSON.stringify(payload);
     const now = Date.now();
     // An unchanged heartbeat lets a reloaded shell reconnect to this window.

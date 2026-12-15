@@ -1,3 +1,4 @@
+import { initializing } from './shell/health';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { defaultApps, findBundledApp } from './apps/registry';
@@ -28,7 +29,7 @@ function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | 
           <span className="muted" role="status">{events.length > 1 && events.at(-1)?.text}</span>
         </div>
         <div className="right">
-          {status && <StatusTag level={status.level} />}
+          {mounted && <StatusTag level={(status ?? initializing).level} />}
           <AppearanceSelect />
         </div>
       </header>

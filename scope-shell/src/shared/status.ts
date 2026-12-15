@@ -7,6 +7,8 @@
  */
 export type StatusLevel = 'ready' | 'warning' | 'unavailable';
 
+export type HealthLevel = StatusLevel | 'initializing' | 'reconnecting';
+
 export const statusColor: Record<StatusLevel, string> = {
   ready: '#00D96C',
   warning: '#FFD000',
@@ -14,9 +16,11 @@ export const statusColor: Record<StatusLevel, string> = {
 };
 
 /** Theme-aware status color for DOM and SVG surfaces. */
-export const statusTone = (level: StatusLevel) => `var(--${level})`;
+export const statusTone = (level: HealthLevel) => `var(--${level})`;
 
-export const statusWord: Record<StatusLevel, string> = {
+export const statusWord: Record<HealthLevel, string> = {
+  initializing: 'Initializing',
+  reconnecting: 'Reconnecting',
   ready: 'Ready',
   warning: 'Attention',
   unavailable: 'Unavailable',
