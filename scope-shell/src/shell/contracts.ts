@@ -3,6 +3,7 @@
  *
  * An application provides a manifest (what the shell needs to list and load
  * it). React views receive ShellApi directly. Embedded pages use the bridge.
+ * Trusted DOM modules receive an AdapterContext.
  * Applications import types from this file and nothing else from src/shell.
  */
 import type { ComponentType } from 'react';
@@ -43,7 +44,34 @@ export interface EmbeddedAppManifest extends ManifestBase {
   resources?: readonly ChangedResource[];
 }
 
-export type ScopeAppManifest = ReactAppManifest | EmbeddedAppManifest;
+/** Trusted modules run in the shell's document with full page privileges. */
+export interface AdapterAppManifest extends ManifestBase {
+  hosting: 'adapter';
+  loadAdapter: () => Promise<{ default: MountAdapter }>;
+  resources?: readonly ChangedResource[];
+}
+
+export interface AdapterContext extends Pick<ShellApi, 'setStatus' | 'logEvent'> {
+  readonly signal: AbortSignal;
+  readonly initialState: unknown;
+  readonly active: boolean;
+  readonly apiBaseUrl: string;
+  confirm(options: ConfirmOptions): Promise<boolean>;
+  reportError(message: string): void;
+  setState(state: unknown, busy?: boolean): void;
+  dataChanged(...resources: ChangedResource[]): void;
+}
+
+export interface AdapterInstance {
+  dispose(): void;
+  onActiveChange?(active: boolean): void;
+  onDataChanged?(resources: readonly ChangedResource[]): void;
+}
+
+/** Mount synchronously after loading. Use context.signal for async work. */
+export type MountAdapter = (container: HTMLElement, context: AdapterContext) => AdapterInstance;
+
+export type ScopeAppManifest = ReactAppManifest | EmbeddedAppManifest | AdapterAppManifest;
 
 export interface ScopeAppProps {
   shell: ShellApi;

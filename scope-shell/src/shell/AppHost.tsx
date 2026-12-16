@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import { LoadingState } from '../shared/ui';
 import { useVisited } from '../shared/useVisited';
 import type { CaptureAppView } from '../shared/appView';
-import { EmbeddedAppHost } from './EmbeddedAppHost';
+import { ExternalAppHost } from './ExternalAppHost';
 import type { AppLoader, AppStatus, ScopeAppManifest } from './contracts';
 import { AppErrorBoundary, AppLoadError } from './ErrorBoundary';
 import { useAppShellApi } from './ShellContext';
@@ -34,7 +34,7 @@ export const HostedApp = memo(function HostedApp({ app, active = true, monitor, 
   const [attempt, setAttempt] = useState(0);
   const load = monitor && app.loadMonitor
     ? app.loadMonitor
-    : app.hosting === 'embedded' ? undefined : app.load;
+    : 'load' in app ? app.load : undefined;
   // Keep the lazy type above Suspense. A retry needs a fresh type after a rejected import.
   const ReactAppHost = useMemo(() => load && loadComponent(load), [load, attempt]);
   const viewTransfer = useMemo(() => registerView && ({
@@ -48,8 +48,8 @@ export const HostedApp = memo(function HostedApp({ app, active = true, monitor, 
       <Suspense fallback={<LoadingState>Loading {app.name}...</LoadingState>}>
         {ReactAppHost
           ? <ReactAppHost shell={shellApi} viewTransfer={viewTransfer} />
-          : app.hosting === 'embedded' && (
-            <EmbeddedAppHost key={attempt} app={app} active={active} shell={shellApi} viewTransfer={viewTransfer} />
+          : !('load' in app) && (
+            <ExternalAppHost key={attempt} app={app} active={active} shell={shellApi} viewTransfer={viewTransfer} />
           )}
       </Suspense>
     </AppErrorBoundary>
@@ -61,7 +61,7 @@ export const HostedApp = memo(function HostedApp({ app, active = true, monitor, 
 function AppSlot({ active, returned, ...props }: HostedAppProps & { active: boolean; returned: boolean }) {
   const opened = useVisited(active || returned);
   return <HostedApp {...props}
-    active={props.app.hosting === 'embedded' ? active : undefined}
+    active={'load' in props.app ? undefined : active}
     monitor={!opened && !!props.app.loadMonitor} />;
 }
 

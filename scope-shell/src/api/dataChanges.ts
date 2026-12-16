@@ -24,7 +24,7 @@ channel?.addEventListener('message', ({ data }) => {
 });
 import.meta.hot?.dispose(() => channel?.close());
 
-// React writes already refresh their own page's resources. Embedded writes
+// React writes already refresh their own page's resources. Hosted app writes
 // and broadcasts from other windows also need to refresh local subscribers.
 const localWrite = {};
 export function watchDataChanges(resource: ChangedResource, refresh: () => Promise<void>) {
@@ -39,7 +39,7 @@ export function publishDataChanges(...resources: ChangedResource[]) {
   channel?.postMessage(resources);
 }
 
-export function publishEmbeddedChanges(sender: object, resources: readonly ChangedResource[]) {
+export function publishHostedChanges(sender: object, resources: readonly ChangedResource[]) {
   notify(resources, sender);
   channel?.postMessage(resources);
 }

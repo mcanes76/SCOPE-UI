@@ -1,15 +1,16 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { LoadingState } from '../shared/ui';
-import type { EmbeddedAppManifest, ScopeAppProps } from './contracts';
+import { mountAdapter } from './adapterHost';
+import type { AdapterAppManifest, EmbeddedAppManifest, ScopeAppProps } from './contracts';
 import { mountFrame } from './embeddedFrame';
 import { AppLoadError } from './ErrorBoundary';
 
 interface Props extends ScopeAppProps {
-  app: EmbeddedAppManifest;
+  app: EmbeddedAppManifest | AdapterAppManifest;
   active: boolean;
 }
 
-export function EmbeddedAppHost({ app, shell, active, viewTransfer }: Props) {
+export function ExternalAppHost({ app, shell, active, viewTransfer }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<Error>();
   const [loading, setLoading] = useState(true);
@@ -21,10 +22,13 @@ export function EmbeddedAppHost({ app, shell, active, viewTransfer }: Props) {
     if (window.frameElement?.hasAttribute('data-scope-frame')) {
       throw new AppLoadError('The embedded URL opened another copy of the shell.');
     }
-    const session = mountFrame(container.current!, {
-      app, shell, viewTransfer, active: isActive, loading: setLoading,
-      fail: message => setFailure(new AppLoadError(message)),
-    });
+    const options = {
+      shell, viewTransfer, active: isActive, loading: setLoading,
+      fail: (message: string) => setFailure(new AppLoadError(message)),
+    };
+    const session = app.hosting === 'adapter'
+      ? mountAdapter(container.current!, { ...options, app })
+      : mountFrame(container.current!, { ...options, app });
     host.current = session;
     return () => {
       session.dispose();

@@ -6,7 +6,7 @@
     <main id="root"></main>
     <script type="module">
       if (location.search === '?child') {
-        const path = '/scope-bridge.js';
+        const path = new URL('/scope-bridge.js', location.origin).href;
         const { connectScope } = await import(/* @vite-ignore */ path);
         connectScope({
           appId: 'fixture',

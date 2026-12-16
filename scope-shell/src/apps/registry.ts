@@ -2,6 +2,10 @@ import type { ScopeAppManifest } from '../shell/contracts';
 
 const modules = import.meta.glob<{ default: ScopeAppManifest }>('./*/manifest.ts', { eager: true });
 
+if (import.meta.env.DEV && import.meta.env.MODE === 'examples') {
+  Object.assign(modules, import.meta.glob<{ default: ScopeAppManifest }>('../examples/*/manifest.ts', { eager: true }));
+}
+
 const catalog = new Map<string, ScopeAppManifest>();
 for (const { default: app } of Object.values(modules)) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(app.id)) throw new Error(`Invalid application id "${app.id}".`);

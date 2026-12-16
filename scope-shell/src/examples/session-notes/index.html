@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Notes</title>
+<style>
+  body { margin: 0; padding: 1.5rem; background: #101826; color: #edf2ff; font: 1rem/1.5 system-ui; }
+  main { max-width: 48rem; margin: auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 0; }
+  p, output { color: #b4c3dd; }
+  textarea, button { background: #19263b; color: inherit; font: inherit; border: 1px solid #64748b; border-radius: .5rem; padding: .75rem; }
+  textarea { box-sizing: border-box; width: 100%; resize: vertical; }
+  button { cursor: pointer; padding: .4rem .9rem; }
+  button:disabled { opacity: .55; cursor: default; }
+  footer { display: flex; align-items: center; justify-content: space-between; margin-top: .75rem; }
+</style>
+<main>
+  <h1><label for="draft">Session Notes</label></h1>
+  <p>Temporary draft. Closing or refreshing this session clears your notes.</p>
+  <textarea id="draft" rows="10" maxlength="4000" disabled></textarea>
+  <footer><output for="draft">Connecting...</output><button disabled>Clear draft</button></footer>
+</main>
+<script type="module" src="./main.js"></script>
+</html>

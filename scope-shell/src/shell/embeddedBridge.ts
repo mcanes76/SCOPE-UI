@@ -1,6 +1,7 @@
-import { publishEmbeddedChanges, resourceNames, subscribeDataChanges } from '../api/dataChanges';
-import type { AppViewSnapshot, AppViewTransfer } from '../shared/appView';
-import type { AppStatus, EmbeddedAppManifest, ShellApi } from './contracts';
+import { publishHostedChanges, resourceNames, subscribeDataChanges } from '../api/dataChanges';
+import type { AppViewTransfer } from '../shared/appView';
+import type { EmbeddedAppManifest, ShellApi } from './contracts';
+import { createCheckpoint, record, text, validStatus } from './hostState';
 
 export const protocol = 'scope-embed-v1';
 
@@ -10,42 +11,6 @@ export function embeddedUrl(entry: string, base: string) {
     throw new Error('Expected an HTTP(S) application URL without credentials.');
   }
   return url;
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object') return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-function text(value: unknown, max = 512): value is string {
-  return typeof value === 'string' && value.length <= max && value.trim().length > 0;
-}
-
-function validStatus(value: unknown): value is AppStatus {
-  if (!record(value) || !text(value.summary) || !text(value.level) ||
-      !['ready', 'warning', 'unavailable', 'initializing', 'reconnecting'].includes(value.level)) return false;
-  const { details, dataUpdatedAt } = value;
-  if (dataUpdatedAt !== undefined && (typeof dataUpdatedAt !== 'number' ||
-      !Number.isFinite(new Date(dataUpdatedAt).getTime()))) return false;
-  return details === undefined || (record(details) && Object.keys(details).length <= 24 &&
-    Object.entries(details).every(([key, item]) => text(key, 80) &&
-      (typeof item === 'string' ? item.length <= 512 : Number.isFinite(item))));
-}
-
-// Checkpoints are serialized by both hosts. Reject cycles, non-JSON values
-// and excessively large snapshots before they reach the pop-out machinery.
-function validState(value: unknown) {
-  let remaining = 65536;
-  function visit(item: unknown, depth: number): boolean {
-    if (depth > 24 || --remaining < 0) return false;
-    if (typeof item === 'string') return (remaining -= item.length) >= 0;
-    if (Array.isArray(item)) return item.length <= remaining && item.every(v => visit(v, depth + 1));
-    if (record(item)) return Object.entries(item).every(([key, v]) =>
-      (remaining -= key.length) >= 0 && visit(v, depth + 1));
-    return item === null || typeof item === 'boolean' || Number.isFinite(item);
-  }
-  return visit(value, 0) && JSON.stringify(value).length <= 65536;
 }
 
 interface BridgeOptions {
@@ -68,8 +33,7 @@ export function connectFrame(target: Window, origin: string, options: BridgeOpti
   let active = options.active;
   let ready = false;
   let confirming = false;
-  let snapshot: AppViewSnapshot = { state: undefined, busy: true };
-  let unregister: (() => void) | undefined;
+  const checkpoint = createCheckpoint(transfer);
 
   function send(type: string, fields: object = {}) {
     if (!lifetime.signal.aborted) port.postMessage({ ...identity, type, ...fields });
@@ -85,7 +49,7 @@ export function connectFrame(target: Window, origin: string, options: BridgeOpti
     if (lifetime.signal.aborted) return;
     lifetime.abort();
     unsubscribe();
-    unregister?.();
+    checkpoint.dispose();
     port.close();
   }
 
@@ -136,22 +100,14 @@ export function connectFrame(target: Window, origin: string, options: BridgeOpti
         break;
       }
       case 'APP_STATE': {
-        if (!transfer) return;
-        if ((msg.busy !== undefined && typeof msg.busy !== 'boolean') || !validState(msg.state)) {
-          // Never hand off a stale, editable snapshot after a rejected update.
-          snapshot.busy = true;
-          return;
-        }
-        snapshot = { state: msg.state, busy: msg.busy === true };
-        unregister ??= transfer.register(() => snapshot);
-        transfer.onChange?.();
+        checkpoint.update(msg.state, msg.busy);
         break;
       }
       case 'DATA_CHANGED': {
         const resources = msg.resources;
         if (Array.isArray(resources) && resources.length && resources.length <= allowed.length &&
             resources.every(name => allowed.includes(name))) {
-          publishEmbeddedChanges(port, [...new Set(resources)]);
+          publishHostedChanges(port, [...new Set(resources)]);
         }
       }
     }

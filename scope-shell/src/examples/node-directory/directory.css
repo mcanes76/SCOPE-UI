@@ -1,0 +1,25 @@
+.node-directory {
+  padding: 1.5rem;
+  overflow: auto;
+  display: block;
+  color: var(--text);
+}
+.node-directory :is(input, button) {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--muted);
+  padding: .5rem .75rem;
+  border-radius: .4rem;
+  margin: 0 .5rem .5rem 0;
+}
+.node-directory button { cursor: pointer; }
+.node-directory ul { padding: 0; max-width: 48rem; }
+.node-directory li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.node-directory :is(p, span) { color: var(--muted); }

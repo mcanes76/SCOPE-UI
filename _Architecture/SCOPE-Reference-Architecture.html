@@ -236,7 +236,7 @@
   <h3>Lifecycle</h3>
   <ul>
     <li>The route <code>/apps/:appId</code> selects the active application. An unknown ID shows a message with a link to the first enabled app. A disabled app URL and the root URL redirect to the first enabled app. If the registry is empty, the shell shows an empty workspace.</li>
-    <li>Every enabled app reports health at startup. For an inactive app with <code>manifest.loadMonitor</code>, the host loads a background component that shares the view's data and status hook. On first visit or return from a pop-out, the host loads a React view through <code>manifest.load</code> or opens the <a href="#i-embedded">embedded page</a>. Apps without a monitor load their full view immediately.</li>
+    <li>Every enabled app reports health at startup. For an inactive app with <code>manifest.loadMonitor</code>, the host loads a background component that shares the view's data and status hook. On first visit or return from a pop-out, the host loads a React view through <code>manifest.load</code>, opens the <a href="#i-embedded">embedded page</a> or mounts a <a href="#i-adapter">trusted DOM module</a>. Apps without a monitor load their full view immediately.</li>
     <li>Enabled apps publish status in the background. For example, an out-of-alignment sensor updates the nav dot, header, inventory ring and status pane even before anyone opens Sensor Alignment.</li>
     <li>After first use, inactive views stay mounted and hidden. Tabs, camera positions, selections and drafts survive navigation and registry reordering. Disabling an app unmounts it, clears its status, and cancels its open confirmation. Enabling it again mounts a fresh instance.</li>
     <li>Pop out transfers view state and edits to one standalone window. The shell hosts a detached placeholder and publishes the app's forwarded status until the app returns.</li>
@@ -803,6 +803,7 @@ npm run build</code></pre>
   <div class="table-wrap"><table>
     <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
     <tbody>
+      <tr><td>Run trusted JavaScript in the shell document</td><td><a href="#i-adapter">Direct DOM hosting</a></td><td>Provide a mount function and release resources on disposal.</td></tr>
       <tr><td>Host an independent web page</td><td><a href="#i-embedded">Embedded host and bridge</a></td><td>Use the embedded manifest and optional JavaScript bridge.</td></tr>
       <tr><td>Replace the current BLOS application</td><td><a href="#i-blos">BLOS replacement procedure</a></td><td>Keep one <code>blos</code> registration. Connect the incoming UI and service to the shell and Display.</td></tr>
       <tr><td>Keep the current UI and consume real responses</td><td><a href="#i-live">Live API setup</a></td><td>Configure the backend and map any response differences. The existing manifest can stay in place.</td></tr>
@@ -874,6 +875,16 @@ const disconnect = connectScope({
     <li>The host checks the frame window, origin, protocol and app ID on <code>APP_CONNECT</code>. The child checks its parent on <code>APP_INIT</code>. Further messages use a dedicated <code>MessageChannel</code>. A page load or bridge startup that exceeds its 15-second timeout shows an application retry. Frame reload, failure and unmount release the old channel.</li>
   </ul>
   <p>For a local check, open <code>/scripts/test-embedded.html</code> on the development server. Expect Child connected and a snapshot count of 2. Test Suspend, Resume and the confirmation button. This fixture is outside the registry and production build.</p>
+
+  <h2 id="i-adapter">Host a trusted DOM module</h2>
+  <p>Use this option when the shell can bundle the application and you trust it with the entire document. The app shares the shell's page, styles and privileges. Scope CSS to the supplied root. For an independently deployed page, follow <a href="#i-embedded">embedded hosting</a>.</p>
+  <ol class="steps">
+    <li>Create <code>src/apps/reports/manifest.ts</code> with the usual ID, name and identity color. Set <code>hosting: 'adapter'</code> and <code>loadAdapter: () =&gt; import('./mount.js')</code>. Declare the resources the app exchanges.</li>
+    <li>Default-export a synchronous <code>mount(root, context)</code> function. Render inside the supplied element. Start requests against <code>context.apiBaseUrl</code> with <code>context.signal</code>. Check <code>context.active</code> before starting background updates.</li>
+    <li>Restore <code>context.initialState</code> and call <code>context.setState(state, busy)</code> initially and after edits. The bridge checkpoint limits above also apply here. Use <code>setStatus</code>, <code>logEvent</code>, <code>confirm</code>, <code>reportError</code> and <code>dataChanged</code> on the context.</li>
+    <li>Return an object with <code>dispose()</code> to release timers, subscriptions and other resources. Implement <code>onActiveChange(active)</code> and <code>onDataChanged(resources)</code> as needed. The host aborts the signal before disposal.</li>
+    <li>Run <code>npm run dev:examples</code> from <code>scope-shell</code>. Compare <code>src/examples/node-directory</code> with the iframe example in <code>src/examples/session-notes</code>. Verify navigation, pop-out and return with a filter or draft. These samples stay out of production builds.</li>
+  </ol>
 
   <h2 id="i-live">Live API setup</h2>
   <ol class="steps">
