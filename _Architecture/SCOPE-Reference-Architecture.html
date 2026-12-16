@@ -108,8 +108,8 @@
   ol.steps { padding-left: 22px; }
   ol.steps > li { margin: 10px 0; }
 
-  #integration h3 code, #integration p code, #integration li code { overflow-wrap: anywhere; }
-  @media (max-width: 1080px) {
+  #hosting :is(p, li, td) code, #integration h3 code, #integration p code, #integration li code { overflow-wrap: anywhere; }
+  @media (max-width: 1180px) {
     .crumb, .sep { display: none; }
   }
   @media (max-width: 900px) {
@@ -120,15 +120,16 @@
     .regions { grid-template-columns: 90px minmax(0, 1fr) 90px; }
     .doc { padding: 16px 16px 60px; }
   }
-  @media (max-width: 820px) {
+  @media (max-width: 980px) {
     .top { padding: 0 6px; }
     .top .left { display: none; }
     .tabs { width: 100%; gap: 0; }
     .tabs button { flex: 1; padding: 6px 2px; font-size: 12px; }
   }
-  @media (max-width: 480px) {
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-    .tabs button { padding: 4px 0; }
+  @media (max-width: 580px) {
+    .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+    .tabs button { grid-column: span 2; padding: 2px 0; line-height: 13px; }
+    .tabs button:nth-child(n+4) { grid-column: span 3; }
   }
 </style>
 </head>
@@ -145,6 +146,7 @@
     <button role="tab" id="tab-developer-notes" aria-controls="developer-notes" aria-selected="false" data-tab="developer-notes">Developer Notes</button>
     <button role="tab" id="tab-testing" aria-controls="testing" aria-selected="false" data-tab="testing">Testing &amp; Diagnostics</button>
     <button role="tab" id="tab-integration" aria-controls="integration" aria-selected="false" data-tab="integration">App Integration</button>
+    <button role="tab" id="tab-hosting" aria-controls="hosting" aria-selected="false" data-tab="hosting">Hosting Models</button>
   </nav>
 </header>
 
@@ -193,7 +195,7 @@
   <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. The shell saves widths and open states per application in this browser. See <a href="#d-panes">Pane state</a> for layout modes, shortcuts and narrow windows.</p>
 
   <h2 id="a-apps">Application model</h2>
-  <p>To build and register a new application, start with <a href="#i-plan">App Integration</a>.</p>
+  <p>Compare <a href="#hosting">Hosting Models</a>. To build and register a new application, start with <a href="#i-plan">App Integration</a>.</p>
   <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> controls which apps the shell mounts and their order. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single bundled app with its own host and data providers.</p>
   <div class="apps">
     <div class="app-card" style="--app:var(--id-0)">
@@ -799,7 +801,7 @@ npm run build</code></pre>
 <article class="doc" id="integration" role="tabpanel" aria-labelledby="tab-integration" hidden>
   <div class="eyebrow">SCOPE-UI / scope-shell / Integration guide</div>
   <h1>Integrate an application into SCOPE</h1>
-  <p class="lead">Use a real service from the first build. Choose the path that matches the application you have.</p>
+  <p class="lead">Use a real service from the first build. Compare <a href="#h-choose">hosting models</a> before choosing the path that matches your application.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
     <tbody>
@@ -1159,6 +1161,110 @@ npm run build</code></pre>
       <tr><td>Pop out stays disabled or loses edits</td><td>Check snapshot registration, the busy flag and restoration of each field. Verify both pages share the same origin and the deployment permits the opener connection.</td></tr>
     </tbody>
   </table></div>
+</article>
+
+<!-- ======================== HOSTING MODELS ======================== -->
+<article class="doc" id="hosting" role="tabpanel" aria-labelledby="tab-hosting" hidden>
+  <div class="eyebrow">SCOPE-UI / scope-shell / Hosting models</div>
+  <h1>Choose how SCOPE runs your application</h1>
+  <p class="lead">SCOPE can host an application with no React components. Start with how the team delivers the UI. A deployed page can keep its own runtime. A trusted module can draw directly into the workspace.</p>
+
+  <h2 id="h-choose">Choose a host</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">What you receive</th><th scope="col">Host</th><th scope="col">Who owns rendering and deployment?</th></tr></thead>
+    <tbody>
+      <tr><td>A React component that can join the shell build</td><td><a href="#h-react">React view</a></td><td>SCOPE renders the component in its React tree. Release the view with the shell.</td></tr>
+      <tr><td>A working HTTP(S) page with its own entry point</td><td><a href="#h-frame">Embedded page</a></td><td>The app owns its document, routing and runtime. Its team can deploy it separately at the registered URL.</td></tr>
+      <tr><td>A trusted JavaScript module that accepts a container</td><td><a href="#h-dom">DOM adapter</a></td><td>The module owns the contents of one element. Bundle it with the shell and share the page's styles and privileges.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><strong>For a future BLOS replacement</strong><br>If the team supplies an independent web app, start with the embedded host and confirm that sign-in and framing work. If the team supplies a trusted mount function, consider the adapter. Keep <code>blos</code> as the ID and replace its existing manifest in place. Follow the <a href="#i-blos">replacement steps</a> and <a href="#i-parity">acceptance checks</a> before switching over.</div>
+  <p>If the team supplies only a REST endpoint, keep the current view and follow <a href="#i-live">Live API setup</a>. A native desktop executable needs a web interface or a separate integration.</p>
+
+  <h2 id="h-register">Register once for both workspaces</h2>
+  <ol class="steps">
+    <li>Choose a stable lowercase ID using letters, digits and single hyphens between words. Create <code>src/apps/&lt;id&gt;/manifest.ts</code>. Check <code>src/apps/registry.ts</code> for discovery and duplicate ID checks.</li>
+    <li>Default-export one manifest with <code>id</code>, <code>name</code>, <code>identityColor</code> and the fields for one host below. Set <code>order</code> if placement matters. React views supply an icon. The other hosts have a fallback icon.</li>
+    <li>Open <code>/apps/&lt;id&gt;</code> in the shell and <code>/standalone.html?app=&lt;id&gt;</code> for a single workspace. Both use <code>HostedApp</code> in <code>src/shell/AppHost.tsx</code>. A managed pop-out starts from the shell and also transfers view state.</li>
+    <li>Rebuild the shell after changing a bundled manifest. <code>public/scope-apps.json</code> controls the shell catalog's <code>enabled</code> and <code>order</code> settings. Standalone looks up bundled IDs directly. Enforce access permissions in the service.</li>
+  </ol>
+
+  <h2 id="h-react">React view</h2>
+  <p>Use the existing BLOS manifest as a working example. Omitting <code>hosting</code> selects React. The following fields belong in the manifest alongside its identity and icon.</p>
+<pre><code>hosting: 'react',
+load: () =&gt; import('./BlosApp'),
+loadMonitor: () =&gt; import('./health'),</code></pre>
+  <ol class="steps">
+    <li>Default-export a component that accepts <code>ScopeAppProps</code> from <code>src/shell/contracts.ts</code>. Let the shell own the React root, navigation and workspace frame.</li>
+    <li>Use <code>shell.setStatus</code>, <code>shell.logEvent</code> and <code>shell.confirm</code>. Share the data resource with the optional background monitor so both report the same health.</li>
+    <li>Restore <code>viewTransfer?.initialState</code> and use <code>useAppView</code> from <code>src/shared/appView.ts</code> to capture current state and pending work. Release subscriptions in effect cleanup.</li>
+  </ol>
+  <p>Follow the <a href="#i-example">Service Board walkthrough</a> for a complete new application.</p>
+
+  <h2 id="h-frame">Embedded page</h2>
+  <p>Use an iframe when the application has its own document. These example fields assume the deployment serves a page under the shell's base path.</p>
+<pre><code>hosting: 'embedded',
+url: 'applications/reports/index.html',
+resources: ['nodes'],</code></pre>
+  <ol class="steps">
+    <li>Verify that the page opens at its deployed URL and permits framing by the shell. Test authentication in the frame. The page owns its service URL, credentials and requests. Keep credentials out of the manifest and URL.</li>
+    <li>Load <code>public/scope-bridge.js</code> from the child page. Call <code>connectScope</code> with the manifest's exact <code>appId</code>. For a separate origin, supply the exact parent <code>shellOrigin</code>, including the port when needed.</li>
+    <li>In <code>onConnect(api, saved)</code>, restore the draft, publish an initial checkpoint with <code>api.setState</code> and report health. Handle <code>onActiveChange</code> and <code>onDataChanged</code>. Call the returned disconnect function on teardown.</li>
+    <li>If the page cannot use the bridge, set <code>bridge: false</code>. Expect unverified health and no managed pop-out, shell confirmations or resource notifications.</li>
+  </ol>
+  <div class="callout warn"><strong>Trust boundary</strong><br>The frame permits scripts, forms and its real origin. Treat a same-origin page as fully trusted. For separate deployments, review both origins and framing policy. The private message channel carries shell commands and state. The service still authenticates and authorizes requests.</div>
+  <p>See the <a href="#i-embedded">complete connection example</a> and <code>src/examples/session-notes/main.js</code>.</p>
+
+  <h2 id="h-dom">Direct DOM adapter</h2>
+  <p>Choose this model only for trusted code that can share the shell document. Set <code>hosting: 'adapter'</code> and <code>loadAdapter: () =&gt; import('./mount.js')</code>. The loader is asynchronous. The module's default function must return its cleanup object synchronously.</p>
+  <p>This minimal <code>mount.js</code> restores a filter, publishes edits and releases the view when the host disposes it.</p>
+<pre><code>export default function mount(root, context) {
+  const input = root.ownerDocument.createElement('input');
+  input.type = 'search';
+  input.setAttribute('aria-label', 'Filter reports');
+  const saved = context.initialState?.query;
+  input.value = typeof saved === 'string' ? saved : '';
+  root.append(input);
+
+  const save = () =&gt; context.setState({ query: input.value });
+  input.addEventListener('input', save, { signal: context.signal });
+  save();
+  context.setStatus({ level: 'ready', summary: 'Filter ready' });
+
+  return { dispose() { input.remove(); } };
+}</code></pre>
+  <ol class="steps">
+    <li>Scope selectors and styles to the supplied root. Keep state inside the mount function so retries and new windows start with independent instances.</li>
+    <li>For REST data, start the request inside the mount function with <code>context.apiBaseUrl</code> and <code>context.signal</code>. Validate the response before rendering. Report recoverable errors with <code>setStatus</code> and reserve <code>reportError</code> for a failure that requires restarting the view.</li>
+    <li>Read <code>context.active</code> at startup. Return <code>onActiveChange(active)</code> and <code>onDataChanged(resources)</code> alongside <code>dispose()</code> when needed. The host aborts the signal before disposal. Clear timers and release any remaining subscriptions yourself.</li>
+  </ol>
+  <p>See <a href="#i-adapter">adapter registration</a> and <code>src/examples/node-directory/mount.js</code> for a working REST example.</p>
+
+  <h2 id="h-lifecycle">Visibility, writes and pop-outs</h2>
+  <h3>Starting and switching apps</h3>
+  <p>Without <code>loadMonitor</code>, enabled apps mount at startup, including hidden apps. An optional React monitor handles health until the first visit or a returned pop-out. Switching apps normally hides the previous view and keeps it mounted. Embedded pages and adapters also receive visibility changes when the browser document becomes hidden.</p>
+  <h3>Confirming and refreshing a write</h3>
+  <ol class="steps">
+    <li>Request confirmation from the active view. Stop on cancellation. Mark the view busy while a write could conflict with a transfer.</li>
+    <li>Wait for the service to accept the change. Refresh the originating view. Embedded and adapter apps call <code>dataChanged('nodes')</code> for a change to nodes. React apps follow the <a href="#i-writes">write procedure</a>.</li>
+    <li>Declare only the resources the embedded page or adapter needs in <code>resources</code>. Supported names are <code>nodes</code>, <code>groups</code>, <code>connectivity</code> and <code>sensors</code>. Receivers fetch fresh records. A hidden view can defer that request until it resumes.</li>
+  </ol>
+  <h3>Transferring a view</h3>
+  <p>Store filters, selections and unfinished edits. Keep credentials and server datasets out of checkpoints. React provides a capture function. Both other hosts accept <code>setState(state, busy)</code> after initialization and each edit. Use small JSON values within the 65,536 character and 24-level limits. Publish a fresh checkpoint with <code>busy</code> set to <code>false</code> after the operation settles. A rejected update can block transfer until a valid checkpoint arrives.</p>
+
+  <h2 id="h-verify">Run and verify the examples</h2>
+  <p>From <code>scope-shell</code>, run <code>npm run dev:examples</code> and open the address Vite prints. This development mode adds two example manifests. Normal development and production keep the original catalog.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Exercise</th><th scope="col">Expected result</th><th scope="col">If it fails</th></tr></thead>
+    <tbody>
+      <tr><td>Open <code>/apps/blos</code>, switch apps and return.</td><td>The React view keeps its selected tab.</td><td>Check the component's state and whether the app was remounted.</td></tr>
+      <tr><td>Filter <code>/apps/node-directory</code>. Pop out and return.</td><td>The adapter restores the filter. Its list comes from <code>GET /nodes</code> under the configured API base.</td><td>Check the response shape, initial state and latest checkpoint.</td></tr>
+      <tr><td>Type in <code>/apps/session-notes</code>. Cancel Clear draft, then confirm it.</td><td>Cancel preserves the text. Confirm clears it and logs an event.</td><td>Check the frame URL, bridge module, active view, origin and app ID.</td></tr>
+      <tr><td>Enter a new draft and transfer it out and back.</td><td>The draft survives both transfers. No backend write occurs.</td><td>Check the initial checkpoint, busy flag and browser pop-up permissions.</td></tr>
+      <tr><td>Open <code>/standalone.html?app=node-directory</code> directly.</td><td>The app starts independently without a return session.</td><td>Check the example mode and exact bundled ID.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Before release, run <code>npm test</code> and <code>npm run build</code>. Repeat the <a href="#i-verify">recovery checks</a> against the intended deployment, including a real sign-in for a separate origin. Follow the <a href="#i-deploy">release checklist</a>.</p>
 </article>
 
   </main>

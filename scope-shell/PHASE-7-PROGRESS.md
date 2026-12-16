@@ -23,6 +23,6 @@ Browser smoke check remains open because the automation helper could not start. 
 
 All 50 automated tests passed. The production build passed and excluded both examples. Local HTTP checks covered routes, example scripts, the bridge and the mock nodes endpoint. Visual verification and full browser pop-out round trips remain open.
 
-## Next checkpoint
+## Checkpoint 3 (7F)
 
-- **7F** Expand the architecture reference with a dedicated hosting models guide.
+- **7F. Hosting guide.** The [Hosting Models tab](../_Architecture/SCOPE-Reference-Architecture.html#hosting) covers React views, embedded pages and trusted DOM adapters. It includes registration steps, the BLOS replacement decision, lifecycle and state transfer, and a [verification checklist](../_Architecture/SCOPE-Reference-Architecture.html#h-verify) for the reference apps.
