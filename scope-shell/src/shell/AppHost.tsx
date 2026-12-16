@@ -2,14 +2,15 @@ import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import { LoadingState } from '../shared/ui';
 import { useVisited } from '../shared/useVisited';
 import type { CaptureAppView } from '../shared/appView';
-import type { AppStatus, ScopeAppManifest } from './contracts';
+import { EmbeddedAppHost } from './EmbeddedAppHost';
+import type { AppLoader, AppStatus, ScopeAppManifest } from './contracts';
 import { AppErrorBoundary, AppLoadError } from './ErrorBoundary';
 import { useAppShellApi } from './ShellContext';
 import type { useDetachedApps } from './useDetachedApps';
 import { initializing, reconnecting } from './health';
 
 // A rejected React.lazy promise is cached on its component type.
-function loadComponent(load: ScopeAppManifest['load']) {
+function loadComponent(load: AppLoader) {
   return lazy(async () => {
     try {
       return await load();
@@ -20,6 +21,7 @@ function loadComponent(load: ScopeAppManifest['load']) {
 }
 
 interface HostedAppProps {
+  active?: boolean;
   app: ScopeAppManifest;
   monitor?: boolean;
   initialState?: unknown;
@@ -27,11 +29,14 @@ interface HostedAppProps {
   onViewChange?: () => void;
 }
 
-export const HostedApp = memo(function HostedApp({ app, monitor, initialState, registerView, onViewChange }: HostedAppProps) {
+export const HostedApp = memo(function HostedApp({ app, active = true, monitor, initialState, registerView, onViewChange }: HostedAppProps) {
   const shellApi = useAppShellApi(app.id, app.name);
   const [attempt, setAttempt] = useState(0);
-  const load = monitor && app.loadMonitor ? app.loadMonitor : app.load;
-  const AppComponent = useMemo(() => loadComponent(load), [load, attempt]);
+  const load = monitor && app.loadMonitor
+    ? app.loadMonitor
+    : app.hosting === 'embedded' ? undefined : app.load;
+  // Keep the lazy type above Suspense. A retry needs a fresh type after a rejected import.
+  const ReactAppHost = useMemo(() => load && loadComponent(load), [load, attempt]);
   const viewTransfer = useMemo(() => registerView && ({
     initialState,
     register: (capture: CaptureAppView) => registerView(app.id, capture),
@@ -41,7 +46,11 @@ export const HostedApp = memo(function HostedApp({ app, monitor, initialState, r
     <AppErrorBoundary key={monitor ? 'monitor' : 'view'} appName={app.name} shell={shellApi}
       onRetry={() => setAttempt(current => current + 1)}>
       <Suspense fallback={<LoadingState>Loading {app.name}...</LoadingState>}>
-        <AppComponent shell={shellApi} viewTransfer={viewTransfer} />
+        {ReactAppHost
+          ? <ReactAppHost shell={shellApi} viewTransfer={viewTransfer} />
+          : app.hosting === 'embedded' && (
+            <EmbeddedAppHost key={attempt} app={app} active={active} shell={shellApi} viewTransfer={viewTransfer} />
+          )}
       </Suspense>
     </AppErrorBoundary>
   );
@@ -49,9 +58,11 @@ export const HostedApp = memo(function HostedApp({ app, monitor, initialState, r
 
 // Track visits in the keyed slot so a reorder preserves the UI while disabling
 // an app releases it. Returned pop-outs can carry drafts even when off screen.
-function AppSlot({ active, ...props }: HostedAppProps & { active: boolean }) {
-  const opened = useVisited(active);
-  return <HostedApp {...props} monitor={!opened && !!props.app.loadMonitor} />;
+function AppSlot({ active, returned, ...props }: HostedAppProps & { active: boolean; returned: boolean }) {
+  const opened = useVisited(active || returned);
+  return <HostedApp {...props}
+    active={props.app.hosting === 'embedded' ? active : undefined}
+    monitor={!opened && !!props.app.loadMonitor} />;
 }
 
 function DetachedApp({ app, status }: { app: ScopeAppManifest; status?: AppStatus }) {
@@ -80,7 +91,9 @@ export function AppHost({ apps, activeId, popOut }: {
           <section key={app.id} className="app-host" hidden={app.id !== activeId} inert={windowState?.phase === 'opening'} aria-label={app.name}>
             {windowState?.phase === 'detached' || windowState?.phase === 'reconnecting'
               ? <DetachedApp app={app} status={windowState.phase === 'reconnecting' ? reconnecting : windowState.status} />
-              : <AppSlot app={app} active={app.id === activeId || popOut.returnedViews.has(app.id)} initialState={popOut.returnedViews.get(app.id)} registerView={popOut.registerView} />}
+              : <AppSlot app={app} active={app.id === activeId && !windowState}
+                  returned={popOut.returnedViews.has(app.id)} initialState={popOut.returnedViews.get(app.id)}
+                  registerView={popOut.registerView} />}
           </section>
         );
       })}

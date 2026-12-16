@@ -232,6 +232,10 @@ scope-shell/
 
 ## Adding an application
 
+For a non-React web page, follow [Embedded hosting](../_Architecture/SCOPE-Reference-Architecture.html#i-embedded). The manifest uses `hosting: 'embedded'` and `url`. Connect with `public/scope-bridge.js` or explicitly choose `bridge: false` for a page without shell integration. The isolated development test is at `/scripts/test-embedded.html`.
+
+### React application
+
 To defer the UI until first use, add `loadMonitor: () => import('./health')` to the manifest. Export a default component from `health.ts` that calls the same data and status hook as the view and returns `null`. Keep UI imports out of that module. Apps without a monitor load their full view when enabled.
 
 1. Create `src/apps/<id>/manifest.ts`:

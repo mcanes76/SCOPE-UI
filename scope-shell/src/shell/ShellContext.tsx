@@ -55,10 +55,17 @@ export function ShellProvider({ children }: { children: ReactNode }) {
           logEvent(text, severity = 'info') {
             if (active) dispatch({ type: 'event', event: { text, time: new Date(), severity, appId } });
           },
-          confirm(options) {
-            if (!active || pending.current) return Promise.resolve(false);
+          confirm(options, signal) {
+            if (!active || pending.current || signal?.aborted) return Promise.resolve(false);
             return new Promise<boolean>((resolve) => {
-              pending.current = { owner, resolve };
+              const cancel = () => {
+                if (pending.current?.owner === owner) settle(false);
+              };
+              signal?.addEventListener('abort', cancel, { once: true });
+              pending.current = { owner, resolve: value => {
+                signal?.removeEventListener('abort', cancel);
+                resolve(value);
+              } };
               setConfirmOptions(options);
             });
           },

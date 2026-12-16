@@ -46,7 +46,7 @@ function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | 
         {popOut.notice && <div className="muted" role="status">{popOut.notice}</div>}
         <section className="app-host" aria-label={app.name} inert={popOut.phase === 'returning'}>
           {mounted && (
-            <HostedApp app={app} initialState={popOut.initialState}
+            <HostedApp app={app} active={popOut.phase !== 'returning'} initialState={popOut.initialState}
               registerView={managed ? popOut.registerView : undefined} onViewChange={popOut.checkpoint} />
           )}
           {popOut.phase === 'connecting' && <div className="query-state" role="status">Connecting to the SCOPE shell…</div>}

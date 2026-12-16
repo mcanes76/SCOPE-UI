@@ -2,14 +2,17 @@
  * The contract between the SCOPE shell and its applications.
  *
  * An application provides a manifest (what the shell needs to list and load
- * it) and receives a ShellApi (the only way it talks back to the shell).
+ * it). React views receive ShellApi directly. Embedded pages use the bridge.
  * Applications import types from this file and nothing else from src/shell.
  */
 import type { ComponentType } from 'react';
+import type { ChangedResource } from '../api/dataChanges';
 import type { AppViewTransfer } from '../shared/appView';
 import type { HealthLevel } from '../shared/status';
 
-export interface ScopeAppManifest {
+export type AppLoader = () => Promise<{ default: ComponentType<ScopeAppProps> }>;
+
+interface ManifestBase {
   /** Stable id, used in the URL: /apps/<id>. */
   id: string;
   /** Label in the navigation. */
@@ -18,12 +21,29 @@ export interface ScopeAppManifest {
   order?: number;
   /** Category color for the icon. Not a status color. */
   identityColor: string;
-  icon: ComponentType<{ className?: string }>;
+  icon?: ComponentType<{ className?: string }>;
   /** Optional data-only entry used until the first visit. Apps without it mount immediately. */
-  loadMonitor?: () => Promise<{ default: ComponentType<ScopeAppProps> }>;
-  /** Full UI, retained after the first visit. */
-  load: () => Promise<{ default: ComponentType<ScopeAppProps> }>;
+  loadMonitor?: AppLoader;
 }
+
+export interface ReactAppManifest extends ManifestBase {
+  hosting?: 'react';
+  icon: ComponentType<{ className?: string }>;
+  /** Full UI, retained after the first visit. */
+  load: AppLoader;
+}
+
+export interface EmbeddedAppManifest extends ManifestBase {
+  hosting: 'embedded';
+  /** Trusted entry URL. Relative paths resolve against the deployment base. */
+  url: string;
+  /** Disable only for legacy pages without a SCOPE integration. */
+  bridge?: boolean;
+  /** Only these resource names may be exchanged over the bridge. */
+  resources?: readonly ChangedResource[];
+}
+
+export type ScopeAppManifest = ReactAppManifest | EmbeddedAppManifest;
 
 export interface ScopeAppProps {
   shell: ShellApi;
@@ -54,5 +74,5 @@ export interface ShellApi {
   /** Add a line to the shell's recent activity list. */
   logEvent(text: string, severity?: EventSeverity): void;
   /** Show the shell's confirmation dialog. Resolves true if the user confirms. */
-  confirm(options: ConfirmOptions): Promise<boolean>;
+  confirm(options: ConfirmOptions, signal?: AbortSignal): Promise<boolean>;
 }

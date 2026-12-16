@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { statusTone, statusWord } from '../shared/status';
 import type { ScopeAppManifest } from './contracts';
 import { useShellState } from './ShellContext';
+import { LinkIcon } from './icons';
 import { SidePane } from './SidePane';
 import type { PaneController } from './usePaneState';
 
 function AppLink({ app, active, rail }: { app: ScopeAppManifest; active: boolean; rail: boolean }) {
   const { statuses } = useShellState();
   const level = statuses[app.id]?.level ?? initializing.level;
-  const AppIcon = app.icon;
+  const AppIcon = app.icon ?? LinkIcon;
   return (
     <li>
       <Link

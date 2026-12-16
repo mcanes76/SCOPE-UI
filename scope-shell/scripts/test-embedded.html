@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>SCOPE embedded host test</title></head>
+  <body>
+    <span id="mode"></span>
+    <main id="root"></main>
+    <script type="module">
+      if (location.search === '?child') {
+        const path = '/scope-bridge.js';
+        const { connectScope } = await import(/* @vite-ignore */ path);
+        connectScope({
+          appId: 'fixture',
+          onConnect(api, state) {
+            api.setState({ count: state.count + 1 });
+            api.setStatus({ level: 'ready', summary: 'Child connected' });
+            api.logEvent('Child connected');
+            const button = document.createElement('button');
+            button.textContent = 'Test confirmation';
+            button.onclick = async () => {
+              const ok = await api.confirm({ title: 'Test', message: 'Confirm bridge message?' });
+              api.logEvent(ok ? 'Confirmed' : 'Cancelled');
+            };
+            document.getElementById('root').append(button);
+          },
+          onActiveChange(active) {
+            document.title = active ? 'Active' : 'Suspended';
+            document.getElementById('mode').textContent = document.title;
+          },
+        });
+      } else {
+        await import('./test-embedded.tsx');
+      }
+    </script>
+  </body>
+</html>
