@@ -783,8 +783,18 @@ npm run build</code></pre>
       <tr><td><code>test-resource.mjs</code></td><td>Shared reads, retries, stale responses, writes, polling and recovery. Run alone with <code>npm run test:resources</code>.</td></tr>
       <tr><td><code>test-ui.mjs</code></td><td>Keyboard navigation logic, accessible markup, initial app loading, peer indexing, snapshot contents and exclusions</td></tr>
       <tr><td><code>test-integration.mjs</code></td><td>Registry overrides, REST client responses, mock write validation and persistence, pop-out message envelopes</td></tr>
+      <tr><td><code>test-adapter.mjs</code></td><td>DOM lifecycle, visibility, cleanup, scoped data notifications and reference applications</td></tr>
+      <tr><td><code>test-template.mjs</code></td><td>Interactive and direct commands, validation, cancellation, collision protection and generated application behavior</td></tr>
+      <tr><td><code>test-template-integration.mjs</code></td><td>All seven generated variants together, deployment overrides, host dispatch, state restoration, bridge messages, REST recovery and production packaging</td></tr>
     </tbody>
   </table></div>
+  <h3>Test the application templates</h3>
+  <p>Run <code>npm run test:templates</code> to focus on the generator and integration suites. They also run as part of <code>npm test</code>. Temporary projects use the installed dependencies and leave the working catalog, fixtures and build output unchanged.</p>
+  <ul>
+    <li>Generate <a href="#i-template">React</a> and <a href="#i-adapter-template">DOM adapter</a> apps with and without REST reads. Verify both REST variants recover when invalid fixture data becomes a valid list.</li>
+    <li>Generate a <a href="#i-embedded-template">new embedded page</a> and register two existing URLs, one with the bridge enabled. The generated page and host exchange messages over a real <code>MessageChannel</code> with simulated windows. External sites are never contacted.</li>
+    <li>Check types and import boundaries, then build the temporary shell under <code>/scope/</code>. Check both HTML entry points, lazy modules, page assets and the shared bridge.</li>
+  </ul>
   <p>Node's test runner uses the existing Vite transforms in <code>test-vite.mjs</code> for UI and integration tests. These tests run without a listening server. The mock write test creates a temporary directory and removes it after the test. Browser checks still matter for focus, WebGL, clipboard access and real windows.</p>
 
   <h2 id="t-browser">Browser checks</h2>

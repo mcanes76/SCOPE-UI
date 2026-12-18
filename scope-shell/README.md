@@ -20,7 +20,8 @@ npm install            # or npm ci for an exact, clean install
 npm run dev            # http://localhost:5173, mock API on /api backed by mock-api/*.json
 npm run dev:live       # same app, /api forwarded to the real REST service (uses .env.live)
 npm run check          # typecheck + boundary check (no build)
-npm test               # shell, UI, resource and integration tests
+npm test               # full regression suite, including generated applications
+npm run test:templates # generator and cross-host integration tests
 npm run test:resources # shared read, retry, write refresh and polling regression tests
 npm run build          # check + production build into dist/
 npm run preview        # serve the production build (no mock API, needs a real API)
@@ -253,6 +254,8 @@ After generating the app, start the server with `npm run dev` if needed. Open `/
 Both starters work without a service by default. Run the sample action to log an event, transfer the count to a pop-out and back, then try the confirmation dialog on Reset. The DOM starter uses plain JavaScript in `mount.js` and `health.js` with a typed `manifest.ts`. It shares the shell document and requires trusted code.
 
 To read data, enter a path such as `/items` at the REST prompt or pass `--endpoint /items` with either host. The generated health module requests a JSON array under the configured API base and reports its count. Supply the endpoint through your mock or live service. The generator creates no fixture and sends no writes. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
+
+Run `npm run test:templates` to verify all three hosting models in isolated project copies. The suite generates local and REST variants for React and the DOM adapter, a new embedded page, and existing pages with and without the bridge. It checks registration, deployment overrides, state transfer, mock service recovery, type safety, import boundaries and production output. No live service or browser is required. See [Testing & Diagnostics](../_Architecture/SCOPE-Reference-Architecture.html#t-tests) for the remaining browser checks.
 
 The generator uses [shared configuration](src/templates/common/config.mjs) and [file generation](src/templates/common/generate.mjs). See [Generate a DOM adapter](../_Architecture/SCOPE-Reference-Architecture.html#i-adapter-template) for lifecycle and cleanup details.
 

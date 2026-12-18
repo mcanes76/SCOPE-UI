@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { Element } from './test-dom.mjs';
-import { promisify } from 'node:util';
-import { createServer } from 'vite';
+import { openProject, project } from './template-project.mjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { resolveConfig } from '../src/templates/common/config.mjs';
@@ -33,31 +31,6 @@ test('invalid settings and unknown hosts cannot fall back to a React template', 
   assert.throws(() => resolve({ order: 1.5 }), /integer/);
   assert.throws(() => resolve({ identityColor: 'blue' }), /hex color/);
 });
-
-function openProject(root) {
-  return createServer({
-    root, configFile: false,
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-}
-
-async function project(t) {
-  // Keep the fixture beside src so it can use the installed packages without entering the catalog.
-  const root = await mkdtemp(join(import.meta.dirname, '..', '.template-test-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await cp('src', join(root, 'src'), { recursive: true });
-  await cp('tsconfig.json', join(root, 'tsconfig.json'));
-  await cp('scripts/create-app.mjs', join(root, 'scripts/create-app.mjs'));
-  await cp('scripts/prompt-app.mjs', join(root, 'scripts/prompt-app.mjs'));
-  const generate = (...args) => promisify(execFile)(process.execPath, ['scripts/create-app.mjs', ...args], { cwd: root });
-  function interactive(...answers) {
-    const result = generate();
-    result.child.stdin.end(answers.join('\n') + '\n');
-    return result;
-  }
-  return { root, apps: join(root, 'src/apps'), generate, interactive };
-}
 
 test('interactive generator derives defaults and waits for explicit approval', async t => {
   const { apps, interactive } = await project(t);
