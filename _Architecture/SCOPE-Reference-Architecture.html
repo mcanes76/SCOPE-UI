@@ -108,8 +108,8 @@
   ol.steps { padding-left: 22px; }
   ol.steps > li { margin: 10px 0; }
 
-  #hosting :is(p, li, td) code, #integration h3 code, #integration p code, #integration li code { overflow-wrap: anywhere; }
-  @media (max-width: 1180px) {
+  :is(#templates, #hosting, #integration) :is(h3, p, li, td) code { overflow-wrap: anywhere; }
+  @media (max-width: 1360px) {
     .crumb, .sep { display: none; }
   }
   @media (max-width: 900px) {
@@ -120,16 +120,15 @@
     .regions { grid-template-columns: 90px minmax(0, 1fr) 90px; }
     .doc { padding: 16px 16px 60px; }
   }
-  @media (max-width: 980px) {
+  @media (max-width: 1120px) {
     .top { padding: 0 6px; }
     .top .left { display: none; }
     .tabs { width: 100%; gap: 0; }
     .tabs button { flex: 1; padding: 6px 2px; font-size: 12px; }
   }
-  @media (max-width: 580px) {
-    .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
-    .tabs button { grid-column: span 2; padding: 2px 0; line-height: 13px; }
-    .tabs button:nth-child(n+4) { grid-column: span 3; }
+  @media (max-width: 720px) {
+    .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+    .tabs button { padding: 1px 0; min-height: 29px; line-height: 13px; overflow-wrap: anywhere; }
   }
 </style>
 </head>
@@ -147,6 +146,7 @@
     <button role="tab" id="tab-testing" aria-controls="testing" aria-selected="false" data-tab="testing">Testing &amp; Diagnostics</button>
     <button role="tab" id="tab-integration" aria-controls="integration" aria-selected="false" data-tab="integration">App Integration</button>
     <button role="tab" id="tab-hosting" aria-controls="hosting" aria-selected="false" data-tab="hosting">Hosting Models</button>
+    <button role="tab" id="tab-templates" aria-controls="templates" aria-selected="false" data-tab="templates">Application Templates</button>
   </nav>
 </header>
 
@@ -195,7 +195,7 @@
   <p>Expanded panes can be widened. Hovering a pane's inner edge shows a grip with ◀ ▶ arrows. Dragging it widens the pane, and double-clicking it restores the default width. The default width is also the minimum (225px navigation, 250px status). The maximum is 420px and 480px, and never more than 40% of the window. The shell saves widths and open states per application in this browser. See <a href="#d-panes">Pane state</a> for layout modes, shortcuts and narrow windows.</p>
 
   <h2 id="a-apps">Application model</h2>
-  <p>Compare <a href="#hosting">Hosting Models</a>. To build and register a new application, start with the <a href="#i-template">React application template</a>.</p>
+  <p>Compare <a href="#hosting">Hosting Models</a>. To generate a new application, open <a href="#templates">Application Templates</a>.</p>
   <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> controls which apps the shell mounts and their order. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single bundled app with its own host and data providers.</p>
   <div class="apps">
     <div class="app-card" style="--app:var(--id-0)">
@@ -432,7 +432,7 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
   </ul>
 
   <h2 id="d-add-app">Adding an application</h2>
-  <p>Use the <a href="#i-template">React application template</a> to generate a working view and monitor. To build the app manually, follow this checklist and the <a href="#i-example">Service Board walkthrough</a>.</p>
+  <p>Open <a href="#templates">Application Templates</a> to generate a React view, DOM adapter or embedded page. To build the app manually, follow this checklist and the <a href="#i-example">Service Board walkthrough</a>.</p>
   <ol class="steps">
     <li><strong>Create the folder</strong> <code>src/apps/&lt;id&gt;/</code>. Keep everything the app needs inside it.</li>
     <li><strong>Add an icon</strong> in <code>icon.tsx</code>: a 24×24 outline SVG that accepts <code>className</code>. Use <code>stroke="currentColor"</code> via the shared <code>.icon</code> class so the nav can color it.</li>
@@ -811,7 +811,7 @@ npm run build</code></pre>
 <article class="doc" id="integration" role="tabpanel" aria-labelledby="tab-integration" hidden>
   <div class="eyebrow">SCOPE-UI / scope-shell / Integration guide</div>
   <h1>Integrate an application into SCOPE</h1>
-  <p class="lead">Use a real service from the first build. Compare <a href="#h-choose">hosting models</a> before choosing the path that matches your application.</p>
+  <p class="lead">Start with <a href="#templates">Application Templates</a> to generate a starter. Use this guide to connect a service, integrate an existing app or replace BLOS.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
     <tbody>
@@ -823,54 +823,6 @@ npm run build</code></pre>
       <tr><td>Build a React application manually</td><td><a href="#i-plan">New app walkthrough</a></td><td>Use the five source files in the Service Board example. A local fixture is optional.</td></tr>
     </tbody>
   </table></div>
-
-  <h2 id="i-template">Start from the React application template</h2>
-  <p>Use this starter for a new React and TypeScript workspace. The default app runs without a backend. Its sample action updates a session count and logs an activity event. An optional REST read demonstrates how to report service health. For an existing web page or JavaScript module, compare the <a href="#h-choose">hosting models</a>.</p>
-  <h3>1. Generate and run your app</h3>
-  <p>From <code>scope-shell</code> with project dependencies installed, run <code>npm run create:app</code> to start the interactive generator. Press Enter to accept any displayed default.</p>
-  <ol class="steps">
-    <li>Enter a display name such as <strong>Mission Board</strong>. Accept the suggested ID <code>mission-board</code> or enter a different unused ID. This ID determines the folder and URL.</li>
-    <li>Choose <strong>1. React</strong> for this walkthrough. For plain JavaScript, see the <a href="#i-adapter-template">DOM adapter template</a>.</li>
-    <li>At the REST prompt, accept <code>none</code> for a local workspace or supply a list path such as <code>/items</code>. The monitor starts reading a configured endpoint when the shell starts.</li>
-    <li>Choose a six-digit hex color such as <code>#49E2CD</code> and an integer navigation order such as <code>40</code>. Lower values appear first.</li>
-    <li>Review the destination and settings. Enter <code>yes</code> to generate the files. Entering <code>no</code> or pressing Enter at confirmation cancels. You can also type <code>/cancel</code> at any prompt.</li>
-  </ol>
-  <p>For automation, use the direct command below instead of the prompts. It creates a local workspace immediately using the default color and order. Run only one generation command per app.</p>
-<pre><code>npm run create:app -- mission-board "Mission Board"</code></pre>
-  <p>After either method, start the development server with <code>npm run dev</code>.</p>
-  <p>Open <code>/apps/mission-board</code> at the address Vite prints. The generator copies the starter from <code>src/templates/react</code> to <code>src/apps/mission-board</code> and fills in its ID and name. Omit the quoted name to derive it from the ID. Use lowercase letters and digits separated by single hyphens. Existing folders, registered IDs, example IDs and reserved device names are rejected.</p>
-  <div class="callout"><strong>Registration is automatic.</strong> The shell discovers the generated manifest on startup. You do not need to edit the registry, router or deployment settings. The template folder itself stays out of the catalog. Generated apps become part of subsequent builds. Review the generated files before committing them.</div>
-
-  <details>
-    <summary>How the template generator works</summary>
-    <p>The command in <code>scripts/create-app.mjs</code> checks the shell and example registries. The catalog in <code>src/templates/common/config.mjs</code> selects the template files and validates the app identity. The default React settings use order <code>40</code> and color <code>#49E2CD</code>. Change those values in the generated manifest to customize one app.</p>
-    <p><code>src/templates/common/generate.mjs</code> fills the marked identity block in the template manifest and writes the manifest last. Generated apps have no runtime dependency on the generator. Keep the identity markers when editing a template. For a separately deployed web page, follow <a href="#i-embedded">embedded hosting</a>.</p>
-  </details>
-  <h3>2. Customize the four generated files</h3>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">File</th><th scope="col">What works immediately</th><th scope="col">What to change</th></tr></thead>
-    <tbody>
-      <tr><td><code>manifest.ts</code></td><td>Registers the app, icon, monitor and lazy view.</td><td>Choose the display order and identity color. Keep the ID stable so links and workspace preferences continue to work.</td></tr>
-      <tr><td><code>icon.tsx</code></td><td>Draws a 24 by 24 outline icon.</td><td>Replace the SVG shapes. Preserve the supplied class name and decorative icon semantics.</td></tr>
-      <tr><td><code>health.ts</code></td><td>Reports local readiness or the optional service read, record count and last successful update.</td><td>Define service health in <code>useAppHealth</code>. Both the monitor and view call this hook.</td></tr>
-      <tr><td><code>App.tsx</code></td><td>Shows status, logs sample actions and asks before resetting the transferable count.</td><td>Replace the sample action and count with your workflow. Validate restored state and mark the view busy during pending operations.</td></tr>
-    </tbody>
-  </table></div>
-  <h3>3. Connect an optional service</h3>
-  <ol class="steps">
-    <li>With <code>none</code>, the generated app makes no service requests. Other enabled apps still use their own services. The local action and reset do not modify backend data.</li>
-    <li>For a REST list, enter a path relative to the API base with a leading slash. For example, <code>/items</code> becomes <code>GET /api/items</code> with the default base. Use letters, digits, underscores and hyphens in each segment. Omit hosts, credentials and query strings.</li>
-    <li>Supply a JSON array through your mock or live service. The generator creates no endpoint or fixture. For a local example using the default mock API, create <code>mock-api/items.json</code> containing <code>[{"id":"one"},{"id":"two"}]</code>. Expect a count of two. Use <a href="#i-live">Live API setup</a> to switch to your real backend.</li>
-    <li>The REST variant uses <code>restHealth.ts</code> as the generated <code>health.ts</code>. Adapt <code>readRecordCount</code> for other response formats. To display individual records, follow <a href="#i-data">Connect the service</a> and validate the fields your view uses.</li>
-    <li>Keep credentials and server records out of <code>useAppView</code>. If you add writes, follow the <a href="#i-writes">write procedure</a> and return <code>busy: true</code> while a save is pending.</li>
-  </ol>
-  <h3>4. Verify the generated app</h3>
-  <ol class="steps">
-    <li>Start on another application and check that Mission Board reports health before its first visit. Expect local readiness or a record count. With REST enabled, try Refresh and check Retry after a failed request.</li>
-    <li>Run the sample action and check recent activity. Navigate away and return, then pop out and return the view. The count should survive both trips. Cancel Reset to keep the count, then confirm Reset to clear it.</li>
-    <li>Open <code>/standalone.html?app=mission-board</code> directly. Expect a separate workspace starting at zero. Check the <a href="#i-verify">failure and recovery scenarios</a>.</li>
-    <li>Run <code>npm test</code> and <code>npm run build</code>. Commit the generated folder with your customizations. Later changes to the template apply only to newly generated apps.</li>
-  </ol>
 
   <h2 id="i-blos">Replace the current BLOS application</h2>
   <div class="callout"><strong>Planned integration</strong><br>The repository currently includes a BLOS implementation. These steps describe a future replacement. Confirm the incoming app's entry point, API and authentication with its owner before choosing the integration boundary.</div>
@@ -902,27 +854,6 @@ npm run build</code></pre>
     </tbody>
   </table></div>
   <p>For a separately hosted BLOS page, keep the existing ID and replace the React loader with the <a href="#i-embedded">embedded manifest fields</a>. Review the original monitor before retaining it.</p>
-
-  <h2 id="i-embedded-template">Generate an embedded application</h2>
-  <p>Run <code>npm run create:app</code> from <code>scope-shell</code>. Choose an unused ID and select <strong>3. Embedded page</strong>. Choose <strong>new</strong> to build a page or <strong>existing</strong> to register one. Review the page path, bridge setting, color and order before confirming. The commands below provide the same choices for scripts.</p>
-  <h3>New page with the SCOPE bridge</h3>
-<pre><code>npm run create:app -- field-desk "Field Desk" --hosting embedded</code></pre>
-  <ol class="steps">
-    <li>Keep both generated folders. <code>src/apps/field-desk/manifest.ts</code> registers the page and enables the bridge. <code>public/applications/field-desk/</code> contains the page. Vite copies these static assets into the deployment without bundling them.</li>
-    <li>Edit <code>index.html</code> and <code>app.css</code> for the layout. Keep the HTML <code>data-app-id</code> consistent with the manifest ID. <code>main.js</code> starts a local session when opened directly and loads <code>../../scope-bridge.js</code> when framed by the shell.</li>
-    <li>Replace the sample action in <code>app.js</code>. Restore the incoming state, publish an initial checkpoint and update it after each change. Mark pending operations busy. Keep the direct browser fallback for confirmations if the page needs to run independently.</li>
-  </ol>
-  <h3>Existing application at a trusted URL</h3>
-<pre><code>npm run create:app -- reports "Reports" --hosting embedded --url "https://reports.example.org/"
-npm run create:app -- charts "Charts" --hosting embedded --url "tools/charts/index.html" --bridge</code></pre>
-  <p>Substitute your actual URL or deployment path. These commands create only a manifest. They do not download or modify the existing page. The first example has no bridge and reports unverified health. The second expects a working bridge with the exact app ID <code>charts</code>. Choose <code>--bridge</code> only after the page implements <a href="#i-embedded">the connection protocol</a>.</p>
-  <div class="callout warn"><strong>Deployment check</strong><br>Verify the destination permits framing, the shell permits its origin and sign-in works inside the frame. Use the exact trusted shell origin for a cross-origin bridge. Keep secrets out of URLs and public files. Embedded apps own their service requests and authentication. For a BLOS replacement, <a href="#i-blos">update the existing registration</a> to preserve its ID.</div>
-  <h3>Verify the generated page</h3>
-  <ol class="steps">
-    <li>Run <code>npm run dev</code>. Visit <code>/applications/field-desk/index.html</code> directly. Expect a standalone session with local actions and a browser confirmation on Reset.</li>
-    <li>Open <code>/apps/field-desk</code> and check for Connected to SCOPE. Run the sample action, check recent activity, pop out the workspace and return. Verify the count follows the transfer. Cancel Reset to preserve it and confirm Reset to clear it.</li>
-    <li>Visit <code>/standalone.html?app=field-desk</code> for the single-app shell. This still frames the page and uses the bridge. Run <code>npm test</code> and <code>npm run build</code>. Verify the page files under <code>dist/applications/field-desk/</code> and the bridge at <code>dist/scope-bridge.js</code>.</li>
-  </ol>
 
   <h2 id="i-embedded">Host an independent web page</h2>
   <p>Create a single manifest such as <code>src/apps/reports/manifest.ts</code>. The embedded app can use plain JavaScript. The navigation falls back to a link icon. Use a trusted HTTP(S) entry point. Relative paths resolve against the shell deployment base.</p>
@@ -957,33 +888,6 @@ const disconnect = connectScope({
     <li>The host checks the frame window, origin, protocol and app ID on <code>APP_CONNECT</code>. The child checks its parent on <code>APP_INIT</code>. Further messages use a dedicated <code>MessageChannel</code>. A page load or bridge startup that exceeds its 15-second timeout shows an application retry. Frame reload, failure and unmount release the old channel.</li>
   </ul>
   <p>For a local check, open <code>/scripts/test-embedded.html</code> on the development server. Expect Child connected and a snapshot count of 2. Test Suspend, Resume and the confirmation button. This fixture is outside the registry and production build.</p>
-
-  <h2 id="i-adapter-template">Generate a DOM adapter</h2>
-  <p>Use this starter for trusted JavaScript that can run in the shell document. The app renders native DOM elements without React components. The shell bundles the code and supplies a dedicated root, status reporting, confirmation dialogs and state transfer. For a separate page with its own document, use <a href="#i-embedded">embedded hosting</a>.</p>
-  <h3>1. Generate and launch</h3>
-  <ol class="steps">
-    <li>Run <code>npm run create:app</code> from <code>scope-shell</code>. Enter <strong>Local Desk</strong>, accept <code>local-desk</code> and choose <strong>2. DOM adapter</strong> or type <code>adapter</code>.</li>
-    <li>Accept <code>none</code> for local operation or enter a list path such as <code>/items</code>. Choose the color and order, review the summary and confirm with <code>yes</code>.</li>
-    <li>For automation, use one of the commands below instead of interactive setup. Each creates a different app. The second example requires a service or mock fixture that returns a JSON array.</li>
-  </ol>
-<pre><code>npm run create:app -- local-desk "Local Desk" --hosting adapter
-npm run create:app -- service-desk "Service Desk" --hosting adapter --endpoint /items</code></pre>
-  <p>Start <code>npm run dev</code> and open <code>/apps/local-desk</code> or <code>/standalone.html?app=local-desk</code>. Substitute your chosen ID if different.</p>
-  <h3>2. Customize the generated files</h3>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">File</th><th scope="col">Responsibility</th></tr></thead>
-    <tbody>
-      <tr><td><code>manifest.ts</code></td><td>Registers the ID, display name, color, order and lazy adapter loader. The shell supplies a fallback icon. Add <code>resources</code> only when the app needs notifications for specific shared data.</td></tr>
-      <tr><td><code>mount.js</code></td><td>Builds the workspace in the supplied root. Replace the sample action and reset dialog with your controls. Keep state inside the mount function and checkpoint it with <code>context.setState</code>. Mark pending operations busy.</td></tr>
-      <tr><td><code>health.js</code></td><td>Reports local readiness or reads the configured list. The REST variant comes from <code>src/templates/adapter/restHealth.js</code>. It uses <code>context.apiBaseUrl</code> and <code>context.signal</code>, reports the record count and provides refresh and retry controls.</td></tr>
-    </tbody>
-  </table></div>
-  <h3>3. Verify lifecycle and recovery</h3>
-  <ol class="steps">
-    <li>Run the sample action. Check recent activity and confirm that the count survives navigation, pop-out and return. Cancel Reset to preserve the count, then confirm it to clear the count.</li>
-    <li>For the REST version, serve <code>[{},{}]</code> from <code>mock-api/items.json</code> in mock mode or use an existing <a href="#i-live">live endpoint</a>. Expect two records. Check Retry after a failed read. Initial health loads even when hidden. Later notifications for declared resources defer refresh until the view is active.</li>
-    <li>The shell aborts the signal before calling <code>dispose()</code>. Attach listeners with the supplied signal, clear any additional timers and subscriptions in disposal and verify that reopening the app produces only one event per action. Run <code>npm test</code> and <code>npm run build</code>.</li>
-  </ol>
 
   <h2 id="i-adapter">Host a trusted DOM module</h2>
   <p>Use this option when the shell can bundle the application and you trust it with the entire document. The app shares the shell's page, styles and privileges. Scope CSS to the supplied root. For an independently deployed page, follow <a href="#i-embedded">embedded hosting</a>.</p>
@@ -1274,6 +1178,7 @@ npm run build</code></pre>
 <article class="doc" id="hosting" role="tabpanel" aria-labelledby="tab-hosting" hidden>
   <div class="eyebrow">SCOPE-UI / scope-shell / Hosting models</div>
   <h1>Choose how SCOPE runs your application</h1>
+  <p>Already chosen a host? Open <a href="#templates">Application Templates</a> to generate the files.</p>
   <p class="lead">SCOPE can host an application with no React components. Start with how the team delivers the UI. A deployed page can keep its own runtime. A trusted module can draw directly into the workspace.</p>
 
   <h2 id="h-choose">Choose a host</h2>
@@ -1372,6 +1277,171 @@ resources: ['nodes'],</code></pre>
     </tbody>
   </table></div>
   <p>Before release, run <code>npm test</code> and <code>npm run build</code>. Repeat the <a href="#i-verify">recovery checks</a> against the intended deployment, including a real sign-in for a separate origin. Follow the <a href="#i-deploy">release checklist</a>.</p>
+</article>
+
+<!-- ======================== APPLICATION TEMPLATES ======================== -->
+<article class="doc" id="templates" role="tabpanel" aria-labelledby="tab-templates" hidden>
+  <div class="eyebrow">SCOPE-UI / scope-shell / Generator guide</div>
+  <h1>Application templates</h1>
+  <p class="lead">From <code>scope-shell</code>, run <code>npm run create:app</code> to create a workspace or register an existing page. Pick a starting point below, then follow the prompts or use the direct command in the corresponding guide.</p>
+
+  <h2 id="templates-choose">Choose a starting point</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">You want to</th><th scope="col">Choose</th><th scope="col">Next answer</th></tr></thead>
+    <tbody>
+      <tr><td>Build a React view with local state</td><td><a href="#i-template">1. React</a></td><td>Accept <code>none</code> for the REST path.</td></tr>
+      <tr><td>Read a list from a service in React</td><td><a href="#i-template">1. React</a></td><td>Enter a list path such as <code>/items</code>.</td></tr>
+      <tr><td>Mount trusted JavaScript in the shell document</td><td><a href="#i-adapter-template">2. DOM adapter</a></td><td>Accept <code>none</code> for the REST path.</td></tr>
+      <tr><td>Read a list using native JavaScript</td><td><a href="#i-adapter-template">2. DOM adapter</a></td><td>Enter a list path such as <code>/items</code>.</td></tr>
+      <tr><td>Build an HTML page that also runs independently</td><td><a href="#i-embedded-template">3. Embedded page</a></td><td>Choose <code>new</code>. The bridge is included.</td></tr>
+      <tr><td>Display an existing page without modifying it</td><td><a href="#i-embedded-template">3. Embedded page</a></td><td>Choose <code>existing</code>, supply the URL and answer <code>no</code> for the bridge.</td></tr>
+      <tr><td>Connect an existing page that implements the SCOPE bridge</td><td><a href="#i-embedded-template">3. Embedded page</a></td><td>Choose <code>existing</code>, supply the URL and answer <code>yes</code> for the bridge.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Compare <a href="#h-choose">hosting models</a> if you need to decide who owns the document, runtime or deployment. To replace BLOS while preserving its ID, follow the <a href="#i-blos">BLOS replacement procedure</a>.</p>
+
+  <h2 id="templates-create">Run the generator</h2>
+  <ol class="steps">
+    <li>Open a terminal in <code>scope-shell</code>. On a fresh checkout, install the project dependencies with <code>npm ci</code>. Run <code>npm run create:app</code>.</li>
+    <li>Enter a display name. For example, <strong>Mission Board</strong> suggests <code>mission-board</code>. Accept or edit the ID. Use lowercase letters and digits with single hyphens between words. Keep this ID stable after release because it determines the folder, workspace preferences and URL.</li>
+    <li>Choose a hosting model by number or name. Use the table above for the following prompts. The React and DOM starters use the shell's API settings. An embedded page manages its own data requests.</li>
+    <li>Choose an identity color in six-digit hex format and an integer navigation order. Press Enter to accept <code>#49E2CD</code> and <code>40</code>. Lower numbers appear first. Health colors are independent of this setting.</li>
+    <li>Review the destination and settings. Enter <code>yes</code> to write the files. Press Enter at confirmation or type <code>/cancel</code> at any prompt to stop without writing files.</li>
+    <li>Start <code>npm run dev</code> and open <code>/apps/&lt;id&gt;</code> at the address Vite prints. Also check <code>/standalone.html?app=&lt;id&gt;</code>. The registry discovers the new manifest automatically.</li>
+  </ol>
+  <div class="callout"><strong>Using a script?</strong> Run <code>npm run create:app -- --help</code> for the command syntax. The examples below bypass confirmation and write immediately. Choose one command per app. Omit the quoted display name to derive it from the ID. Customize color and order in the generated manifest.</div>
+
+  <details>
+    <summary>How the template generator works</summary>
+    <p>The command in <code>scripts/create-app.mjs</code> checks the shell and example registries. The catalog in <code>src/templates/common/config.mjs</code> selects the template files and validates the app identity. The default settings use order <code>40</code> and color <code>#49E2CD</code>. Change those values in the generated manifest to customize one app.</p>
+    <p><code>src/templates/common/generate.mjs</code> fills the marked identity block in the template manifest and writes the manifest last. Generated apps have no runtime dependency on the generator. Keep the identity markers when editing a template. For a separately deployed web page, follow <a href="#i-embedded-template">embedded page generation</a>.</p>
+  </details>
+
+  <h2 id="templates-files">Find the generated files</h2>
+  <p>Edit your app under <code>src/apps/</code>. Each folder below shows the output of a different example. The generator creates only the selected app.</p>
+<pre><code>scope-shell/
+  src/apps/
+    mission-board/       <span class="c"># React</span>
+      manifest.ts
+      icon.tsx
+      health.ts
+      App.tsx
+    local-desk/          <span class="c"># DOM adapter</span>
+      manifest.ts
+      mount.js
+      health.js
+    field-desk/          <span class="c"># New embedded page</span>
+      manifest.ts
+    reports/             <span class="c"># Existing page at a URL</span>
+      manifest.ts
+  public/applications/
+    field-desk/
+      index.html
+      app.css
+      main.js
+      app.js</code></pre>
+  <p>REST variants keep the same filenames and replace the local health module with a service reader. Existing embedded pages keep their source files at their current deployment. Editing a starter under <code>src/templates/</code> affects future apps only.</p>
+
+  <h2 id="i-template">Start from the React application template</h2>
+  <p>Use this starter for a new React and TypeScript workspace. The default app runs without a backend. Its sample action updates a session count and logs an activity event. An optional REST read demonstrates how to report service health. For an existing web page or JavaScript module, compare the <a href="#h-choose">hosting models</a>.</p>
+  <h3>Generate a local view or a REST view</h3>
+  <p>Choose <strong>1. React</strong> in the <a href="#templates-create">interactive generator</a> or run one of these commands. The second example needs a <a href="#templates-rest">list endpoint</a>.</p>
+<pre><code>npm run create:app -- mission-board "Mission Board"
+npm run create:app -- record-board "Record Board" --endpoint /items</code></pre>
+  <p>For the first example, edit <code>src/apps/mission-board/</code> and open <code>/apps/mission-board</code>. Substitute <code>record-board</code> for the REST example.</p>
+  <h3>Customize the four generated files</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">File</th><th scope="col">What works immediately</th><th scope="col">What to change</th></tr></thead>
+    <tbody>
+      <tr><td><code>manifest.ts</code></td><td>Registers the app, icon, monitor and lazy view.</td><td>Choose the display order and identity color. Keep the ID stable so links and workspace preferences continue to work.</td></tr>
+      <tr><td><code>icon.tsx</code></td><td>Draws a 24 by 24 outline icon.</td><td>Replace the SVG shapes. Preserve the supplied class name and decorative icon semantics.</td></tr>
+      <tr><td><code>health.ts</code></td><td>Reports local readiness or the optional service read, record count and last successful update.</td><td>Define service health in <code>useAppHealth</code>. Both the monitor and view call this hook.</td></tr>
+      <tr><td><code>App.tsx</code></td><td>Shows status, logs sample actions and asks before resetting the transferable count.</td><td>Replace the sample action and count with your workflow. Validate restored state and mark the view busy during pending operations.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Verify the generated app</h3>
+  <ol class="steps">
+    <li>Start on another application and check that Mission Board reports health before its first visit. Expect local readiness or a record count. With REST enabled, try Refresh and check Retry after a failed request.</li>
+    <li>Run the sample action and check recent activity. Navigate away and return, then pop out and return the view. The count should survive both trips. Cancel Reset to keep the count, then confirm Reset to clear it.</li>
+    <li>Open <code>/standalone.html?app=mission-board</code> directly. Expect a separate workspace starting at zero. Check the <a href="#i-verify">failure and recovery scenarios</a>.</li>
+    <li>Run <code>npm test</code> and <code>npm run build</code>. Commit the generated folder with your customizations. Later changes to the template apply only to newly generated apps.</li>
+  </ol>
+
+  <h2 id="i-adapter-template">Generate a DOM adapter</h2>
+  <p>Use this starter for trusted JavaScript that can run in the shell document. The app renders native DOM elements without React components. The shell bundles the code and supplies a dedicated root, status reporting, confirmation dialogs and state transfer. For a separate page with its own document, use <a href="#i-embedded">embedded hosting</a>.</p>
+  <h3>1. Generate and launch</h3>
+  <ol class="steps">
+    <li>Run <code>npm run create:app</code> from <code>scope-shell</code>. Enter <strong>Local Desk</strong>, accept <code>local-desk</code> and choose <strong>2. DOM adapter</strong> or type <code>adapter</code>.</li>
+    <li>Accept <code>none</code> for local operation or enter a list path such as <code>/items</code>. Choose the color and order, review the summary and confirm with <code>yes</code>.</li>
+    <li>For automation, use one of the commands below instead of interactive setup. Each creates a different app. The second example requires a <a href="#templates-rest">service or mock fixture</a> that returns a JSON array.</li>
+  </ol>
+<pre><code>npm run create:app -- local-desk "Local Desk" --hosting adapter
+npm run create:app -- service-desk "Service Desk" --hosting adapter --endpoint /items</code></pre>
+  <p>Start <code>npm run dev</code> and open <code>/apps/local-desk</code> or <code>/standalone.html?app=local-desk</code>. Substitute your chosen ID if different.</p>
+  <h3>2. Customize the generated files</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">File</th><th scope="col">Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td><code>manifest.ts</code></td><td>Registers the ID, display name, color, order and lazy adapter loader. The shell supplies a fallback icon. Add <code>resources</code> only when the app needs notifications for specific shared data.</td></tr>
+      <tr><td><code>mount.js</code></td><td>Builds the workspace in the supplied root. Replace the sample action and reset dialog with your controls. Keep state inside the mount function and checkpoint it with <code>context.setState</code>. Mark pending operations busy.</td></tr>
+      <tr><td><code>health.js</code></td><td>Reports local readiness or reads the configured list. The REST variant comes from <code>src/templates/adapter/restHealth.js</code>. It uses <code>context.apiBaseUrl</code> and <code>context.signal</code>, reports the record count and provides refresh and retry controls.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>3. Verify lifecycle and recovery</h3>
+  <ol class="steps">
+    <li>Run the sample action. Check recent activity and confirm that the count survives navigation, pop-out and return. Cancel Reset to preserve the count, then confirm it to clear the count.</li>
+    <li>For the REST version, serve <code>[{},{}]</code> from <code>mock-api/items.json</code> in mock mode or use an existing <a href="#i-live">live endpoint</a>. Expect two records. Check Retry after a failed read. Initial health loads even when hidden. Later notifications for declared resources defer refresh until the view is active.</li>
+    <li>The shell aborts the signal before calling <code>dispose()</code>. Attach listeners with the supplied signal, clear any additional timers and subscriptions in disposal and verify that reopening the app produces only one event per action. Run <code>npm test</code> and <code>npm run build</code>.</li>
+  </ol>
+
+  <h2 id="i-embedded-template">Generate an embedded application</h2>
+  <p>Run <code>npm run create:app</code> from <code>scope-shell</code>. Choose an unused ID and select <strong>3. Embedded page</strong>. Choose <strong>new</strong> to build a page or <strong>existing</strong> to register one. Review the page path, bridge setting, color and order before confirming. The commands below provide the same choices for scripts.</p>
+  <h3>New page with the SCOPE bridge</h3>
+<pre><code>npm run create:app -- field-desk "Field Desk" --hosting embedded</code></pre>
+  <ol class="steps">
+    <li>Keep both generated folders. <code>src/apps/field-desk/manifest.ts</code> registers the page and enables the bridge. <code>public/applications/field-desk/</code> contains the page. Vite copies these static assets into the deployment without bundling them.</li>
+    <li>Edit <code>index.html</code> and <code>app.css</code> for the layout. Keep the HTML <code>data-app-id</code> consistent with the manifest ID. <code>main.js</code> starts a local session when opened directly and loads <code>../../scope-bridge.js</code> when framed by the shell.</li>
+    <li>Replace the sample action in <code>app.js</code>. Restore the incoming state, publish an initial checkpoint and update it after each change. Mark pending operations busy. Keep the direct browser fallback for confirmations if the page needs to run independently.</li>
+  </ol>
+  <h3>Existing application at a trusted URL</h3>
+<pre><code>npm run create:app -- reports "Reports" --hosting embedded --url "https://reports.example.org/"
+npm run create:app -- charts "Charts" --hosting embedded --url "tools/charts/index.html" --bridge</code></pre>
+  <p>Substitute your actual URL or deployment path. These commands create only a manifest. They do not download or modify the existing page. The first example has no bridge and reports unverified health. The second expects a working bridge with the exact app ID <code>charts</code>. Choose <code>--bridge</code> only after the page implements <a href="#i-embedded">the connection protocol</a>.</p>
+  <div class="callout warn"><strong>Deployment check</strong><br>Verify the destination permits framing, the shell permits its origin and sign-in works inside the frame. Use the exact trusted shell origin for a cross-origin bridge. Keep secrets out of URLs and public files. Embedded apps own their service requests and authentication. For a BLOS replacement, <a href="#i-blos">update the existing registration</a> to preserve its ID.</div>
+  <h3>Verify the generated page</h3>
+  <ol class="steps">
+    <li>Run <code>npm run dev</code>. Visit <code>/applications/field-desk/index.html</code> directly. Expect a standalone session with local actions and a browser confirmation on Reset.</li>
+    <li>Open <code>/apps/field-desk</code> and check for Connected to SCOPE. Run the sample action, check recent activity, pop out the workspace and return. Verify the count follows the transfer. Cancel Reset to preserve it and confirm Reset to clear it.</li>
+    <li>Visit <code>/standalone.html?app=field-desk</code> for the single-app shell. This still frames the page and uses the bridge. Run <code>npm test</code> and <code>npm run build</code>. Verify the page files under <code>dist/applications/field-desk/</code> and the bridge at <code>dist/scope-bridge.js</code>.</li>
+  </ol>
+
+  <h2 id="templates-rest">Connect a mock or live REST service</h2>
+  <p>Use the same endpoint path for the React and DOM starters. Select the backend when you launch the shell. Use <code>npm run dev</code> for mock mode and <code>npm run dev:live</code> with your configured live service.</p>
+  <ol class="steps">
+    <li>With <code>none</code>, the generated app makes no service requests. Other enabled apps still use their own services. The local action and reset do not modify backend data.</li>
+    <li>For a REST list, enter a path relative to the API base with a leading slash. For example, <code>/items</code> becomes <code>GET /api/items</code> with the default base. Use letters, digits, underscores and hyphens in each segment. Omit hosts, credentials and query strings.</li>
+    <li>Supply a JSON array through your mock or live service. The generator creates no endpoint or fixture. For a local example using the default mock API, create <code>mock-api/items.json</code> containing <code>[{"id":"one"},{"id":"two"}]</code>. Expect a count of two. Use <a href="#i-live">Live API setup</a> to switch to your real backend.</li>
+    <li>In the generated app, adapt <code>readRecordCount</code> in <code>health.ts</code> for React or the response handling in <code>health.js</code> for the DOM adapter. To display individual records, follow <a href="#i-data">Connect the service</a> and validate the fields your view uses.</li>
+    <li>Keep credentials and server records out of view checkpoints. If you add writes, follow the <a href="#i-writes">write procedure</a> and mark transfers busy during a save using <code>useAppView</code> in React or <code>context.setState(state, true)</code> in the DOM adapter.</li>
+  </ol>
+
+  <h2 id="templates-verify">Verify and release</h2>
+  <ol class="steps">
+    <li>Run <code>npm run test:templates</code> for the seven starter variants. These tests use temporary projects. Add tests for the behavior you implement in your own app.</li>
+    <li>Run <code>npm test</code> and <code>npm run build</code> from <code>scope-shell</code>. Check the generated app in the shell and single-app workspace. Follow the <a href="#t-browser">browser checks</a> for keyboard focus, real windows and recovery.</li>
+    <li>Review the changes in <code>src/apps/&lt;id&gt;/</code>. For a newly generated embedded page, also commit <code>public/applications/&lt;id&gt;/</code>. Verify the intended service and authentication in the target environment before <a href="#i-deploy">release</a>.</li>
+  </ol>
+  <h3>Common problems</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Symptom</th><th scope="col">What to check</th></tr></thead>
+    <tbody>
+      <tr><td>ID or folder already exists</td><td>Check the registry, example IDs and destination folders. Choose a new ID or edit the existing application in place. The generator will not overwrite an existing folder.</td></tr>
+      <tr><td>App missing from navigation</td><td>Check the manifest filename and its default export, then check <code>public/scope-apps.json</code> for a disabled entry. Restart the development server if it was already running.</td></tr>
+      <tr><td>Record list unavailable</td><td>Check the resolved URL, response status and JSON shape. The sample expects an array. An empty array is valid. Fix the service or fixture and select Retry.</td></tr>
+      <tr><td>Embedded page times out</td><td>Open its URL directly. Check framing policy, sign-in, bridge module path, app ID and trusted parent origin. For an existing page without the protocol, set <code>bridge: false</code>.</td></tr>
+      <tr><td>Pop-out unavailable</td><td>Check the initial checkpoint and clear the busy flag after pending work completes. An existing page without the bridge cannot transfer managed state. Check browser pop-up permissions.</td></tr>
+    </tbody>
+  </table></div>
 </article>
 
   </main>

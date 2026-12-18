@@ -2,7 +2,7 @@
 
 React + TypeScript + Vite front end for SCOPE. The shell is the container: header, application navigation on the left, the active application in the middle, and a status pane on the right. It ships with BLOS, Display, and Sensor Alignment.
 
-The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (Architecture, Developer Notes, Testing & Diagnostics, [App Integration](../_Architecture/SCOPE-Reference-Architecture.html#integration) and [Hosting Models](../_Architecture/SCOPE-Reference-Architecture.html#hosting)). This README is the short version. When the two disagree, fix both.
+The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (Architecture, Developer Notes, Testing & Diagnostics, [App Integration](../_Architecture/SCOPE-Reference-Architecture.html#integration), [Hosting Models](../_Architecture/SCOPE-Reference-Architecture.html#hosting) and [Application Templates](../_Architecture/SCOPE-Reference-Architecture.html#templates)). This README is the short version. When the two disagree, fix both.
 
 ## Prerequisites
 
@@ -232,6 +232,8 @@ scope-shell/
 ```
 
 ## Adding an application
+
+The [Application Templates tab](../_Architecture/SCOPE-Reference-Architecture.html#templates) compares all seven variants and walks through generation, configuration and verification.
 
 For a separate HTML application, use the [embedded page generator](#generate-an-embedded-page). The isolated bridge test is at `/scripts/test-embedded.html`.
 
