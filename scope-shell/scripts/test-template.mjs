@@ -20,9 +20,13 @@ test('shared configuration derives a name and preserves the React defaults', () 
   });
 });
 
-test('invalid settings and unavailable hosts cannot fall back to a React template', () => {
+test('invalid settings and unknown hosts cannot fall back to a React template', () => {
   const resolve = options => resolveConfig({ id: 'mission-board', ...options });
-  assert.throws(() => resolve({ hosting: 'embedded' }), /not available yet/);
+  assert.throws(() => resolve({ url: '/index.html' }), /require embedded/);
+  assert.throws(() => resolve({ hosting: 'embedded', endpoint: '/items' }), /API path/);
+  for (const url of ['', 'javascript:alert(1)', 'data:text/html,test', 'https://user:pass@host/', '//host/page']) {
+    assert.throws(() => resolve({ hosting: 'embedded', url }), /without credentials/);
+  }
   assert.throws(() => resolve({ hosting: '../react' }), /Unknown hosting/);
   assert.throws(() => resolve({ id: 'con' }), /portable folder/);
   assert.throws(() => resolve({ name: '  ' }), /nonempty/);
@@ -251,4 +255,88 @@ test('direct adapter command configures GET, retry, deferred refresh and cancell
   finish(Response.json([]));
   await tick();
   assert.equal(statuses.at(-1).summary, '2 records');
+});
+
+test('existing embedded pages only register a URL and require explicit bridge opt-in', async t => {
+  const { root, apps, generate, interactive } = await project(t);
+  await generate('legacy', '--hosting', 'embedded', '--url', 'tools/reports/index.html');
+  const url = 'https://reports.example.org/tool?layout=compact';
+  const { stdout } = await interactive('Reports', 'reports', '3', 'existing', 'file:///test', url, 'yes', '', '', 'yes');
+  assert.match(stdout, /without credentials/);
+  assert.doesNotMatch(stdout, /REST list path/);
+  assert.deepEqual(await readdir(join(apps, 'reports')), ['manifest.ts']);
+  assert.ok(!(await readdir(root)).includes('public'));
+  const vite = await openProject(root);
+  t.after(() => vite.close());
+  const { findBundledApp } = await vite.ssrLoadModule('/src/apps/registry.ts');
+  assert.equal(findBundledApp('legacy').bridge, false);
+  assert.equal(findBundledApp('legacy').url, 'tools/reports/index.html');
+  assert.equal(findBundledApp('reports').hosting, 'embedded');
+  assert.equal(findBundledApp('reports').url, url);
+  assert.equal(findBundledApp('reports').bridge, true);
+  assert.equal(findBundledApp('embedded-template'), undefined);
+});
+
+test('new page protects existing assets and runs directly or over the SCOPE bridge', { timeout: 15000 }, async t => {
+  const { root, apps, generate, interactive } = await project(t);
+  const pages = join(root, 'public/applications');
+  await mkdir(join(pages, 'reserved'), { recursive: true });
+  await assert.rejects(generate('reserved', '--hosting', 'embedded'), /Refusing to overwrite/);
+  assert.ok(!(await readdir(apps)).includes('reserved'));
+  assert.deepEqual(await readdir(join(pages, 'reserved')), []);
+  await cp('public/scope-bridge.js', join(root, 'public/scope-bridge.js'));
+  await interactive('A & B </title><script>', 'desk', 'embedded', 'new', '', '', 'yes');
+  const directory = join(pages, 'desk');
+  assert.deepEqual((await readdir(directory)).sort(), ['app.css', 'app.js', 'index.html', 'main.js']);
+  const html = await readFile(join(directory, 'index.html'), 'utf8');
+  assert.ok(html.includes('A &amp; B &lt;/title&gt;&lt;script&gt;'));
+  assert.ok(html.includes('data-app-id="desk"'));
+  const manifest = await readFile(join(apps, 'desk/manifest.ts'), 'utf8');
+  assert.ok(manifest.includes('url: "applications/desk/index.html"'));
+  assert.ok(manifest.includes('bridge: true'));
+
+  const elements = Object.fromEntries(['run', 'reset', 'count', 'message', 'connection'].map(id => [id, {}]));
+  const origin = 'https://shell.invalid';
+  const parent = { postMessage: t.mock.fn() };
+  globalThis.document = {
+    readyState: 'complete', documentElement: { dataset: { appId: 'desk' } }, body: {},
+    getElementById: id => elements[id],
+  };
+  globalThis.window = Object.assign(new EventTarget(), { location: { origin }, confirm: () => true });
+  t.after(() => {
+    window.dispatchEvent(new Event('pagehide'));
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  const entry = pathToFileURL(join(directory, 'main.js')).href;
+  window.parent = window;
+  await import(entry + '?direct');
+  elements.run.onclick();
+  assert.equal(elements.count.textContent, '1');
+  await elements.reset.onclick();
+  assert.equal(elements.count.textContent, '0');
+
+  window.parent = parent;
+  await import(entry + '?embedded');
+  const identity = { protocol: 'scope-embed-v1', appId: 'desk' };
+  assert.deepEqual(parent.postMessage.mock.calls[0].arguments, [{ ...identity, type: 'APP_CONNECT' }, origin]);
+  const { port1, port2 } = new MessageChannel();
+  t.after(() => port1.close());
+  const receive = () => new Promise(resolve => port1.once('message', resolve));
+  window.dispatchEvent(Object.assign(new Event('message'), {
+    origin, source: parent, ports: [port2],
+    data: { ...identity, type: 'APP_INIT', active: true, state: { count: 5 } },
+  }));
+  assert.equal((await receive()).type, 'APP_READY');
+  assert.equal((await receive()).status.level, 'ready');
+  assert.equal((await receive()).state.count, 5);
+  elements.run.onclick();
+  assert.equal((await receive()).state.count, 6);
+  assert.equal((await receive()).type, 'APP_EVENT');
+  const reset = elements.reset.onclick();
+  assert.equal((await receive()).busy, true);
+  const { requestId } = await receive();
+  port1.postMessage({ ...identity, type: 'APP_CONFIRM_RESULT', requestId, confirmed: false });
+  await reset;
+  assert.deepEqual(await receive(), { ...identity, type: 'APP_STATE', state: { count: 6 }, busy: false });
 });

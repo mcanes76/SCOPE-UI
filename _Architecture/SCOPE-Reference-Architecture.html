@@ -214,7 +214,7 @@
 
   <h3>Contract</h3>
   <p>The contract is deliberately small. The app tells the shell how to list and load it; the shell gives the app three functions. This is the only thing applications import from the shell (<code>src/shell/contracts.ts</code>).</p>
-<pre><code><span class="k">type</span> ScopeAppManifest = ReactAppManifest | EmbeddedAppManifest;
+<pre><code><span class="k">type</span> ScopeAppManifest = ReactAppManifest | AdapterAppManifest | EmbeddedAppManifest;
 
 <span class="k">interface</span> ReactAppManifest {
   hosting?: 'react';
@@ -806,7 +806,7 @@ npm run build</code></pre>
     <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
     <tbody>
       <tr><td>Run trusted JavaScript in the shell document</td><td><a href="#i-adapter-template">DOM adapter template</a></td><td>Generate a native JavaScript workspace or <a href="#i-adapter">register an existing module</a>.</td></tr>
-      <tr><td>Host an independent web page</td><td><a href="#i-embedded">Embedded host and bridge</a></td><td>Use the embedded manifest and optional JavaScript bridge.</td></tr>
+      <tr><td>Host an independent web page</td><td><a href="#i-embedded-template">Embedded page generator</a></td><td>Register an existing URL or generate an independent HTML and JavaScript application.</td></tr>
       <tr><td>Replace the current BLOS application</td><td><a href="#i-blos">BLOS replacement procedure</a></td><td>Keep one <code>blos</code> registration. Connect the incoming UI and service to the shell and Display.</td></tr>
       <tr><td>Keep the current UI and consume real responses</td><td><a href="#i-live">Live API setup</a></td><td>Configure the backend and map any response differences. The existing manifest can stay in place.</td></tr>
       <tr><td>Generate a React application</td><td><a href="#i-template">Application template</a></td><td>Start with a local action, health monitoring, pop-out support and an optional REST read.</td></tr>
@@ -892,6 +892,27 @@ npm run build</code></pre>
     </tbody>
   </table></div>
   <p>For a separately hosted BLOS page, keep the existing ID and replace the React loader with the <a href="#i-embedded">embedded manifest fields</a>. Review the original monitor before retaining it.</p>
+
+  <h2 id="i-embedded-template">Generate an embedded application</h2>
+  <p>Run <code>npm run create:app</code> from <code>scope-shell</code>. Choose an unused ID and select <strong>3. Embedded page</strong>. Choose <strong>new</strong> to build a page or <strong>existing</strong> to register one. Review the page path, bridge setting, color and order before confirming. The commands below provide the same choices for scripts.</p>
+  <h3>New page with the SCOPE bridge</h3>
+<pre><code>npm run create:app -- field-desk "Field Desk" --hosting embedded</code></pre>
+  <ol class="steps">
+    <li>Keep both generated folders. <code>src/apps/field-desk/manifest.ts</code> registers the page and enables the bridge. <code>public/applications/field-desk/</code> contains the page. Vite copies these static assets into the deployment without bundling them.</li>
+    <li>Edit <code>index.html</code> and <code>app.css</code> for the layout. Keep the HTML <code>data-app-id</code> consistent with the manifest ID. <code>main.js</code> starts a local session when opened directly and loads <code>../../scope-bridge.js</code> when framed by the shell.</li>
+    <li>Replace the sample action in <code>app.js</code>. Restore the incoming state, publish an initial checkpoint and update it after each change. Mark pending operations busy. Keep the direct browser fallback for confirmations if the page needs to run independently.</li>
+  </ol>
+  <h3>Existing application at a trusted URL</h3>
+<pre><code>npm run create:app -- reports "Reports" --hosting embedded --url "https://reports.example.org/"
+npm run create:app -- charts "Charts" --hosting embedded --url "tools/charts/index.html" --bridge</code></pre>
+  <p>Substitute your actual URL or deployment path. These commands create only a manifest. They do not download or modify the existing page. The first example has no bridge and reports unverified health. The second expects a working bridge with the exact app ID <code>charts</code>. Choose <code>--bridge</code> only after the page implements <a href="#i-embedded">the connection protocol</a>.</p>
+  <div class="callout warn"><strong>Deployment check</strong><br>Verify the destination permits framing, the shell permits its origin and sign-in works inside the frame. Use the exact trusted shell origin for a cross-origin bridge. Keep secrets out of URLs and public files. Embedded apps own their service requests and authentication. For a BLOS replacement, <a href="#i-blos">update the existing registration</a> to preserve its ID.</div>
+  <h3>Verify the generated page</h3>
+  <ol class="steps">
+    <li>Run <code>npm run dev</code>. Visit <code>/applications/field-desk/index.html</code> directly. Expect a standalone session with local actions and a browser confirmation on Reset.</li>
+    <li>Open <code>/apps/field-desk</code> and check for Connected to SCOPE. Run the sample action, check recent activity, pop out the workspace and return. Verify the count follows the transfer. Cancel Reset to preserve it and confirm Reset to clear it.</li>
+    <li>Visit <code>/standalone.html?app=field-desk</code> for the single-app shell. This still frames the page and uses the bridge. Run <code>npm test</code> and <code>npm run build</code>. Verify the page files under <code>dist/applications/field-desk/</code> and the bridge at <code>dist/scope-bridge.js</code>.</li>
+  </ol>
 
   <h2 id="i-embedded">Host an independent web page</h2>
   <p>Create a single manifest such as <code>src/apps/reports/manifest.ts</code>. The embedded app can use plain JavaScript. The navigation falls back to a link icon. Use a trusted HTTP(S) entry point. Relative paths resolve against the shell deployment base.</p>
@@ -1289,7 +1310,7 @@ resources: ['nodes'],</code></pre>
     <li>If the page cannot use the bridge, set <code>bridge: false</code>. Expect unverified health and no managed pop-out, shell confirmations or resource notifications.</li>
   </ol>
   <div class="callout warn"><strong>Trust boundary</strong><br>The frame permits scripts, forms and its real origin. Treat a same-origin page as fully trusted. For separate deployments, review both origins and framing policy. The private message channel carries shell commands and state. The service still authenticates and authorizes requests.</div>
-  <p>See the <a href="#i-embedded">complete connection example</a> and <code>src/examples/session-notes/main.js</code>.</p>
+  <p>Start with the <a href="#i-embedded-template">embedded page generator</a>. See the <a href="#i-embedded">complete connection example</a> and <code>src/examples/session-notes/main.js</code>.</p>
 
   <h2 id="h-dom">Direct DOM adapter</h2>
   <p>Choose this model only for trusted code that can share the shell document. Set <code>hosting: 'adapter'</code> and <code>loadAdapter: () =&gt; import('./mount.js')</code>. The loader is asynchronous. The module's default function must return its cleanup object synchronously.</p>

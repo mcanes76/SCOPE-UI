@@ -232,7 +232,7 @@ scope-shell/
 
 ## Adding an application
 
-For a non-React web page, follow [Embedded hosting](../_Architecture/SCOPE-Reference-Architecture.html#i-embedded). The manifest uses `hosting: 'embedded'` and `url`. Connect with `public/scope-bridge.js` or explicitly choose `bridge: false` for a page without shell integration. The isolated development test is at `/scripts/test-embedded.html`.
+For a separate HTML application, use the [embedded page generator](#generate-an-embedded-page). The isolated bridge test is at `/scripts/test-embedded.html`.
 
 For a trusted DOM module, see [Direct DOM hosting](../_Architecture/SCOPE-Reference-Architecture.html#i-adapter). Run `npm run dev:examples` to add Node Directory at `/apps/node-directory` and Session Notes at `/apps/session-notes`. Both work with `/standalone.html?app=<id>`. The example manifests live in `src/examples` and are excluded from the production catalog.
 
@@ -255,6 +255,19 @@ Both starters work without a service by default. Run the sample action to log an
 To read data, enter a path such as `/items` at the REST prompt or pass `--endpoint /items` with either host. The generated health module requests a JSON array under the configured API base and reports its count. Supply the endpoint through your mock or live service. The generator creates no fixture and sends no writes. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
 
 The generator uses [shared configuration](src/templates/common/config.mjs) and [file generation](src/templates/common/generate.mjs). See [Generate a DOM adapter](../_Architecture/SCOPE-Reference-Architecture.html#i-adapter-template) for lifecycle and cleanup details.
+
+### Generate an embedded page
+
+Run `npm run create:app`, select **3. Embedded page** and choose **new** or **existing**. For scripts, use one of these examples.
+
+```bash
+npm run create:app -- field-desk "Field Desk" --hosting embedded
+npm run create:app -- reports "Reports" --hosting embedded --url "https://reports.example.org/"
+```
+
+**New** generates a manifest under `src/apps/field-desk/` and an independent HTML, CSS and JavaScript app under `public/applications/field-desk/`. Commit both folders. With `npm run dev`, compare `/applications/field-desk/index.html` directly with `/apps/field-desk` inside SCOPE. The framed app uses the existing bridge for health, events, confirmations and pop-out state.
+
+**Existing** creates only a manifest pointing at the supplied HTTP(S) URL or deployment path. Replace the example URL with a trusted page that permits framing. Add `--bridge` only when the page implements the SCOPE protocol for that app ID. The page manages its own API and authentication. See [Embedded templates](../_Architecture/SCOPE-Reference-Architecture.html#i-embedded-template) for setup and verification.
 
 ### Build a React application manually
 

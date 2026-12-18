@@ -6,7 +6,11 @@ import { generateApp } from '../src/templates/common/generate.mjs';
 import { promptApp } from './prompt-app.mjs';
 
 const root = join(import.meta.dirname, '..');
-const usage = 'Interactive: npm run create:app\nDirect: npm run create:app -- <id> ["Display name"] [--hosting react|adapter] [--endpoint /items]';
+const usage = [
+  'Interactive: npm run create:app',
+  'Direct: npm run create:app -- <id> ["Display name"] [--hosting react|adapter] [--endpoint /items]',
+  'Embedded: npm run create:app -- <id> ["Display name"] --hosting embedded [--url <URL> [--bridge]]',
+].join('\n');
 
 async function loadCatalog() {
   // Include the example catalog so development-only IDs stay reserved.
@@ -27,7 +31,10 @@ async function createApp(args) {
   if (args.length === 1 && ['-h', '--help'].includes(args[0])) return console.log(usage);
   const { positionals, values } = parseArgs({
     args, allowPositionals: true,
-    options: { hosting: { type: 'string' }, endpoint: { type: 'string' } },
+    options: {
+      hosting: { type: 'string' }, endpoint: { type: 'string' },
+      url: { type: 'string' }, bridge: { type: 'boolean' },
+    },
   });
   const [id, name] = positionals;
   if (positionals.length > 2 || (args.length && !id)) throw new Error(usage);
@@ -39,8 +46,9 @@ async function createApp(args) {
   });
   if (!options) return console.log('\nCancelled. No files created.');
 
-  await generateApp(options, findBundledApp);
+  const page = await generateApp(options, findBundledApp);
   console.log('Created src/apps/' + options.id + '. Run npm run dev and open /apps/' + options.id);
+  if (page?.create) console.log('Independent page: /' + page.url);
   console.log('Standalone: /standalone.html?app=' + options.id);
 }
 

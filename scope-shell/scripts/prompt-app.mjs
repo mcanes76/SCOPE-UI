@@ -1,6 +1,12 @@
 import { createInterface } from 'node:readline';
 import { availableTemplates, resolveConfig } from '../src/templates/common/config.mjs';
 
+function yesNo(value) {
+  if (/^y(es)?$/i.test(value)) return true;
+  if (/^no?$/i.test(value)) return false;
+  throw new Error('Enter yes or no.');
+}
+
 export async function promptApp(checkId, input = process.stdin, output = process.stdout) {
   const terminal = createInterface({ input, output, crlfDelay: Infinity });
   // Consume one line at a time, including when multiple answers arrive together.
@@ -55,7 +61,19 @@ export async function promptApp(checkId, input = process.stdin, output = process
       options.endpoint = await ask('REST list path (e.g. /items) or none', 'none', value =>
         value.toLowerCase() === 'none' ? undefined : resolveConfig({ ...options, endpoint: value }).endpoint);
     }
-    const defaults = resolveConfig(options).identity;
+    if (hosting === 'embedded') {
+      const existing = await ask('Page (new/existing)', 'new', value => {
+        if (value.toLowerCase() === 'new') return false;
+        if (value.toLowerCase() === 'existing') return true;
+        throw new Error('Enter new or existing.');
+      });
+      if (existing) {
+        options.url = await ask('Trusted page URL or deployment path', undefined, url =>
+          resolveConfig({ ...options, url }).page.url);
+        options.bridge = await ask('Does the page implement the SCOPE bridge? (yes/no)', 'no', yesNo);
+      }
+    }
+    const { identity: defaults, page } = resolveConfig(options);
     options.identityColor = await ask('Application color', defaults.identityColor, identityColor =>
       resolveConfig({ ...options, identityColor }).identity.identityColor);
     options.order = await ask('Navigation order', String(defaults.order), value => {
@@ -64,13 +82,10 @@ export async function promptApp(checkId, input = process.stdin, output = process
     });
 
     output.write('\n' + name + ' (' + label + ')\n  Folder: src/apps/' + id +
+      (page ? '\n  Page: ' + page.url + '\n  Bridge: ' + (page.bridge ? 'enabled' : 'disabled') : '') +
       (supportsRest ? '\n  Data: ' + (options.endpoint ? 'GET ' + options.endpoint : 'Local only') : '') +
       '\n  Color: ' + options.identityColor + '\n  Order: ' + options.order + '\n\n');
-    const confirmed = await ask('Create application? (yes/no)', 'no', value => {
-      if (/^y(es)?$/i.test(value)) return true;
-      if (/^no?$/i.test(value)) return false;
-      throw new Error('Enter yes or no.');
-    });
+    const confirmed = await ask('Create application? (yes/no)', 'no', yesNo);
     return confirmed ? options : null;
   } catch (error) {
     if (error === cancel) return null;
