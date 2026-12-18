@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
@@ -28,14 +28,59 @@ test('invalid settings and unavailable hosts cannot fall back to a React templat
   assert.throws(() => resolve({ identityColor: 'blue' }), /hex color/);
 });
 
-test('create:app generates a discoverable React app without overwriting an existing folder or ID', async t => {
+async function project(t) {
   // Keep the fixture beside src so it can use the installed packages without entering the catalog.
   const root = await mkdtemp(join(import.meta.dirname, '..', '.template-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await cp('src', join(root, 'src'), { recursive: true });
   await cp('scripts/create-app.mjs', join(root, 'scripts/create-app.mjs'));
+  await cp('scripts/prompt-app.mjs', join(root, 'scripts/prompt-app.mjs'));
   const generate = (...args) => promisify(execFile)(process.execPath, ['scripts/create-app.mjs', ...args], { cwd: root });
-  const apps = join(root, 'src/apps');
+  function interactive(...answers) {
+    const result = generate();
+    result.child.stdin.end(answers.join('\n') + '\n');
+    return result;
+  }
+  return { root, apps: join(root, 'src/apps'), generate, interactive };
+}
+
+test('interactive generator derives defaults and waits for explicit approval', async t => {
+  const { apps, interactive } = await project(t);
+  const initial = await readdir(apps);
+  for (const answers of [['/cancel'], ['Mission Board'], ['Mission Board', '', '', '', '', '']]) {
+    const { stdout } = await interactive(...answers);
+    assert.match(stdout, /Cancelled. No files created/);
+    assert.deepEqual(await readdir(apps), initial);
+  }
+  const { stdout } = await interactive('Mission Board', '', '', '', '', 'yes');
+  assert.match(stdout, /Mission Board \(React\)/);
+  assert.match(stdout, /standalone.html\?app=mission-board/);
+  const manifest = await readFile(join(apps, 'mission-board/manifest.ts'), 'utf8');
+  assert.match(manifest, /id: "mission-board"/);
+  assert.match(manifest, /identityColor: "#49E2CD"/);
+  assert.match(manifest, /order: 40,/);
+});
+
+test('interactive generator retries invalid answers and applies custom settings', async t => {
+  const { apps, interactive } = await project(t);
+  await mkdir(join(apps, 'reserved'));
+  const { stdout } = await interactive(
+    '', 'Team "A"', '../bad', 'session-notes', 'reserved', 'team-workspace',
+    'unknown', 'react', 'red', '#aabbcc', '1.5', '0', 'maybe', 'Y',
+  );
+  for (const message of ['display name', 'portable folder', 'already registered', 'Folder already exists',
+    'listed hosting model', 'hex color', 'whole number', 'yes or no']) {
+    assert.ok(stdout.includes(message), message);
+  }
+  const manifest = await readFile(join(apps, 'team-workspace/manifest.ts'), 'utf8');
+  assert.ok(manifest.includes(JSON.stringify('Team "A"')));
+  assert.match(manifest, /order: 0,/);
+  assert.match(manifest, /identityColor: "#aabbcc"/);
+  assert.deepEqual(await readdir(join(apps, 'reserved')), []);
+});
+
+test('create:app generates a discoverable React app without overwriting an existing folder or ID', async t => {
+  const { root, apps, generate } = await project(t);
   await mkdir(join(apps, 'reserved'));
   await assert.rejects(generate('../escape'), /portable folder name/);
   await assert.rejects(generate('reserved'), /Refusing to overwrite/);

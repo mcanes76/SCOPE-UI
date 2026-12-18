@@ -238,14 +238,15 @@ For a trusted DOM module, see [Direct DOM hosting](../_Architecture/SCOPE-Refere
 
 ### Generate a React application
 
-From `scope-shell`, run the following with an unused app ID and optional display name.
+From `scope-shell`, run **`npm run create:app`** for interactive setup. Enter a display name such as Mission Board, accept or change the suggested ID, then choose the hosting model, color and navigation order. Press Enter to accept a displayed default. Review the folder and settings, then enter `yes` to create the app. Type `/cancel` at any prompt to stop without writing files.
+
+For scripts, pass an unused app ID and an optional display name to generate the app immediately with the default settings. Choose one method per app.
 
 ```bash
 npm run create:app -- mission-board "Mission Board"
-npm run dev
 ```
 
-Open `/apps/mission-board` or `/standalone.html?app=mission-board`. The command copies [the React template](src/templates/react) into `src/apps/mission-board`. The generated manifest registers the app automatically. The template stays outside the catalog.
+After generating the app, start the server with `npm run dev` if needed. Open `/apps/mission-board` or `/standalone.html?app=mission-board`. The command copies [the React template](src/templates/react) into `src/apps/mission-board`. The generated manifest registers the app automatically. The template stays outside the catalog.
 
 The starter reads the shared node inventory. Customize the icon and manifest, then update `health.ts` and `App.tsx` together when you change the data source. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
 

@@ -817,15 +817,22 @@ npm run build</code></pre>
   <h2 id="i-template">Start from the React application template</h2>
   <p>Use this starter for a new React and TypeScript workspace. It displays a searchable, read-only list using the same node service as BLOS and Display. You can try the shell integration before you have a new service. For an existing web page or JavaScript module, compare the <a href="#h-choose">hosting models</a>.</p>
   <h3>1. Generate and run your app</h3>
-  <p>From <code>scope-shell</code> with the project dependencies installed, choose an unused ID and run the following commands.</p>
-<pre><code>npm run create:app -- mission-board "Mission Board"
-npm run dev</code></pre>
+  <p>From <code>scope-shell</code> with project dependencies installed, run <code>npm run create:app</code> to start the interactive generator. Press Enter to accept any displayed default.</p>
+  <ol class="steps">
+    <li>Enter a display name such as <strong>Mission Board</strong>. Accept the suggested ID <code>mission-board</code> or enter a different unused ID. This ID determines the folder and URL.</li>
+    <li>Choose a hosting model by number or name. The menu lists only implemented templates. React is currently the only choice.</li>
+    <li>Choose a six-digit hex color such as <code>#49E2CD</code> and an integer navigation order such as <code>40</code>. Lower values appear first.</li>
+    <li>Review the destination and settings. Enter <code>yes</code> to generate the files. Entering <code>no</code> or pressing Enter at confirmation cancels. You can also type <code>/cancel</code> at any prompt.</li>
+  </ol>
+  <p>For automation, use the direct command below instead of the prompts. It writes immediately using the default color and order. Run only one generation command per app.</p>
+<pre><code>npm run create:app -- mission-board "Mission Board"</code></pre>
+  <p>After either method, start the development server with <code>npm run dev</code>.</p>
   <p>Open <code>/apps/mission-board</code> at the address Vite prints. The generator copies the starter from <code>src/templates/react</code> to <code>src/apps/mission-board</code> and fills in its ID and name. Omit the quoted name to derive it from the ID. Use lowercase letters and digits separated by single hyphens. Existing folders, registered IDs, example IDs and reserved device names are rejected.</p>
   <div class="callout"><strong>Registration is automatic.</strong> The shell discovers the generated manifest on startup. You do not need to edit the registry, router or deployment settings. The template folder itself stays out of the catalog. Generated apps become part of subsequent builds. Review the generated files before committing them.</div>
 
   <details>
     <summary>How the template generator works</summary>
-    <p>The command in <code>scripts/create-app.mjs</code> checks the shell and example registries. The catalog in <code>src/templates/common/config.mjs</code> selects the template files and validates the app identity. The current command generates React apps with order <code>40</code> and color <code>#49E2CD</code>. Change those values in the generated manifest to customize one app.</p>
+    <p>The command in <code>scripts/create-app.mjs</code> checks the shell and example registries. The catalog in <code>src/templates/common/config.mjs</code> selects the template files and validates the app identity. The default React settings use order <code>40</code> and color <code>#49E2CD</code>. Change those values in the generated manifest to customize one app.</p>
     <p><code>src/templates/common/generate.mjs</code> fills the marked identity block in the template manifest and writes the manifest last. Generated apps have no runtime dependency on the generator. Keep the identity markers when editing a template. For DOM adapters and embedded pages, use the <a href="#h-verify">reference examples</a> until their generators are available.</p>
   </details>
   <h3>2. Customize the four generated files</h3>

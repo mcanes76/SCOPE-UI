@@ -5,6 +5,12 @@ const templates = new Map([
   ['embedded', { label: 'Embedded page' }],
 ]);
 
+// Keep prompt choices in sync with the set of templates ready to generate.
+export function availableTemplates() {
+  return [...templates].filter(([, template]) => template.files)
+    .map(([hosting, template]) => ({ hosting, label: template.label }));
+}
+
 export function resolveConfig({ id, name, hosting = 'react', order = 40, identityColor = '#49E2CD' }) {
   const template = templates.get(hosting);
   if (!template) throw new Error('Unknown hosting model: ' + hosting);
