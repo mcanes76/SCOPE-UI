@@ -1,7 +1,7 @@
 // Fails if code crosses the shell/application boundary.
 //
 // Rules:
-//   src/examples follows the same boundaries as src/apps.
+//   src/examples and src/templates follow the same boundaries as src/apps.
 //   src/apps/<a>/**   may not import src/apps/<b>/** (another application)
 //   src/apps/<a>/**   may import from src/shell only contracts.ts (types)
 //   src/shell/**      may import from src/apps only registry.ts
@@ -33,8 +33,8 @@ for (const file of walk(src)) {
     const spec = match[1] ?? match[2];
     if (!spec.startsWith('.')) continue;
     const to = rel(resolve(dirname(file), spec));
-    const fromApp = from.match(/^(?:apps|examples)\/([^/]+)\//)?.[1];
-    const toApp = to.match(/^(?:apps|examples)\/([^/]+)/)?.[1];
+    const fromApp = from.match(/^(?:apps|examples|templates)\/[^/]+(?=\/)/)?.[0];
+    const toApp = to.match(/^(?:apps|examples|templates)\/[^/]+/)?.[0];
 
     if (fromApp && toApp && toApp !== fromApp && to !== 'apps/registry') {
       problems.push(`${from}: imports another application (${spec})`);
@@ -42,10 +42,10 @@ for (const file of walk(src)) {
     if (fromApp && to.startsWith('shell/') && to !== 'shell/contracts') {
       problems.push(`${from}: applications may only import shell/contracts (${spec})`);
     }
-    if (from.startsWith('shell/') && (to.startsWith('apps/') || to.startsWith('examples/')) && to !== 'apps/registry') {
+    if (from.startsWith('shell/') && toApp && to !== 'apps/registry') {
       problems.push(`${from}: the shell may only import apps/registry (${spec})`);
     }
-    if (from.startsWith('shared/') && (to.startsWith('shell/') || to.startsWith('apps/') || to.startsWith('examples/'))) {
+    if (from.startsWith('shared/') && (to.startsWith('shell/') || toApp)) {
       problems.push(`${from}: shared code may not import the shell or applications (${spec})`);
     }
   }

@@ -236,7 +236,20 @@ For a non-React web page, follow [Embedded hosting](../_Architecture/SCOPE-Refer
 
 For a trusted DOM module, see [Direct DOM hosting](../_Architecture/SCOPE-Reference-Architecture.html#i-adapter). Run `npm run dev:examples` to add Node Directory at `/apps/node-directory` and Session Notes at `/apps/session-notes`. Both work with `/standalone.html?app=<id>`. The example manifests live in `src/examples` and are excluded from the production catalog.
 
-### React application
+### Generate a React application
+
+From `scope-shell`, run the following with an unused app ID and optional display name.
+
+```bash
+npm run create:app -- mission-board "Mission Board"
+npm run dev
+```
+
+Open `/apps/mission-board` or `/standalone.html?app=mission-board`. The command copies [the React template](src/templates/react) into `src/apps/mission-board`. The generated manifest registers the app automatically. The template stays outside the catalog.
+
+The starter reads the shared node inventory. Customize the icon and manifest, then update `health.ts` and `App.tsx` together when you change the data source. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
+
+### Build a React application manually
 
 To defer the UI until first use, add `loadMonitor: () => import('./health')` to the manifest. Export a default component from `health.ts` that calls the same data and status hook as the view and returns `null`. Keep UI imports out of that module. Apps without a monitor load their full view when enabled.
 
