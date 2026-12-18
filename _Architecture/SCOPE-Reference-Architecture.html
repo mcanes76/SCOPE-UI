@@ -805,7 +805,7 @@ npm run build</code></pre>
   <div class="table-wrap"><table>
     <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
     <tbody>
-      <tr><td>Run trusted JavaScript in the shell document</td><td><a href="#i-adapter">Direct DOM hosting</a></td><td>Provide a mount function and release resources on disposal.</td></tr>
+      <tr><td>Run trusted JavaScript in the shell document</td><td><a href="#i-adapter-template">DOM adapter template</a></td><td>Generate a native JavaScript workspace or <a href="#i-adapter">register an existing module</a>.</td></tr>
       <tr><td>Host an independent web page</td><td><a href="#i-embedded">Embedded host and bridge</a></td><td>Use the embedded manifest and optional JavaScript bridge.</td></tr>
       <tr><td>Replace the current BLOS application</td><td><a href="#i-blos">BLOS replacement procedure</a></td><td>Keep one <code>blos</code> registration. Connect the incoming UI and service to the shell and Display.</td></tr>
       <tr><td>Keep the current UI and consume real responses</td><td><a href="#i-live">Live API setup</a></td><td>Configure the backend and map any response differences. The existing manifest can stay in place.</td></tr>
@@ -820,7 +820,7 @@ npm run build</code></pre>
   <p>From <code>scope-shell</code> with project dependencies installed, run <code>npm run create:app</code> to start the interactive generator. Press Enter to accept any displayed default.</p>
   <ol class="steps">
     <li>Enter a display name such as <strong>Mission Board</strong>. Accept the suggested ID <code>mission-board</code> or enter a different unused ID. This ID determines the folder and URL.</li>
-    <li>Choose a hosting model by number or name. The menu lists only implemented templates. React is currently the only choice.</li>
+    <li>Choose <strong>1. React</strong> for this walkthrough. For plain JavaScript, see the <a href="#i-adapter-template">DOM adapter template</a>.</li>
     <li>At the REST prompt, accept <code>none</code> for a local workspace or supply a list path such as <code>/items</code>. The monitor starts reading a configured endpoint when the shell starts.</li>
     <li>Choose a six-digit hex color such as <code>#49E2CD</code> and an integer navigation order such as <code>40</code>. Lower values appear first.</li>
     <li>Review the destination and settings. Enter <code>yes</code> to generate the files. Entering <code>no</code> or pressing Enter at confirmation cancels. You can also type <code>/cancel</code> at any prompt.</li>
@@ -834,7 +834,7 @@ npm run build</code></pre>
   <details>
     <summary>How the template generator works</summary>
     <p>The command in <code>scripts/create-app.mjs</code> checks the shell and example registries. The catalog in <code>src/templates/common/config.mjs</code> selects the template files and validates the app identity. The default React settings use order <code>40</code> and color <code>#49E2CD</code>. Change those values in the generated manifest to customize one app.</p>
-    <p><code>src/templates/common/generate.mjs</code> fills the marked identity block in the template manifest and writes the manifest last. Generated apps have no runtime dependency on the generator. Keep the identity markers when editing a template. For DOM adapters and embedded pages, use the <a href="#h-verify">reference examples</a> until their generators are available.</p>
+    <p><code>src/templates/common/generate.mjs</code> fills the marked identity block in the template manifest and writes the manifest last. Generated apps have no runtime dependency on the generator. Keep the identity markers when editing a template. For a separately deployed web page, follow <a href="#i-embedded">embedded hosting</a>.</p>
   </details>
   <h3>2. Customize the four generated files</h3>
   <div class="table-wrap"><table>
@@ -926,6 +926,33 @@ const disconnect = connectScope({
     <li>The host checks the frame window, origin, protocol and app ID on <code>APP_CONNECT</code>. The child checks its parent on <code>APP_INIT</code>. Further messages use a dedicated <code>MessageChannel</code>. A page load or bridge startup that exceeds its 15-second timeout shows an application retry. Frame reload, failure and unmount release the old channel.</li>
   </ul>
   <p>For a local check, open <code>/scripts/test-embedded.html</code> on the development server. Expect Child connected and a snapshot count of 2. Test Suspend, Resume and the confirmation button. This fixture is outside the registry and production build.</p>
+
+  <h2 id="i-adapter-template">Generate a DOM adapter</h2>
+  <p>Use this starter for trusted JavaScript that can run in the shell document. The app renders native DOM elements without React components. The shell bundles the code and supplies a dedicated root, status reporting, confirmation dialogs and state transfer. For a separate page with its own document, use <a href="#i-embedded">embedded hosting</a>.</p>
+  <h3>1. Generate and launch</h3>
+  <ol class="steps">
+    <li>Run <code>npm run create:app</code> from <code>scope-shell</code>. Enter <strong>Local Desk</strong>, accept <code>local-desk</code> and choose <strong>2. DOM adapter</strong> or type <code>adapter</code>.</li>
+    <li>Accept <code>none</code> for local operation or enter a list path such as <code>/items</code>. Choose the color and order, review the summary and confirm with <code>yes</code>.</li>
+    <li>For automation, use one of the commands below instead of interactive setup. Each creates a different app. The second example requires a service or mock fixture that returns a JSON array.</li>
+  </ol>
+<pre><code>npm run create:app -- local-desk "Local Desk" --hosting adapter
+npm run create:app -- service-desk "Service Desk" --hosting adapter --endpoint /items</code></pre>
+  <p>Start <code>npm run dev</code> and open <code>/apps/local-desk</code> or <code>/standalone.html?app=local-desk</code>. Substitute your chosen ID if different.</p>
+  <h3>2. Customize the generated files</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">File</th><th scope="col">Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td><code>manifest.ts</code></td><td>Registers the ID, display name, color, order and lazy adapter loader. The shell supplies a fallback icon. Add <code>resources</code> only when the app needs notifications for specific shared data.</td></tr>
+      <tr><td><code>mount.js</code></td><td>Builds the workspace in the supplied root. Replace the sample action and reset dialog with your controls. Keep state inside the mount function and checkpoint it with <code>context.setState</code>. Mark pending operations busy.</td></tr>
+      <tr><td><code>health.js</code></td><td>Reports local readiness or reads the configured list. The REST variant comes from <code>src/templates/adapter/restHealth.js</code>. It uses <code>context.apiBaseUrl</code> and <code>context.signal</code>, reports the record count and provides refresh and retry controls.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>3. Verify lifecycle and recovery</h3>
+  <ol class="steps">
+    <li>Run the sample action. Check recent activity and confirm that the count survives navigation, pop-out and return. Cancel Reset to preserve the count, then confirm it to clear the count.</li>
+    <li>For the REST version, serve <code>[{},{}]</code> from <code>mock-api/items.json</code> in mock mode or use an existing <a href="#i-live">live endpoint</a>. Expect two records. Check Retry after a failed read. Initial health loads even when hidden. Later notifications for declared resources defer refresh until the view is active.</li>
+    <li>The shell aborts the signal before calling <code>dispose()</code>. Attach listeners with the supplied signal, clear any additional timers and subscriptions in disposal and verify that reopening the app produces only one event per action. Run <code>npm test</code> and <code>npm run build</code>.</li>
+  </ol>
 
   <h2 id="i-adapter">Host a trusted DOM module</h2>
   <p>Use this option when the shell can bundle the application and you trust it with the entire document. The app shares the shell's page, styles and privileges. Scope CSS to the supplied root. For an independently deployed page, follow <a href="#i-embedded">embedded hosting</a>.</p>
@@ -1287,7 +1314,7 @@ resources: ['nodes'],</code></pre>
     <li>For REST data, start the request inside the mount function with <code>context.apiBaseUrl</code> and <code>context.signal</code>. Validate the response before rendering. Report recoverable errors with <code>setStatus</code> and reserve <code>reportError</code> for a failure that requires restarting the view.</li>
     <li>Read <code>context.active</code> at startup. Return <code>onActiveChange(active)</code> and <code>onDataChanged(resources)</code> alongside <code>dispose()</code> when needed. The host aborts the signal before disposal. Clear timers and release any remaining subscriptions yourself.</li>
   </ol>
-  <p>See <a href="#i-adapter">adapter registration</a> and <code>src/examples/node-directory/mount.js</code> for a working REST example.</p>
+  <p>Use the <a href="#i-adapter-template">DOM adapter generator</a> or follow <a href="#i-adapter">manual registration</a>. See <code>src/examples/node-directory/mount.js</code> for a working REST example.</p>
 
   <h2 id="h-lifecycle">Visibility, writes and pop-outs</h2>
   <h3>Starting and switching apps</h3>

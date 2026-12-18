@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { generateApp } from '../src/templates/common/generate.mjs';
 import { promptApp } from './prompt-app.mjs';
 
 const root = join(import.meta.dirname, '..');
-const usage = 'Interactive: npm run create:app\nDirect: npm run create:app -- <id> ["Display name"]';
+const usage = 'Interactive: npm run create:app\nDirect: npm run create:app -- <id> ["Display name"] [--hosting react|adapter] [--endpoint /items]';
 
 async function loadCatalog() {
   // Include the example catalog so development-only IDs stay reserved.
@@ -24,10 +25,15 @@ async function loadCatalog() {
 
 async function createApp(args) {
   if (args.length === 1 && ['-h', '--help'].includes(args[0])) return console.log(usage);
-  if (args.length > 2 || args[0] === '') throw new Error(usage);
+  const { positionals, values } = parseArgs({
+    args, allowPositionals: true,
+    options: { hosting: { type: 'string' }, endpoint: { type: 'string' } },
+  });
+  const [id, name] = positionals;
+  if (positionals.length > 2 || (args.length && !id)) throw new Error(usage);
 
   const findBundledApp = await loadCatalog();
-  const options = args.length ? { id: args[0], name: args[1] } : await promptApp(id => {
+  const options = args.length ? { id, name, ...values } : await promptApp(id => {
     if (findBundledApp(id)) throw new Error('Application ID already registered: ' + id);
     if (existsSync(join(root, 'src/apps', id))) throw new Error('Folder already exists: src/apps/' + id);
   });

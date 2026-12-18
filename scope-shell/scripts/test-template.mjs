@@ -4,6 +4,8 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
+import { setImmediate as tick } from 'node:timers/promises';
+import { Element } from './test-dom.mjs';
 import { promisify } from 'node:util';
 import { createServer } from 'vite';
 import { createElement } from 'react';
@@ -20,9 +22,7 @@ test('shared configuration derives a name and preserves the React defaults', () 
 
 test('invalid settings and unavailable hosts cannot fall back to a React template', () => {
   const resolve = options => resolveConfig({ id: 'mission-board', ...options });
-  for (const hosting of ['adapter', 'embedded']) {
-    assert.throws(() => resolve({ hosting }), /not available yet/);
-  }
+  assert.throws(() => resolve({ hosting: 'embedded' }), /not available yet/);
   assert.throws(() => resolve({ hosting: '../react' }), /Unknown hosting/);
   assert.throws(() => resolve({ id: 'con' }), /portable folder/);
   assert.throws(() => resolve({ name: '  ' }), /nonempty/);
@@ -160,4 +160,95 @@ test('create:app generates a discoverable React app without overwriting an exist
   } finally {
     await vite.close();
   }
+});
+
+test('generated DOM apps restore local actions, confirm reset and clean up without React', async t => {
+  const { root, apps, interactive } = await project(t);
+  const { stdout } = await interactive('Local Desk', '', '2', '', '', '', 'yes');
+  assert.match(stdout, /Local Desk \(DOM adapter\)/);
+  assert.deepEqual((await readdir(join(apps, 'local-desk'))).sort(), ['health.js', 'manifest.ts', 'mount.js']);
+  const vite = await openProject(root);
+  t.after(() => vite.close());
+  const { findBundledApp } = await vite.ssrLoadModule('/src/apps/registry.ts');
+  assert.equal(findBundledApp('adapter-template'), undefined);
+  const app = findBundledApp('local-desk');
+  assert.equal(app.hosting, 'adapter');
+  const { default: mount } = await app.loadAdapter();
+  const doc = { createElement: () => new Element(doc) };
+  const container = doc.createElement();
+  const lifetime = new AbortController();
+  const events = [];
+  let saved, approved = false;
+  const view = mount(container, {
+    signal: lifetime.signal, initialState: { count: 2 },
+    setState: (state, busy) => { saved = { ...state, busy }; },
+    logEvent: message => events.push(message),
+    confirm: async () => approved,
+    setStatus: status => assert.equal(status.level, 'ready'),
+  });
+  const [workspace] = container.children;
+  const [, actions] = workspace.children[0].children;
+  const [total, run, reset] = actions.children;
+  assert.equal(total.textContent, 'Actions completed: 2');
+  run.dispatchEvent(new Event('click'));
+  assert.deepEqual(saved, { count: 3, busy: false });
+  reset.dispatchEvent(new Event('click'));
+  assert.ok(saved.busy && run.disabled);
+  await tick();
+  assert.deepEqual(saved, { count: 3, busy: false });
+  approved = true;
+  reset.dispatchEvent(new Event('click'));
+  await tick();
+  assert.deepEqual(saved, { count: 0, busy: false });
+  lifetime.abort();
+  view.dispose();
+  run.dispatchEvent(new Event('click'));
+  assert.ok(workspace.removed);
+  assert.deepEqual(events, ['Sample action completed', 'Action count reset']);
+});
+
+test('direct adapter command configures GET, retry, deferred refresh and cancellation', async t => {
+  const { root, generate } = await project(t);
+  await assert.rejects(generate('unsafe', '--hosting', 'adapter', '--endpoint', '/../outside'), /API path/);
+  await generate('service-desk', '--hosting', 'adapter', '--endpoint', '/reports/daily');
+  const vite = await openProject(root);
+  t.after(() => vite.close());
+  const { findBundledApp } = await vite.ssrLoadModule('/src/apps/registry.ts');
+  const { default: mount } = await findBundledApp('service-desk').loadAdapter();
+  const doc = { createElement: () => new Element(doc) };
+  const container = doc.createElement();
+  const lifetime = new AbortController();
+  const calls = [], statuses = [];
+  let finish;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options });
+    if (calls.length === 1) return Response.json({ invalid: true });
+    if (calls.length === 2) return Response.json([{}, {}]);
+    return new Promise(resolve => { finish = resolve; });
+  });
+  const view = mount(container, {
+    active: false, signal: lifetime.signal, apiBaseUrl: '/test-api',
+    setStatus: status => statuses.push(status), setState() {},
+  });
+  await tick();
+  assert.equal(calls[0].url, '/test-api/reports/daily');
+  assert.equal(calls[0].options.signal, lifetime.signal);
+  assert.equal(statuses.at(-1).level, 'unavailable');
+  const [, refresh] = container.children[0].children[0].children[0].children;
+  assert.equal(refresh.textContent, 'Retry');
+  view.onActiveChange(true);
+  refresh.dispatchEvent(new Event('click'));
+  await tick();
+  assert.equal(statuses.at(-1).summary, '2 records');
+  view.onActiveChange(false);
+  view.onDataChanged();
+  view.onDataChanged();
+  assert.equal(calls.length, 2);
+  view.onActiveChange(true);
+  assert.equal(calls.length, 3);
+  lifetime.abort();
+  view.dispose();
+  finish(Response.json([]));
+  await tick();
+  assert.equal(statuses.at(-1).summary, '2 records');
 });

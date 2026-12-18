@@ -14,7 +14,7 @@ function renderManifest(source, identity) {
 }
 
 export async function generateApp(options, isRegistered) {
-  const { hosting, files, identity, endpoint } = resolveConfig(options);
+  const { hosting, files, identity, endpoint, rest } = resolveConfig(options);
   const { id } = identity;
   if (isRegistered(id)) throw new Error('Application ID already registered: ' + id);
 
@@ -22,10 +22,10 @@ export async function generateApp(options, isRegistered) {
   const target = join(templatesRoot, '..', 'apps', id);
   const output = [];
   for (const file of files) {
-    if (hosting === 'react' && file === 'health.ts' && endpoint) {
-      const service = await readFile(join(source, 'restHealth.ts'), 'utf8');
+    if (endpoint && file === rest.file) {
+      const service = await readFile(join(source, rest.source), 'utf8');
       const marker = "const endpoint = '/items';";
-      if (!service.includes(marker)) throw new Error('Missing REST endpoint in the React template.');
+      if (!service.includes(marker)) throw new Error('Missing REST endpoint in the service template.');
       output.push([file, service.replace(marker, 'const endpoint = ' + JSON.stringify(endpoint) + ';')]);
     } else {
       output.push([file, await readFile(join(source, file))]);

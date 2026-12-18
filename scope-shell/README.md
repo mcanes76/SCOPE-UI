@@ -236,23 +236,25 @@ For a non-React web page, follow [Embedded hosting](../_Architecture/SCOPE-Refer
 
 For a trusted DOM module, see [Direct DOM hosting](../_Architecture/SCOPE-Reference-Architecture.html#i-adapter). Run `npm run dev:examples` to add Node Directory at `/apps/node-directory` and Session Notes at `/apps/session-notes`. Both work with `/standalone.html?app=<id>`. The example manifests live in `src/examples` and are excluded from the production catalog.
 
-### Generate a React application
+### Generate a React or DOM application
 
 From `scope-shell`, run **`npm run create:app`** for interactive setup. Enter a display name such as Mission Board, accept or change the suggested ID, then choose the hosting model, optional REST path, color and navigation order. Press Enter to accept a displayed default. Review the folder and settings, then enter `yes` to create the app. Type `/cancel` at any prompt to stop without writing files.
 
-For scripts, pass an unused app ID and an optional display name to generate the app immediately with the default settings. Choose one method per app.
+Choose **1. React** for the default component or **2. DOM adapter** for a trusted JavaScript module. For scripts, use one of these commands to generate an app immediately.
 
 ```bash
 npm run create:app -- mission-board "Mission Board"
+npm run create:app -- local-desk "Local Desk" --hosting adapter
+npm run create:app -- service-desk "Service Desk" --hosting adapter --endpoint /items
 ```
 
-After generating the app, start the server with `npm run dev` if needed. Open `/apps/mission-board` or `/standalone.html?app=mission-board`. The command copies [the React template](src/templates/react) into `src/apps/mission-board`. The generated manifest registers the app automatically. The template stays outside the catalog.
+After generating the app, start the server with `npm run dev` if needed. Open `/apps/<id>` or `/standalone.html?app=<id>`. The command copies the [React](src/templates/react) or [DOM adapter](src/templates/adapter) starter into `src/apps/<id>`. The generated manifest registers the app automatically. The template stays outside the catalog.
 
-The default React starter works without a service. Run the sample action to log an event, transfer the count to a pop-out and back, then try the confirmation dialog on Reset. The direct command always generates this local starter.
+Both starters work without a service by default. Run the sample action to log an event, transfer the count to a pop-out and back, then try the confirmation dialog on Reset. The DOM starter uses plain JavaScript in `mount.js` and `health.js` with a typed `manifest.ts`. It shares the shell document and requires trusted code.
 
-To read data, enter a path such as `/items` at the REST prompt. The generated `health.ts` requests a JSON array under the configured API base and reports its count. Supply the endpoint through your mock or live service. The generator creates no fixture and sends no writes. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
+To read data, enter a path such as `/items` at the REST prompt or pass `--endpoint /items` with either host. The generated health module requests a JSON array under the configured API base and reports its count. Supply the endpoint through your mock or live service. The generator creates no fixture and sends no writes. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
 
-The generator uses [shared configuration](src/templates/common/config.mjs) and [file generation](src/templates/common/generate.mjs). React is the current generator default and the only starter available through this command. The shell can also host adapters and embedded pages using the examples above.
+The generator uses [shared configuration](src/templates/common/config.mjs) and [file generation](src/templates/common/generate.mjs). See [Generate a DOM adapter](../_Architecture/SCOPE-Reference-Architecture.html#i-adapter-template) for lifecycle and cleanup details.
 
 ### Build a React application manually
 

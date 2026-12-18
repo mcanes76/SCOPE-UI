@@ -2,21 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import { createServer } from 'vite';
+import { Element } from './test-dom.mjs';
 import { vite } from './test-vite.mjs';
 
 const { mountAdapter } = await vite.ssrLoadModule('/src/shell/adapterHost.ts');
 const { publishDataChanges, subscribeDataChanges } = await vite.ssrLoadModule('/src/api/dataChanges.ts');
-
-class Element extends EventTarget {
-  children = [];
-  classList = { add() {} };
-  value = '';
-  constructor(doc) { super(); this.ownerDocument = doc; }
-  setAttribute(name, value) { this[name] = value; }
-  append(...items) { this.children.push(...items); }
-  replaceChildren(...items) { this.children = items; }
-  remove() { this.removed = true; }
-}
 
 function host(t, loadAdapter, active = true) {
   const doc = new EventTarget();

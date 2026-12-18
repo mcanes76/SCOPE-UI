@@ -1,14 +1,22 @@
 // Only implemented templates have a file list. The shell supports all three hosts.
 const templates = new Map([
-  ['react', { label: 'React', files: Object.freeze(['icon.tsx', 'health.ts', 'App.tsx']) }],
-  ['adapter', { label: 'DOM adapter' }],
+  ['react', {
+    label: 'React',
+    files: Object.freeze(['icon.tsx', 'health.ts', 'App.tsx']),
+    rest: Object.freeze({ file: 'health.ts', source: 'restHealth.ts' }),
+  }],
+  ['adapter', {
+    label: 'DOM adapter',
+    files: Object.freeze(['mount.js', 'health.js']),
+    rest: Object.freeze({ file: 'health.js', source: 'restHealth.js' }),
+  }],
   ['embedded', { label: 'Embedded page' }],
 ]);
 
 // Keep prompt choices in sync with the set of templates ready to generate.
 export function availableTemplates() {
   return [...templates].filter(([, template]) => template.files)
-    .map(([hosting, template]) => ({ hosting, label: template.label }));
+    .map(([hosting, template]) => ({ hosting, label: template.label, supportsRest: !!template.rest }));
 }
 
 export function resolveConfig({ id, name, hosting = 'react', order = 40, identityColor = '#49E2CD', endpoint }) {
@@ -27,7 +35,7 @@ export function resolveConfig({ id, name, hosting = 'react', order = 40, identit
     throw new Error('Provide a six-digit hex color such as #49E2CD.');
   }
 
-  if (endpoint !== undefined && (hosting !== 'react' || typeof endpoint !== 'string' ||
+  if (endpoint !== undefined && (!template.rest || typeof endpoint !== 'string' ||
       !/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(endpoint))) {
     throw new Error('Enter an API path such as /items or /reports/daily, without a host or query.');
   }
@@ -35,6 +43,7 @@ export function resolveConfig({ id, name, hosting = 'react', order = 40, identit
   return {
     hosting,
     endpoint,
+    rest: template.rest,
     files: template.files,
     identity: { id, name: name.trim(), order, identityColor },
   };

@@ -43,14 +43,15 @@ export async function promptApp(checkId, input = process.stdin, output = process
 
     const choices = availableTemplates();
     output.write('\n' + choices.map(({ label }, i) => '  ' + (i + 1) + '. ' + label).join('\n') + '\n');
-    const { hosting, label } = await ask('Hosting model', '1', value => {
-      const choice = choices.find((item, i) => String(i + 1) === value || item.hosting === value.toLowerCase());
+    const { hosting, label, supportsRest } = await ask('Hosting model', '1', value => {
+      const choice = choices.find((item, i) => String(i + 1) === value || item.hosting === value.toLowerCase() ||
+        item.label.toLowerCase() === value.toLowerCase());
       if (!choice) throw new Error('Choose a listed hosting model.');
       return choice;
     });
 
     const options = { id, name, hosting };
-    if (hosting === 'react') {
+    if (supportsRest) {
       options.endpoint = await ask('REST list path (e.g. /items) or none', 'none', value =>
         value.toLowerCase() === 'none' ? undefined : resolveConfig({ ...options, endpoint: value }).endpoint);
     }
@@ -63,7 +64,7 @@ export async function promptApp(checkId, input = process.stdin, output = process
     });
 
     output.write('\n' + name + ' (' + label + ')\n  Folder: src/apps/' + id +
-      (hosting === 'react' ? '\n  Data: ' + (options.endpoint ? 'GET ' + options.endpoint : 'Local only') : '') +
+      (supportsRest ? '\n  Data: ' + (options.endpoint ? 'GET ' + options.endpoint : 'Local only') : '') +
       '\n  Color: ' + options.identityColor + '\n  Order: ' + options.order + '\n\n');
     const confirmed = await ask('Create application? (yes/no)', 'no', value => {
       if (/^y(es)?$/i.test(value)) return true;
