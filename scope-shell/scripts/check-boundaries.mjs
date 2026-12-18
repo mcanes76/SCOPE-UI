@@ -19,7 +19,7 @@ const importPattern = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? walk(path) : /\.(ts|tsx|js|jsx)$/.test(name) ? [path] : [];
+    return statSync(path).isDirectory() ? walk(path) : /\.(ts|tsx|js|jsx|mjs)$/.test(name) ? [path] : [];
   });
 }
 

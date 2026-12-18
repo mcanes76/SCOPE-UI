@@ -823,6 +823,11 @@ npm run dev</code></pre>
   <p>Open <code>/apps/mission-board</code> at the address Vite prints. The generator copies the starter from <code>src/templates/react</code> to <code>src/apps/mission-board</code> and fills in its ID and name. Omit the quoted name to derive it from the ID. Use lowercase letters and digits separated by single hyphens. Existing folders, registered IDs, example IDs and reserved device names are rejected.</p>
   <div class="callout"><strong>Registration is automatic.</strong> The shell discovers the generated manifest on startup. You do not need to edit the registry, router or deployment settings. The template folder itself stays out of the catalog. Generated apps become part of subsequent builds. Review the generated files before committing them.</div>
 
+  <details>
+    <summary>How the template generator works</summary>
+    <p>The command in <code>scripts/create-app.mjs</code> checks the shell and example registries. The catalog in <code>src/templates/common/config.mjs</code> selects the template files and validates the app identity. The current command generates React apps with order <code>40</code> and color <code>#49E2CD</code>. Change those values in the generated manifest to customize one app.</p>
+    <p><code>src/templates/common/generate.mjs</code> fills the marked identity block in the template manifest and writes the manifest last. Generated apps have no runtime dependency on the generator. Keep the identity markers when editing a template. For DOM adapters and embedded pages, use the <a href="#h-verify">reference examples</a> until their generators are available.</p>
+  </details>
   <h3>2. Customize the four generated files</h3>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">File</th><th scope="col">What works immediately</th><th scope="col">What to change</th></tr></thead>

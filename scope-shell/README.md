@@ -249,6 +249,8 @@ Open `/apps/mission-board` or `/standalone.html?app=mission-board`. The command 
 
 The starter reads the shared node inventory. Customize the icon and manifest, then update `health.ts` and `App.tsx` together when you change the data source. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
 
+The generator uses [shared configuration](src/templates/common/config.mjs) and [file generation](src/templates/common/generate.mjs). React is the current generator default and the only starter available through this command. The shell can also host adapters and embedded pages using the examples above.
+
 ### Build a React application manually
 
 To defer the UI until first use, add `loadMonitor: () => import('./health')` to the manifest. Export a default component from `health.ts` that calls the same data and status hook as the view and returns `null`. Keep UI imports out of that module. Apps without a monitor load their full view when enabled.
