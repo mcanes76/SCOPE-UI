@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "native-los",
+      "name": "Native-LOS",
+      "order": 40,
+      "identityColor": "#49E2CD",
+      "hosting": "embedded",
+      "url": "integration/native-los.html",
+      "version": "fixture-1",
+      "bridge": true,
+      "resources": [
+        "nodes",
+        "connectivity"
+      ],
+      "provenance": "Local demo only"
+    },
+    {
+      "id": "blos",
+      "name": "BLOS",
+      "order": 10,
+      "identityColor": "#38E8F2",
+      "hosting": "embedded",
+      "url": "integration/blos.html",
+      "version": "fixture-1",
+      "bridge": true,
+      "resources": [
+        "nodes",
+        "groups",
+        "connectivity"
+      ],
+      "provenance": "Local demo only"
+    },
+    {
+      "id": "display",
+      "name": "Display",
+      "order": 20,
+      "identityColor": "#82B2FF",
+      "hosting": "embedded",
+      "url": "integration/display.html",
+      "version": "fixture-1",
+      "bridge": true,
+      "resources": [
+        "nodes",
+        "connectivity"
+      ],
+      "provenance": "Local demo only"
+    },
+    {
+      "id": "calibration",
+      "name": "Sensor Alignment",
+      "order": 30,
+      "identityColor": "#CEACFF",
+      "hosting": "embedded",
+      "url": "integration/calibration.html",
+      "version": "fixture-1",
+      "bridge": true,
+      "resources": [
+        "sensors"
+      ],
+      "provenance": "Local demo only"
+    }
+  ]
+}

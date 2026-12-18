@@ -1,8 +1,9 @@
 import { Button } from '../shared/ui';
-import { useEffect, useRef } from 'react';
+import { ApplicationManager } from './ApplicationManager';
+import { sourceLabel } from '../api/profiles';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useMatch, useNavigate } from 'react-router-dom';
 import logo from '../assets/scope-logo.png';
-import { findBundledApp } from '../apps/registry';
 import { AppearanceSelect } from '../theme/appearance';
 import { AppHost } from './AppHost';
 import { AppNav } from './AppNav';
@@ -15,13 +16,13 @@ import { useWorkspace } from './usePaneState';
 import type { Layout } from './workspace';
 import { connectionLabel, initializing, inventory } from './health';
 import { statusWord, type HealthLevel } from '../shared/status';
-import { useRegisteredApps } from './useRegisteredApps';
+import { useRegisteredApps, type Registration } from './useRegisteredApps';
 
 function pill(level: HealthLevel) {
   return 'pill ' + (level === 'unavailable' ? 'down' : level === 'warning' ? 'warn' : level);
 }
 
-function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; activeName?: string }) {
+function ShellHeader({ apps, activeName, manage, attention }: { manage(): void; attention: boolean; apps: readonly ScopeAppManifest[]; activeName?: string }) {
   const { statuses } = useShellState();
   const system = useSystemStatus();
   const connected = system.data?.connected === true && !system.isError;
@@ -45,17 +46,23 @@ function ShellHeader({ apps, activeName }: { apps: readonly ScopeAppManifest[]; 
       <div className="right">
         <span className={`connection ${connected ? 'on' : system.isError ? 'down' : ''}`}>{link}</span>
         <span className={pill(level)} role="status">{summary}</span>
+        <Button small className={attention ? 'manager-alert' : ''} onClick={manage}
+          aria-haspopup="dialog" title={'Application Manager / ' + sourceLabel}>
+          {attention ? 'Review applications' : 'Applications'}
+        </Button>
         <AppearanceSelect />
       </div>
     </header>
   );
 }
 
-function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
+function ShellLayout({ registration }: { registration: Registration }) {
+  const { apps } = registration.current;
+  const [manage, setManage] = useState(false);
   const appId = useMatch('/apps/:appId')?.params.appId;
   const first = apps[0];
   const app = apps.find((item) => item.id === appId);
-  const redirect = !app && (appId === undefined || findBundledApp(appId) !== undefined) ? first : undefined;
+  const redirect = !app && (appId === undefined || registration.current.inventory.some(i => i.app.id === appId)) ? first : undefined;
   const workspace = useWorkspace(app?.id ?? 'shell');
   const { nav, status } = workspace;
   const { logEvent } = useShellActions();
@@ -79,11 +86,21 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
       data-status={status.mode}
       style={{ ['--nav-w' as string]: `${nav.width}px`, ['--status-w' as string]: `${status.width}px` }}
     >
-      <ShellHeader apps={apps} activeName={app?.name} />
+      <ShellHeader apps={apps} activeName={app?.name} manage={() => setManage(true)}
+        attention={!!registration.error || !!registration.pending} />
+      {manage && <ApplicationManager registration={registration} blockers={popOut.blockers} close={() => setManage(false)}
+        activate={() => {
+          if (popOut.blockers(registration.affected).length) return;
+          popOut.forget(registration.affected);
+          registration.accept();
+        }} />}
       <div className="shell-body">
         {!workspace.focus && <AppNav apps={apps} pane={nav} activeId={app?.id} />}
         {workspace.overlay && <button className="pane-backdrop" aria-label="Dismiss panel" onClick={workspace.dismiss} />}
         <main className="main">
+          {(registration.error || registration.pending) && <div role="alert" className="catalog-notice">
+            {registration.error || 'Deployed changes awaiting review for ' + registration.affected.join(', ')}
+          </div>}
           {app && (
             <header className="app-context" onDoubleClick={event => {
               if (!(event.target as HTMLElement).closest('button, select, option')) workspace.toggleFocus();
@@ -104,9 +121,9 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
                   title="Toggle focus (Alt+3)" onClick={workspace.toggleFocus}>{workspace.focus ? 'Exit focus' : 'Focus'}</Button>
                 <Button small title="Reset workspace for this application" onClick={workspace.reset}>Reset</Button>
                 <Button small
-                  disabled={windowState ? windowState.phase !== 'detached' : !popOut.readyApps.has(app.id)}
+                  disabled={windowState ? !['detached', 'conflict'].includes(windowState.phase) : !popOut.readyApps.has(app.id)}
                   onClick={() => popOut.open(app.id)}>
-                  {windowState?.phase === 'detached' ? 'Focus pop-out' : windowState ? 'Connecting…' : 'Pop out'}
+                  {windowState?.phase === 'conflict' ? 'Focus previous version' : windowState?.phase === 'detached' ? 'Focus pop-out' : windowState ? 'Connecting…' : 'Pop out'}
                 </Button>
                 <span className={pill(level)}>{statusWord[level]}</span>
               </div>
@@ -133,6 +150,6 @@ function ShellLayout({ apps }: { apps: readonly ScopeAppManifest[] }) {
 }
 
 export function ScopeShell() {
-  const apps = useRegisteredApps();
-  return apps ? <ShellLayout apps={apps} /> : <div className="query-state full" role="status">Loading applications…</div>;
+  const registration = useRegisteredApps();
+  return registration ? <ShellLayout registration={registration} /> : <div className="query-state full" role="status">Loading applications…</div>;
 }

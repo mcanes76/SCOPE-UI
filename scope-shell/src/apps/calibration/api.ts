@@ -1,3 +1,4 @@
+import { profile } from '../../api/profiles';
 import { api } from '../../api/client';
 import { publishDataChanges, watchDataChanges } from '../../api/dataChanges';
 import { createResource, useResource } from '../../api/resource';
@@ -45,7 +46,7 @@ export interface Sensor {
   }>;
 }
 
-const sensors = createResource((signal) => api.get<Sensor[]>('/calibration/sensors', signal));
+const sensors = createResource((signal) => api.get<Sensor[]>('/calibration/sensors', signal), undefined, () => profile('sensors').key);
 watchDataChanges('sensors', sensors.invalidate);
 
 /** GET /calibration/sensors */

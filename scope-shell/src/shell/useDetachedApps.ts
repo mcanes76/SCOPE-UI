@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { blockedChanges } from './catalogChanges';
+import { identity } from '../apps/registry';
 import type { CaptureAppView } from '../shared/appView';
 import type { AppStatus, ScopeAppManifest } from './contracts';
 import { CHECKPOINT_INTERVAL, isPopOutToken, newPopOutToken, POP_OUT_TIMEOUT, readPopOut, sendPopOut, standaloneUrl } from './popOutMessages';
 
+export function matchesImplementation(app: ScopeAppManifest | undefined, implementation?: string) {
+  return !!app && implementation === identity(app);
+}
+
 interface AppWindowState {
-  phase: 'opening' | 'detached' | 'reconnecting';
+  phase: 'opening' | 'detached' | 'reconnecting' | 'conflict';
   status?: AppStatus;
 }
 
@@ -71,7 +77,7 @@ export function useDetachedApps(apps: readonly ScopeAppManifest[], onReturn: (ap
 
   function finish(appId: string, session: DetachedSession, message?: string) {
     sessions.delete(appId);
-    if (session.phase !== 'opening') setReturnedViews((current) => new Map(current).set(appId, session.state));
+    if (session.phase !== 'opening' && session.phase !== 'conflict') setReturnedViews((current) => new Map(current).set(appId, session.state));
     if (message) setNotice({ appId, message });
     setWindows(windowStates(sessions));
     saveDetachedSessions(sessions);
@@ -85,6 +91,23 @@ export function useDetachedApps(apps: readonly ScopeAppManifest[], onReturn: (ap
     const [appId, session] = entry;
     const popup = event.source as Window;
     if (session.popup && session.popup !== popup) return;
+
+    const app = apps.find(item => item.id === appId);
+    if (session.phase === 'conflict') return;
+    if (!matchesImplementation(app, message.implementation)) {
+      if (session.phase === 'opening') {
+        finish(appId, session, 'Configuration changed. Check Applications before detaching.');
+        popup.close();
+      } else {
+        // A reloaded opener must never import a checkpoint from another implementation.
+        session.popup = popup;
+        session.phase = 'conflict';
+        session.status = { level: 'warning', summary: 'Different implementation in pop-out' };
+        setWindows(windowStates(sessions));
+        setNotice({ appId, message: 'Save work and close the old pop-out before using this version.' });
+      }
+      return;
+    }
 
     switch (message.type) {
       case 'ready': {
@@ -149,7 +172,8 @@ export function useDetachedApps(apps: readonly ScopeAppManifest[], onReturn: (ap
       if (closed || (waiting && now - session.startedAt >= POP_OUT_TIMEOUT)) {
         // A popup that never completed startup has no app state of its own.
         if (waiting) session.popup?.close();
-        finish(appId, session, waiting ? 'The pop-out did not connect.' : 'Restored after the pop-out closed.');
+        finish(appId, session, waiting ? 'The pop-out did not connect.'
+          : session.phase === 'conflict' ? 'Previous version closed. Starting a new view.' : 'Restored after the pop-out closed.');
       }
     }
   });
@@ -186,5 +210,17 @@ export function useDetachedApps(apps: readonly ScopeAppManifest[], onReturn: (ap
     setWindows(windowStates(sessions));
   }
 
-  return { windows, returnedViews, readyApps, notice, registerView, open };
+  function blockers(ids: string[]) {
+    return blockedChanges(ids, sessions, id => views.current.get(id)?.());
+  }
+
+  function forget(ids: string[]) {
+    setReturnedViews(current => {
+      const next = new Map(current);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+    setNotice(undefined);
+  }
+  return { windows, returnedViews, readyApps, notice, registerView, open, blockers, forget };
 }

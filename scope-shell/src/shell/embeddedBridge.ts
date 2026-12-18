@@ -64,7 +64,7 @@ export function connectFrame(target: Window, origin: string, options: BridgeOpti
       if (msg.type !== 'APP_READY') return;
       ready = true;
       options.ready();
-      shell.setStatus({ level: 'ready', summary: 'Application ready' });
+      shell.setStatus({ level: 'initializing', summary: 'Bridge connected, waiting for application status' });
       send(active ? 'APP_RESUME' : 'APP_SUSPEND');
       return;
     }
@@ -100,7 +100,7 @@ export function connectFrame(target: Window, origin: string, options: BridgeOpti
         break;
       }
       case 'APP_STATE': {
-        checkpoint.update(msg.state, msg.busy);
+        checkpoint.update(msg.state, msg.busy, msg.dirty);
         break;
       }
       case 'DATA_CHANGED': {

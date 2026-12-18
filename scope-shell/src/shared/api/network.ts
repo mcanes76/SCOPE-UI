@@ -1,3 +1,4 @@
+import { profile } from '../../api/profiles';
 /**
  * Network connectivity shared by applications. BLOS (topology) and Display
  * (globe) both draw these links, so they always show the same connections.
@@ -70,7 +71,7 @@ export interface NetworkConnectivity {
   links: NetworkLink[];
 }
 
-const connectivity = createResource((signal) => api.get<NetworkConnectivity>('/network/connectivity', signal));
+const connectivity = createResource((signal) => api.get<NetworkConnectivity>('/network/connectivity', signal), undefined, () => profile('network').key);
 watchDataChanges('connectivity', connectivity.invalidate);
 
 export const refreshConnectivity = connectivity.invalidate;

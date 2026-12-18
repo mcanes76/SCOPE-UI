@@ -1,18 +1,20 @@
 import { useEffect, useMemo } from 'react';
-import { api } from '../../api/client';
+import { appProfile } from '../../api/profiles';
+import { getPrivate } from '../../api/client';
+import manifest from './manifest';
 import { createResource, useResource } from '../../api/resource';
 import type { AppStatus, ScopeAppProps, ShellApi } from '../../shell/contracts';
 
 const endpoint = '/items';
 
 export async function readRecordCount(signal: AbortSignal) {
-  const data = await api.get<unknown>(endpoint, signal);
+  const data = await getPrivate<unknown>(manifest.id, endpoint, signal);
   if (!Array.isArray(data)) throw new Error('Expected a JSON array.');
   return data.length;
 }
 
 // Share one read between the background monitor and the opened workspace.
-const records = createResource(readRecordCount);
+const records = createResource(readRecordCount, undefined, () => appProfile(manifest.id).key);
 
 export function useAppHealth(shell: ShellApi) {
   const { data, isError, updatedAt, refetch } = useResource(records);

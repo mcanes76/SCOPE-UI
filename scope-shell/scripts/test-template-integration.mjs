@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { build } from 'vite';
 import { test } from 'node:test';
 import { createElement as h } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
@@ -24,6 +25,7 @@ test('generated applications share one shell project', async t => {
     'scripts/check-boundaries.mjs', 'scripts/mockApiPlugin.ts', 'public/scope-bridge.js', 'public/scope-apps.json']) {
     await cp(file, join(root, file));
   }
+  await cp('public/integration', join(root, 'public/integration'), { recursive: true });
   for (const [id, hosting, ...args] of variants) await generate(id, '--hosting', hosting, ...args);
 
   await t.test('switching hosts cannot overwrite a registration or leave public assets', async () => {
@@ -271,4 +273,86 @@ test('generated applications share one shell project', async t => {
     assert.match(await read(page + 'main.js'), /\.\.\/\.\.\/scope-bridge\.js/);
     assert.ok(!Object.keys(manifest).some(key => /^src\/(examples|templates)\//.test(key)));
   });
+});
+
+test('deployed shell and standalone share a production catalog that changes without rebuilding', async t => {
+  const { root } = await project(t);
+  for (const file of ['index.html', 'standalone.html', 'package.json', 'public/scope-apps.json', 'public/scope-bridge.js', 'public/integration']) {
+    await cp(file, join(root, file), { recursive: true });
+  }
+  // Expose the same registry used in the two entry points to the test runner.
+  // All three entries are compiled together, once, with production env and base.
+  const previous = process.env.NODE_ENV;
+  t.after(() => {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  });
+  // Earlier dev-server tests initialize NODE_ENV to development.
+  process.env.NODE_ENV = 'production';
+  const result = await build({
+    root, base: '/scope/', configFile: false, logLevel: 'error',
+    build: {
+      modulePreload: false,
+      rolldownOptions: {
+        preserveEntrySignatures: 'strict',
+        input: { shell: join(root, 'index.html'), standalone: join(root, 'standalone.html'), registry: join(root, 'src/apps/registry.ts') },
+      },
+    },
+  });
+  const chunks = result.output.filter(item => item.type === 'chunk');
+  const entry = chunks.find(item => item.isEntry && item.name === 'registry');
+  const dist = join(root, 'dist');
+  const file = join(dist, 'scope-apps.json');
+  const registry = await import(pathToFileURL(join(dist, entry.fileName)).href);
+  const shell = registry.catalogReader();
+  const standalone = registry.catalogReader();
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/scope/scope-apps.json');
+    assert.equal(options.cache, 'no-store');
+    return new Response(await readFile(file));
+  });
+  const find = (state, id) => state.current.apps.find(app => app.id === id);
+  const initial = await shell.refresh();
+  assert.equal(find(initial, 'native-los'), undefined);
+  const original = find(initial, 'blos');
+  async function deploy(name) {
+    await cp('examples/catalog/' + name + '.json', file);
+    return shell.refresh();
+  }
+  const added = await deploy('native-los');
+  const native = find(added, 'native-los');
+  assert.equal(native.url, 'https://scope.invalid/scope/integration/native-los.html');
+  assert.equal(find(await standalone.refresh(), 'native-los').implementation, native.implementation);
+  assert.match(await readFile(join(dist, 'integration/native-los.html'), 'utf8'), /data-id="native-los"/);
+  const swap = await deploy('replace-blos');
+  assert.equal(find(swap, 'blos'), original);
+  assert.deepEqual(swap.affected, ['blos']);
+  shell.accept(swap.pending);
+  const live = await shell.refresh();
+  assert.equal(find(live, 'blos').hosting, 'embedded');
+  assert.equal(find(await registry.catalogReader().refresh(), 'blos').implementation, find(live, 'blos').implementation);
+  assert.equal(find(live, 'native-los'), native);
+  const undo = await deploy('native-los');
+  shell.accept(undo.pending);
+  assert.equal(find(await shell.refresh(), 'blos'), original);
+  await writeFile(file, JSON.stringify({ version: 1, apps: [{ ...native, implementation: undefined, url: 'http://localhost/page' }] }));
+  assert.match((await shell.refresh()).error, /HTTPS/);
+  for (const chunk of chunks) assert.equal(await readFile(join(dist, chunk.fileName), 'utf8'), chunk.code);
+});
+
+test('catalog CLI validates an existing URL without writing a manifest or deployment', async t => {
+  const { root, generate } = await project(t);
+  const file = join(root, 'public/scope-apps.json');
+  await cp('examples/catalog/native-los.json', file);
+  const before = await readFile(file, 'utf8');
+  const args = ['--catalog', '--url', 'integration/blos.html', '--bridge'];
+  const { stdout } = await generate('viewer', 'Viewer', ...args);
+  const catalog = JSON.parse(stdout);
+  assert.deepEqual(catalog.apps.map(entry => entry.id), ['native-los', 'viewer']);
+  assert.equal(catalog.apps[1].bridge, true);
+  await assert.rejects(generate('native-los', ...args), /unused application ID/);
+  await assert.rejects(generate('blos', ...args), /unused application ID/);
+  await assert.rejects(generate('viewer', '--catalog', '--url', 'javascript:void(0)'), /HTTPS/);
+  assert.equal(await readFile(file, 'utf8'), before);
+  await assert.rejects(readFile(join(root, 'src/apps/viewer/manifest.ts')), { code: 'ENOENT' });
 });

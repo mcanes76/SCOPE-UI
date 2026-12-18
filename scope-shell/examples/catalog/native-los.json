@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "native-los",
+      "name": "Native-LOS",
+      "order": 40,
+      "identityColor": "#49E2CD",
+      "hosting": "embedded",
+      "url": "integration/native-los.html",
+      "version": "fixture-1",
+      "bridge": true,
+      "resources": [
+        "nodes",
+        "connectivity"
+      ],
+      "provenance": "Local demo only"
+    }
+  ]
+}

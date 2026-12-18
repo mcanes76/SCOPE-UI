@@ -22,7 +22,7 @@ export function connectScope({
     setStatus: status => send('APP_STATUS', { status }),
     logEvent: (text, severity = 'info') => send('APP_EVENT', { text, severity }),
     reportError: message => send('APP_ERROR', { message }),
-    setState: (state, busy = false) => send('APP_STATE', { state, busy }),
+    setState: (state, busy = false, dirty = false) => send('APP_STATE', { state, busy, ...(dirty ? { dirty } : {}) }),
     dataChanged: (...resources) => send('DATA_CHANGED', { resources }),
     confirm({ title, message, confirmLabel }) {
       const valid = (s, limit) => typeof s === 'string' && s.trim() && s.length <= limit;

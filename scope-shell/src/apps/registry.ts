@@ -1,3 +1,5 @@
+import { readCatalog, resolveCatalog, disrupted, deploymentPolicy } from './catalog';
+export * from './catalog';
 import type { ScopeAppManifest } from '../shell/contracts';
 
 const modules = import.meta.glob<{ default: ScopeAppManifest }>('./*/manifest.ts', { eager: true });
@@ -15,47 +17,50 @@ for (const { default: app } of Object.values(modules)) {
 
 export const findBundledApp = (id: string | undefined) => id === undefined ? undefined : catalog.get(id);
 
-interface AppOverride {
-  enabled?: boolean;
-  order?: number;
-}
+export const defaultApps: readonly ScopeAppManifest[] = [...catalog.values()].sort((a, b) =>
+  (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+export const defaults = resolveCatalog({ apps: {} }, defaultApps);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function resolveApps(overrides: ReadonlyMap<string, AppOverride>): ScopeAppManifest[] {
-  const orderOf = (app: ScopeAppManifest) => overrides.get(app.id)?.order ?? app.order ?? 999;
-  return Array.from(catalog.values())
-    .filter((app) => overrides.get(app.id)?.enabled !== false)
-    .sort((a, b) => orderOf(a) - orderOf(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-}
-
-export const defaultApps: readonly ScopeAppManifest[] = resolveApps(new Map());
-
-export async function loadRegisteredApps(signal: AbortSignal): Promise<readonly ScopeAppManifest[]> {
-  const file = `${import.meta.env.BASE_URL}scope-apps.json`;
+export async function fetchCatalog(signal: AbortSignal, prior = defaults) {
+  const file = import.meta.env.BASE_URL + 'scope-apps.json';
   const response = await fetch(file, { signal, cache: 'no-store', mode: 'same-origin' });
-  if (response.status === 404) return defaultApps;
-  if (!response.ok) throw new Error(`Could not read scope-apps.json (HTTP ${response.status}).`);
+  if (response.status === 404) return defaults;
+  if (!response.ok) throw new Error('Could not read scope-apps.json (HTTP ' + response.status + ').');
+  const next = resolveCatalog(readCatalog(await response.text()), defaultApps, deploymentPolicy(), prior);
+  return next.revision === prior.revision ? prior : next;
+}
 
-  const config: unknown = await response.json();
-  if (!isRecord(config) || !isRecord(config.apps) || Object.keys(config).some((key) => key !== 'apps')) {
-    throw new Error('Expected scope-apps.json to contain an apps object.');
-  }
+export async function loadRegisteredApps(signal: AbortSignal) {
+  const result = await fetchCatalog(signal);
+  return result === defaults ? defaultApps : result.apps;
+}
 
-  const overrides = new Map<string, AppOverride>();
-  for (const [id, entry] of Object.entries(config.apps)) {
-    if (!catalog.has(id)) throw new Error(`Unknown application "${id}" in scope-apps.json.`);
-    if (!isRecord(entry) || Object.keys(entry).some((key) => key !== 'enabled' && key !== 'order')) {
-      throw new Error(`Expected only enabled and order settings for "${id}".`);
-    }
-    const { enabled, order } = entry;
-    if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error(`Expected enabled to be true or false for "${id}".`);
-    if (order !== undefined && (typeof order !== 'number' || !Number.isSafeInteger(order))) {
-      throw new Error(`Expected order to be an integer for "${id}".`);
-    }
-    overrides.set(id, { enabled, order });
-  }
-  return resolveApps(overrides);
+// Independent per browser window. Only the most recent request can publish.
+export function catalogReader() {
+  let current = defaults;
+  let started = false;
+  let request: AbortController | undefined;
+  return {
+    cancel() { request?.abort(); },
+    async refresh() {
+      request?.abort();
+      const controller = request = new AbortController();
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
+      try {
+        const next = await fetchCatalog(signal, current);
+        if (controller.signal.aborted) return;
+        signal.throwIfAborted();
+        const affected = started ? disrupted(current, next) : [];
+        started = true;
+        if (!affected.length) current = next;
+        return { current, pending: affected.length ? next : undefined, affected, error: '' };
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        started = true;
+        return { current, pending: undefined, affected: [] as string[],
+          error: error instanceof Error ? error.message : 'Catalog request failed.' };
+      }
+    },
+    accept(next: typeof defaults) { request?.abort(); current = next; },
+  };
 }

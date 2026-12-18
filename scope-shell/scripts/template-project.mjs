@@ -18,7 +18,7 @@ export async function project(t) {
   t.after(() => rm(root, { recursive: true, force: true }));
   // Exclude developer-generated apps so following a README example cannot
   // occupy one of the test IDs. Keep the built-in apps and real registry.
-  const builtins = new Set(['blos', 'calibration', 'display', 'registry.ts']);
+  const builtins = new Set(['blos', 'calibration', 'display', 'registry.ts', 'catalog.ts']);
   await cp('src', join(root, 'src'), {
     recursive: true,
     filter: path => dirname(resolve(path)) !== resolve('src/apps') || builtins.has(basename(path)),

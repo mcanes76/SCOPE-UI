@@ -41,12 +41,12 @@ export function createCheckpoint(transfer?: AppViewTransfer) {
   let snapshot: AppViewSnapshot = { state: undefined, busy: true };
   let unregister: (() => void) | undefined;
   return {
-    update(state: unknown, busy: unknown = false) {
+    update(state: unknown, busy: unknown = false, dirty: unknown = false) {
       if (!transfer) return;
       // A rejected update must never leave a stale editable snapshot.
       snapshot.busy = true;
-      if (typeof busy !== 'boolean' || !validState(state)) return;
-      snapshot = { state: structuredClone(state), busy };
+      if (typeof busy !== 'boolean' || typeof dirty !== 'boolean' || !validState(state)) return;
+      snapshot = { state: structuredClone(state), busy, ...(dirty ? { dirty } : {}) };
       unregister ??= transfer.register(() => snapshot);
       transfer.onChange?.();
     },

@@ -196,7 +196,7 @@
 
   <h2 id="a-apps">Application model</h2>
   <p>Compare <a href="#hosting">Hosting Models</a>. To generate a new application, open <a href="#templates">Application Templates</a>.</p>
-  <p>An application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> controls which apps the shell mounts and their order. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single bundled app with its own host and data providers.</p>
+  <p>A bundled application is a folder under <code>src/apps/</code> with a <code>manifest.ts</code>. The registry discovers the bundled manifests at build time. At runtime, <code>scope-apps.json</code> can add approved embedded URLs, replace bundled implementations by ID and control order and visibility. See <a href="#i-quick-start">Quick start</a>. Use <code>standalone.html?app=&lt;id&gt;</code> to mount a single enabled app with its own host and data providers.</p>
   <div class="apps">
     <div class="app-card" style="--app:var(--id-0)">
       <h3><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 7l3.8 9M17 7l-3.8 9M7.2 6h9.6"/></svg>BLOS</h3>
@@ -475,14 +475,14 @@ npm run preview        <span class="c"># serve the production build (no mock; ne
     <li>An app with no tabs, like Sensor Alignment, uses one <code>.tab-panel.scroll</code> directly under <code>.app-root</code>.</li>
   </ul>
   <h3>Deployment registration</h3>
-  <p>Vite serves <code>public/scope-apps.json</code> in development and copies it beside <code>index.html</code> in the production build. Each entry under <code>apps</code> uses the bundled app ID and can override <code>enabled</code> and integer <code>order</code>. Unlisted apps are enabled and keep their manifest order.</p>
+  <p>Vite serves <code>public/scope-apps.json</code> in development and copies it beside <code>index.html</code> in the production build. In legacy configuration each entry under <code>apps</code> uses the bundled app ID and can override <code>enabled</code> and integer <code>order</code>. Unlisted apps are enabled and keep their manifest order.</p>
 <pre><code>{
   "apps": {
     "display": { "order": 5 },
     "calibration": { "enabled": false }
   }
 }</code></pre>
-  <p>The shell reads the file at startup and when its window regains focus. Navigation, the app host, routing, and status counts use the resulting list. An invalid config or failed read is logged in Recent activity and retains the last valid list. The bundled defaults apply at startup if loading fails and whenever the file is missing. The file controls the shell interface. Access control belongs to the deployment host and REST API.</p>
+  <p>The shell reads the file at startup and when its window regains focus. Navigation, the app host, routing, and status counts use the resulting list. An invalid config or failed read is logged in Recent activity and retains the last valid list. Cold failures use bundled defaults. HTTP 404 requests defaults. Disruptive refreshes wait for review. Both entries use the same enabled IDs. The <a href="SCOPE-Application-Integration-ICD.md">v1 catalog</a> also accepts approved page definitions. Access control belongs to the deployment host and REST API.</p>
   <p>To run BLOS, Display, or Sensor Alignment independently, open <code>standalone.html?app=blos</code>, <code>standalone.html?app=display</code>, or <code>standalone.html?app=calibration</code>. The standalone page mounts one app with the same <code>ShellApi</code> contract, its own React root, and a page-local shared resource cache. Removing an app from future builds means deleting its app folder and mock data, and clearing any deployment override for that ID.</p>
 
   <h3 id="d-pop-outs">Managed pop-outs</h3>
@@ -811,10 +811,18 @@ npm run build</code></pre>
 <article class="doc" id="integration" role="tabpanel" aria-labelledby="tab-integration" hidden>
   <div class="eyebrow">SCOPE-UI / scope-shell / Integration guide</div>
   <h1>Integrate an application into SCOPE</h1>
-  <p class="lead">Start with <a href="#templates">Application Templates</a> to generate a starter. Use this guide to connect a service, integrate an existing app or replace BLOS.</p>
+  <h2 id="i-quick-start">Quick start / App Integration</h2>
+  <p>Open the <a href="SCOPE-Application-Integration-Guide.html">offline guide with local examples</a> or the <a href="SCOPE-Application-Integration-ICD.md">Application Integration ICD v1</a>. For bundled React, DOM or a new page, start with <a href="#templates">Application Templates</a>.</p>
+  <ol>
+    <li>For an existing page, run <code>npm run dev</code> in <code>scope-shell/</code>. Open <strong>Applications</strong> in the header. Import <a href="../scope-shell/examples/catalog/native-los.json">native-los.json</a>. Check the URL, bridge, provenance, order, resource list and diff. Export JSON or discard the draft.</li>
+    <li>Back up <code>public/scope-apps.json</code>. In a stock local checkout install the exported file there. Refocus and visit <code>/apps/native-los</code> and <code>/standalone.html?app=native-los</code>. In production an authorized engineer installs the catalog beside index.html over HTTPS. The manager cannot publish it.</li>
+    <li>Try <a href="../scope-shell/examples/catalog/replace-blos.json">replace-blos.json</a> the same way. Finish writes, save drafts, return pop-outs and choose <strong>Review applications</strong> then <strong>Activate deployed changes</strong>. Restore the first file to recover bundled BLOS. Reopen independent windows. The <a href="../scope-shell/examples/catalog/all-fixtures.json">four-page example</a> also replaces Display and Sensor Alignment.</li>
+  </ol>
+  <div class="callout"><strong>Keep the UI and change the service</strong><br>Run <code>npm run fixture:service</code> and <code>npm run dev:mixed</code> in separate terminals. Only system status uses the local REST service. Choose shared network, sensors or private services at build time through <code>VITE_SCOPE_LIVE_SERVICES</code>. BLOS and Display share one network source. Pages own their authentication and API calls. See the ICD for gateway requirements and source revisions.</div>
   <div class="table-wrap"><table>
     <thead><tr><th>Goal</th><th>Start here</th><th>What changes</th></tr></thead>
     <tbody>
+      <tr><td>Register an approved URL without rebuilding</td><td><a href="#i-quick-start">Application Manager</a></td><td>Stage and export a deployment catalog.</td></tr>
       <tr><td>Run trusted JavaScript in the shell document</td><td><a href="#i-adapter-template">DOM adapter template</a></td><td>Generate a native JavaScript workspace or <a href="#i-adapter">register an existing module</a>.</td></tr>
       <tr><td>Host an independent web page</td><td><a href="#i-embedded-template">Embedded page generator</a></td><td>Register an existing URL or generate an independent HTML and JavaScript application.</td></tr>
       <tr><td>Replace the current BLOS application</td><td><a href="#i-blos">BLOS replacement procedure</a></td><td>Keep one <code>blos</code> registration. Connect the incoming UI and service to the shell and Display.</td></tr>
@@ -834,7 +842,7 @@ npm run build</code></pre>
   </div>
   <ol class="steps">
     <li><strong>Inventory the incoming application.</strong> Obtain its React entry component or hosting contract, package requirements, API schema, example success and error responses, authentication flow and refresh strategy. Identify which actions are read-only and which change server data. Check whether the app can run inside an existing React root without additional packages.</li>
-    <li><strong>Preserve one identity.</strong> Keep <code>src/apps/blos/manifest.ts</code> and its ID <code>blos</code>. This preserves <code>/apps/blos</code>, <code>/standalone.html?app=blos</code>, saved workspace preferences and registry overrides. A second manifest with that ID stops registry startup. Changing <code>scope-apps.json</code> alone cannot swap implementations.</li>
+    <li><strong>Preserve one identity.</strong> Keep <code>src/apps/blos/manifest.ts</code> and its ID <code>blos</code>. This preserves <code>/apps/blos</code>, <code>/standalone.html?app=blos</code>, saved workspace preferences and registry overrides. A second manifest with that ID stops registry startup. For an approved embedded replacement use the <a href="#i-quick-start">v1 catalog</a> instead of editing the bundled fallback. The source procedure below applies to a rebuilt registration.</li>
     <li><strong>Choose the host boundary.</strong> For a React component, adapt <code>src/apps/blos/BlosApp.tsx</code> to default-export a component accepting <code>ScopeAppProps</code>. Render the incoming workspace inside the shell layout. Keep the host's router and React root. If the existing entry file stays in place, the manifest's <code>load</code> can remain unchanged. For a different entry filename, update the dynamic import in the same manifest.</li>
     <li><strong>Connect the real reads first.</strong> Follow <a href="#i-live">Live API setup</a>. Compare the service contract with the table below. Use shared resources for information that Display also needs. When the backend uses different paths or payloads, translate them in the API layer or gateway. Read node positions from one authoritative source.</li>
     <li><strong>Replace the background health check with the view.</strong> Inspect <code>src/apps/blos/health.ts</code>. Its current monitor requests nodes, groups and connectivity. Update it to use the incoming app's actual dependencies and status rules. Have the view and monitor call the same hook. If no lightweight monitor exists, omit <code>loadMonitor</code> and let the full view report status on startup. Leaving the old monitor in place can send obsolete requests before BLOS opens.</li>
@@ -1147,7 +1155,7 @@ npm run build</code></pre>
   </ol>
 
   <h2 id="i-deploy">9. Configure and release</h2>
-  <p>Unlisted bundled apps are enabled by default. To override the order or hide an app, merge the entry into the existing <code>apps</code> object in <code>public/scope-apps.json</code> or its deployed copy. Preserve the other entries.</p>
+  <p>Unlisted bundled apps are enabled by default. In legacy files, to override the order or hide an app, merge the entry into the existing <code>apps</code> object in <code>public/scope-apps.json</code> or its deployed copy. Preserve the other entries.</p>
   <pre><code>{
   "apps": {
     "service-board": { "enabled": true, "order": 40 }
@@ -1159,7 +1167,7 @@ npm run build</code></pre>
     <li>Run <code>npm run build -- --mode live</code> to load <code>.env.live</code> for the production bundle. Configure the deployed server to route the API prefix to the backend. The Vite development proxy runs only during development. Deploy the generated <code>dist/</code> files together, including <code>standalone.html</code> and lazy chunks. Route direct <code>/apps/...</code> visits to <code>index.html</code>. Keep API routes and static files out of the fallback.</li>
     <li>Repeat the <a href="#d-checks">production smoke checks</a>. Update the app inventory, API documentation, sample data and README for the real integration.</li>
   </ol>
-  <div class="callout warn"><strong>Deployment scope</strong><br>The registry controls shell visibility. Standalone can still resolve a bundled app by ID. Enforce access on the host and API. To remove an app from future bundles, first remove its deployment override, then remove its app files and unused fixtures and rebuild.</div>
+  <div class="callout warn"><strong>Deployment scope</strong><br>The registry controls visibility in both entry points. Enforce access on the host and API. To remove an app from future bundles, first remove its deployment override, then remove its app files and unused fixtures and rebuild.</div>
 
   <h2 id="i-troubleshoot">Troubleshooting</h2>
   <div class="table-wrap"><table>
@@ -1198,7 +1206,7 @@ npm run build</code></pre>
     <li>Choose a stable lowercase ID using letters, digits and single hyphens between words. Create <code>src/apps/&lt;id&gt;/manifest.ts</code>. Check <code>src/apps/registry.ts</code> for discovery and duplicate ID checks.</li>
     <li>Default-export one manifest with <code>id</code>, <code>name</code>, <code>identityColor</code> and the fields for one host below. Set <code>order</code> if placement matters. React views supply an icon. The other hosts have a fallback icon.</li>
     <li>Open <code>/apps/&lt;id&gt;</code> in the shell and <code>/standalone.html?app=&lt;id&gt;</code> for a single workspace. Both use <code>HostedApp</code> in <code>src/shell/AppHost.tsx</code>. A managed pop-out starts from the shell and also transfers view state.</li>
-    <li>Rebuild the shell after changing a bundled manifest. <code>public/scope-apps.json</code> controls the shell catalog's <code>enabled</code> and <code>order</code> settings. Standalone looks up bundled IDs directly. Enforce access permissions in the service.</li>
+    <li>Rebuild the shell after changing a bundled manifest. The deployment catalog can register approved frames without rebuilding. Both entry points use enabled IDs. Enforce access permissions in the service.</li>
   </ol>
 
   <h2 id="h-react">React view</h2>

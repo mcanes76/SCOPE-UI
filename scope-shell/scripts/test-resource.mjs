@@ -174,3 +174,22 @@ test('failed refresh retains the last successful data and timestamp until recove
   assert.equal(resource.getSnapshot().updatedAt, 1100);
   assert.equal(resource.getSnapshot().data, 1100);
 });
+
+test('profile change hides cached records, aborts obsolete reads and rejects late results', async () => {
+  let key = 'mock';
+  const reads = [];
+  const resource = createResource(signal => new Promise(resolve => reads.push({ signal, resolve })), undefined, () => key);
+  const first = resource.refetch();
+  reads[0].resolve(['mock']);
+  await first;
+  const old = resource.refetch();
+  key = 'live';
+  assert.equal(resource.getSnapshot().data, undefined);
+  const next = resource.refetch();
+  assert.equal(reads[1].signal.aborted, true);
+  reads[2].resolve(['live']);
+  await next;
+  reads[1].resolve(['stale']);
+  await old;
+  assert.deepEqual(resource.getSnapshot().data, ['live']);
+});

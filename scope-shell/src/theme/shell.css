@@ -162,3 +162,28 @@
 @media (prefers-reduced-motion: reduce) {
   .shell-body { transition: none; }
 }
+
+/* Deployment inventory and local draft editor. */
+.app-manager { width: min(1180px, 96vw); max-height: 92vh; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); }
+.app-manager::backdrop { background: var(--backdrop); }
+.app-manager header { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; background: var(--header); padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.app-manager h2 { font-size: 20px; margin: 4px 0; }
+.manager-body { padding: 0 20px 20px; line-height: 1.5; }
+.manager-body .actions { margin-top: 12px; flex-wrap: wrap; }
+.manager-body .table-wrap { max-height: 38vh; overflow: auto; }
+.manager-body td { white-space: normal; overflow-wrap: anywhere; min-width: 85px; max-width: 215px; }
+.manager-body td input[type=number] { width: 75px; }
+.manager-body pre { overflow: auto; max-height: 25vh; }
+.manager-body button + button { margin: 4px; }
+.manager-editor { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(215px,100%),1fr)); padding: 16px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.manager-editor :is(h3,fieldset,.actions) { grid-column: 1/-1; margin: 0; }
+.manager-editor label { display: flex; gap: 4px; flex-direction: column; justify-content: center; }
+.manager-editor fieldset { display: flex; gap: 12px; flex-wrap: wrap; border: 1px solid var(--border); }
+.manager-editor label:has(input[type=checkbox]) { flex-direction: row; align-items: center; }
+.manager-editor input { min-width: 0; }
+.manager-diff { border-left: 3px solid var(--accent); padding: 8px 24px; }
+.catalog-notice, .manager-alert, .manager-body [role=alert] { color: var(--warning); background: var(--raised); padding: 6px 10px; overflow-wrap: anywhere; }
+@media (max-width: 850px) {
+  .shell-top .right { gap: 5px; }
+  .shell-top .connection, .shell-top .pill { display: none; }
+}

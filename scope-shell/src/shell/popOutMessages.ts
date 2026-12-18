@@ -12,7 +12,7 @@ export type PopOutMessage =
   | { type: 'returned' }
   | { type: 'return-declined'; message: string };
 
-type Envelope = PopOutMessage & { protocol: typeof protocol; token: string };
+type Envelope = PopOutMessage & { protocol: typeof protocol; token: string; implementation?: string };
 
 export const POP_OUT_TIMEOUT = 10_000;
 export const CHECKPOINT_INTERVAL = 500;
@@ -32,8 +32,8 @@ export function standaloneUrl(appId: string, token?: string) {
   return url.href;
 }
 
-export function sendPopOut(target: Window, token: string, message: PopOutMessage) {
-  const envelope: Envelope = { protocol, token, ...message };
+export function sendPopOut(target: Window, token: string, message: PopOutMessage, implementation?: string) {
+  const envelope: Envelope = { protocol, token, ...message, ...(implementation ? { implementation } : {}) };
   target.postMessage(envelope, window.location.origin);
 }
 

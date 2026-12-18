@@ -1,46 +1,45 @@
 import { useEffect, useState } from 'react';
-import { defaultApps, loadRegisteredApps } from '../apps/registry';
-import type { ScopeAppManifest } from './contracts';
+import { catalogReader, type Resolution } from '../apps/registry';
 import { useShellActions } from './ShellContext';
 
+export interface Registration {
+  current: Resolution;
+  pending?: Resolution;
+  affected: string[];
+  error: string;
+  accept(): void;
+}
+
 export function useRegisteredApps() {
-  const [apps, setApps] = useState<readonly ScopeAppManifest[] | null>(null);
+  const [reader] = useState(catalogReader);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof reader.refresh>>>();
   const { logEvent } = useShellActions();
-
   useEffect(() => {
-    const lifetime = new AbortController();
-    let refreshing = false;
-    let lastError: string | undefined;
-
+    let lastError = '';
     async function refresh() {
-      if (refreshing) return;
-      refreshing = true;
-      try {
-        const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(5_000)]);
-        const next = await loadRegisteredApps(signal);
-        if (lifetime.signal.aborted) return;
-        setApps((current) => current?.length === next.length && current.every((app, index) => app === next[index])
-          ? current
-          : next);
-        lastError = undefined;
-      } catch (error) {
-        if (lifetime.signal.aborted) return;
-        const message = error instanceof Error ? error.message : String(error);
-        if (message !== lastError) logEvent('Application configuration could not be loaded.', 'error', undefined, message);
-        lastError = message;
-        setApps((current) => current ?? defaultApps);
-      } finally {
-        refreshing = false;
+      const next = await reader.refresh();
+      if (!next) return;
+      if (next.error && next.error !== lastError) {
+        logEvent('Application configuration could not be loaded.', 'error', undefined, next.error);
       }
+      lastError = next.error;
+      setResult(next);
     }
-
     void refresh();
     window.addEventListener('focus', refresh);
     return () => {
       window.removeEventListener('focus', refresh);
-      lifetime.abort();
+      reader.cancel();
     };
-  }, [logEvent]);
+  }, [reader, logEvent]);
 
-  return apps;
+  if (!result) return null;
+  return {
+    ...result,
+    accept() {
+      if (!result.pending) return;
+      reader.accept(result.pending);
+      setResult({ current: result.pending, pending: undefined, affected: [], error: '' });
+    },
+  } satisfies Registration;
 }

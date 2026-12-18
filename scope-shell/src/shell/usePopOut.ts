@@ -6,7 +6,7 @@ import { CHECKPOINT_INTERVAL, isPopOutToken, POP_OUT_TIMEOUT, readPopOut, sendPo
 
 type Phase = 'standalone' | 'connecting' | 'unavailable' | 'active' | 'requesting' | 'returning' | 'returned';
 
-export function usePopOut(token: string | null, status: AppStatus | undefined) {
+export function usePopOut(token: string | null, status: AppStatus | undefined, implementation: string) {
   const opener = window.opener as Window | null;
   const [phase, setPhase] = useState<Phase>(() => token === null ? 'standalone' : isPopOutToken(token) && opener ? 'connecting' : 'unavailable');
   const [notice, setNotice] = useState<string>();
@@ -51,7 +51,7 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
       finalView.current = snapshot.state;
       // Freeze the source before the opener is allowed to mount the editor.
       flushSync(() => setPhase('returning'));
-      sendPopOut(opener, message.token, { type: 'return', state: snapshot.state });
+      sendPopOut(opener, message.token, { type: 'return', state: snapshot.state }, implementation);
     } else if (message.type === 'returned' && phase === 'returning') {
       setPhase('returned');
       window.close();
@@ -62,9 +62,9 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
     if (!opener || !isPopOutToken(token)) return;
     const listener = (event: MessageEvent<unknown>) => receive(event);
     window.addEventListener('message', listener);
-    sendPopOut(opener, token, { type: 'ready' });
+    sendPopOut(opener, token, { type: 'ready' }, implementation);
     return () => window.removeEventListener('message', listener);
-  }, [opener, token]);
+  }, [opener, token, implementation]);
 
   useEffect(() => {
     if (phase !== 'connecting' && phase !== 'requesting' && phase !== 'returning') return;
@@ -91,10 +91,10 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
     const now = Date.now();
     // An unchanged heartbeat lets a reloaded shell reconnect to this window.
     if (force || serialized !== lastCheckpoint.current.serialized || now - lastCheckpoint.current.sentAt >= 2_000) {
-      sendPopOut(opener, token, payload);
+      sendPopOut(opener, token, payload, implementation);
       lastCheckpoint.current = { serialized, sentAt: now };
     }
-  }, [opener, token]);
+  }, [opener, token, implementation]);
 
   const editing = phase === 'active' || phase === 'requesting';
   useEffect(() => {
@@ -115,7 +115,7 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
       return;
     }
     if (phase === 'returning') {
-      sendPopOut(opener, token, { type: 'return', state: finalView.current });
+      sendPopOut(opener, token, { type: 'return', state: finalView.current }, implementation);
       return;
     }
     const snapshot = view.current?.();
@@ -125,7 +125,7 @@ export function usePopOut(token: string | null, status: AppStatus | undefined) {
     }
     setNotice(undefined);
     setPhase('requesting');
-    sendPopOut(opener, token, { type: 'request-return' });
+    sendPopOut(opener, token, { type: 'request-return' }, implementation);
   }
 
   return { phase, notice, initialState, appReady, registerView, requestReturn, checkpoint };

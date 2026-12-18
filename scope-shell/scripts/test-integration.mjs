@@ -147,6 +147,7 @@ test('embedded bridge validates identity, lifecycle, payloads and snapshots', { 
   s.send('APP_READY');
   assert.equal((await s.receive()).type, 'APP_SUSPEND');
   assert.equal(s.reports.length, 1);
+  assert.equal(s.reports[0].level, 'initializing');
   assert.equal(s.snapshot(), undefined);
   s.bridge.setActive(true);
   assert.equal((await s.receive()).type, 'APP_RESUME');
@@ -295,4 +296,29 @@ test('legacy pages have no message bridge and never claim verified health', t =>
   assert.equal(child.postMessage.mock.callCount(), 0);
   assert.deepEqual(failures, []);
   assert.equal(reports.at(-1).level, 'warning');
+});
+
+test('replacement releases a dirty frame checkpoint and ignores late status and invalidations', { timeout: 3000 }, async t => {
+  const old = frameSession(t);
+  const updates = [];
+  t.after(subscribeDataChanges(names => updates.push(names)));
+  old.send('APP_READY');
+  await old.receive();
+  old.send('APP_STATE', { state: { draft: 'unsaved' }, dirty: true });
+  old.send('APP_CONFIRM', { requestId: 'draft', title: 'Review', message: 'Review draft?' });
+  await old.receive();
+  assert.equal(old.snapshot().dirty, true);
+  const closed = new Promise(resolve => old.peer.once('close', resolve));
+  old.bridge.close();
+  old.send('APP_STATUS', { status: { level: 'ready', summary: 'Stale' } });
+  old.send('DATA_CHANGED', { resources: ['nodes'] });
+  await closed;
+  const next = frameSession(t);
+  next.send('APP_READY');
+  await next.receive();
+  assert.equal(old.snapshot(), undefined);
+  assert.equal(next.snapshot(), undefined);
+  assert.equal(old.reports.length, 1);
+  assert.equal(next.reports[0].level, 'initializing');
+  assert.deepEqual(updates, []);
 });

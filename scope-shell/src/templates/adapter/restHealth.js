@@ -32,7 +32,7 @@ export function startHealth(panel, context) {
     dirty = false;
     pending = refresh.disabled = true;
     try {
-      const response = await fetch(context.apiBaseUrl + endpoint, { signal, headers: { Accept: 'application/json' } });
+      const response = await fetch((context.apiBaseFor?.(endpoint) ?? context.apiBaseUrl) + endpoint, { signal, headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error('Request failed');
       const data = await response.json();
       if (signal.aborted) return;

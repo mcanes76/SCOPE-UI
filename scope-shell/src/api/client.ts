@@ -2,21 +2,22 @@
  * REST client used by the shell and every application.
  *
  * Code calls `api.get('/nodes')`, `api.post('/blos/groups', body)` and so on.
- * Every call is a real HTTP request to VITE_API_BASE_URL (default /api).
+ * Requests use the deployment profile for their owning service.
  *
  * In "mock" mode the Vite dev server answers /api itself (scripts/mockApiPlugin.ts)
  * and saves changes to the JSON files in mock-api/. In "live" mode /api goes to
  * the real backend. The client code is the same either way.
  */
 import { ApiError } from './errors';
+import { mixed, owner, profile, type Service } from './profiles';
+export { API_MODE, API_BASE_URL } from './profiles';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export const API_MODE: 'mock' | 'live' = import.meta.env.VITE_API_MODE === 'live' ? 'live' : 'mock';
-export const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '');
-
-async function send<T>(method: HttpMethod, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(API_BASE_URL + path, {
+async function send<T>(method: HttpMethod, path: string, body?: unknown, signal?: AbortSignal, service?: Service): Promise<T> {
+  const route = profile(owner(path) ?? service);
+  if (mixed && route.mode === 'live' && method !== 'GET') throw new ApiError(405, 'Mixed live routes are read-only.');
+  const response = await fetch(route.base + path, {
     method,
     headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -34,6 +35,10 @@ async function send<T>(method: HttpMethod, path: string, body?: unknown, signal?
     throw new ApiError(response.status, message);
   }
   return data as T;
+}
+
+export function getPrivate<T>(id: string, path: string, signal?: AbortSignal) {
+  return send<T>('GET', path, undefined, signal, `app:${id}`);
 }
 
 export const api = {

@@ -1,10 +1,10 @@
-import { API_BASE_URL } from './client';
+import { profile } from './profiles';
 
 export const resourceNames = ['groups', 'connectivity', 'sensors', 'nodes'] as const;
 export type ChangedResource = typeof resourceNames[number];
 
 const channel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
-  ? new BroadcastChannel(`scope-data:${API_BASE_URL}`)
+  ? new BroadcastChannel('scope-data:v2')
   : null;
 
 type Listener = (resources: readonly ChangedResource[], sender?: object) => void;
@@ -19,8 +19,18 @@ function notify(resources: readonly ChangedResource[], sender?: object) {
   for (const listener of subscribers) listener(resources, sender);
 }
 
+function channelKey(name: ChangedResource) {
+  return profile(name === 'sensors' ? 'sensors' : 'network').key;
+}
+
+function broadcast(resources: readonly ChangedResource[]) {
+  channel?.postMessage(resources.map(name => ({ name, source: channelKey(name) })));
+}
+
 channel?.addEventListener('message', ({ data }) => {
-  if (Array.isArray(data)) notify(resourceNames.filter(name => data.includes(name)));
+  if (!Array.isArray(data)) return;
+  const changed = resourceNames.filter(name => data.some(r => r?.name === name && r.source === channelKey(name)));
+  if (changed.length) notify(changed);
 });
 import.meta.hot?.dispose(() => channel?.close());
 
@@ -36,10 +46,10 @@ export function watchDataChanges(resource: ChangedResource, refresh: () => Promi
 
 export function publishDataChanges(...resources: ChangedResource[]) {
   notify(resources, localWrite);
-  channel?.postMessage(resources);
+  broadcast(resources);
 }
 
 export function publishHostedChanges(sender: object, resources: readonly ChangedResource[]) {
   notify(resources, sender);
-  channel?.postMessage(resources);
+  broadcast(resources);
 }

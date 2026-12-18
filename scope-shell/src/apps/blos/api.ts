@@ -1,3 +1,4 @@
+import { profile } from '../../api/profiles';
 import { api } from '../../api/client';
 import { publishDataChanges, watchDataChanges } from '../../api/dataChanges';
 import { ApiError } from '../../api/errors';
@@ -9,7 +10,7 @@ import { refreshNodes } from '../../shared/api/nodes';
 export type MulticastGroup = NetworkGroup;
 type JoinResult = MulticastGroup & { blosDisabledReason?: string };
 
-const groups = createResource((signal) => api.get<MulticastGroup[]>('/blos/groups', signal));
+const groups = createResource((signal) => api.get<MulticastGroup[]>('/blos/groups', signal), undefined, () => profile('network').key);
 watchDataChanges('groups', groups.invalidate);
 
 /** GET /blos/groups */

@@ -34,7 +34,7 @@ export async function promptApp(checkId, input = process.stdin, output = process
   }
 
   try {
-    output.write('\nCreate a SCOPE application\nPress Enter for a default or type /cancel to stop.\n\n');
+    output.write('\nCreate a bundled SCOPE application\nFor deployment-only URLs use Applications in SCOPE or create:app -- --help for --catalog.\nPress Enter for a default or type /cancel to stop.\n\n');
     const name = await ask('Application name', undefined, value => {
       if (!value) throw new Error('Enter a display name.');
       return value;

@@ -8,7 +8,7 @@ export function start(api, state, doc = document) {
     counter.textContent = draft.value.length + ' / 4000';
     clear.disabled = busy || !draft.value;
     draft.readOnly = busy;
-    api?.setState({ draft: draft.value }, busy);
+    api?.setState({ draft: draft.value }, busy, !!draft.value);
   }
   draft.oninput = () => update();
   clear.onclick = async () => {

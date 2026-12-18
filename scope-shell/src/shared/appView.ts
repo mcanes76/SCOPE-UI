@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 export interface AppViewSnapshot {
   state: unknown;
   busy?: boolean;
+  dirty?: boolean;
 }
 
 export type CaptureAppView = () => AppViewSnapshot;

@@ -1,3 +1,4 @@
+import { profile } from '../../api/profiles';
 /** Node service shared by BLOS and Display. */
 import { api } from '../../api/client';
 import { publishDataChanges, watchDataChanges } from '../../api/dataChanges';
@@ -37,7 +38,7 @@ export interface NodeRecord extends NetworkNode {
   status: NodeStatus;
 }
 
-const nodes = createResource((signal) => api.get<NodeRecord[]>('/nodes', signal));
+const nodes = createResource((signal) => api.get<NodeRecord[]>('/nodes', signal), undefined, () => profile('network').key);
 watchDataChanges('nodes', nodes.invalidate);
 export const refreshNodes = nodes.invalidate;
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
-import { API_MODE } from '../../api/client';
+import { networkMode } from '../../api/profiles';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
 import DiscoveryPanel from './DiscoveryPanel';
@@ -67,6 +67,7 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
   const nodeWritePending = addNode.isPending || updateNode.isPending || removeNode.isPending;
   useAppView(viewTransfer, () => ({
     state: { tab, selectedGroupId, selectedNodeId, newName, assignTo, renaming, topologyCamera: topologyCamera.current, topologyGroupId, collapsedGroups, nodeDraft, existingNodeSelection } satisfies BlosView,
+    dirty: !!newName || !!renaming || JSON.stringify(nodeDraft) !== JSON.stringify(initialNodeDraft),
     busy: createGroup.isPending || joinGroup.isPending || leaveGroup.isPending || renameGroup.isPending || deleteGroup.isPending || nodeWritePending || setNodeBlos.isPending || setNodeGroup.isPending,
   }));
 
@@ -195,8 +196,8 @@ export default function BlosApp({ shell, viewTransfer }: ScopeAppProps) {
               <section className="card ownship-summary" aria-label="Ownship Node">
                 <h3>Ownship Node</h3>
                 <NodeTable label="Ownship node" nodes={[ownship]} ownshipBlosAction={
-                  <Button small disabled={API_MODE !== 'mock' || setNodeBlos.isPending}
-                    title={API_MODE !== 'mock' ? 'Ownship BLOS control is unavailable in Live API mode' : undefined}
+                  <Button small disabled={networkMode !== 'mock' || setNodeBlos.isPending}
+                    title={networkMode !== 'mock' ? 'Ownship BLOS control is unavailable in Live API mode' : undefined}
                     onClick={() => {
                       const active = ownship.layers?.blos !== true;
                       void run(() => setNodeBlos.mutateAsync({ id: ownship.id, active }), `${active ? 'activated' : 'deactivated'} ownship BLOS.`);

@@ -1,7 +1,8 @@
 import { initializing } from './shell/health';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { defaultApps, findBundledApp } from './apps/registry';
+import { identity } from './apps/registry';
+import { useRegisteredApps } from './shell/useRegisteredApps';
 import logo from './assets/scope-logo.png';
 import { Button, StatusTag } from './shared/ui';
 import { HostedApp } from './shell/AppHost';
@@ -15,10 +16,10 @@ import './theme/civic-blue.css';
 import './theme/base.css';
 import './theme/shell.css';
 
-function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | null }) {
+function StandaloneApp({ app, token, notice }: { notice?: string; app: ScopeAppManifest; token: string | null }) {
   const { statuses, events } = useShellState();
   const status = statuses[app.id];
-  const popOut = usePopOut(token, status);
+  const popOut = usePopOut(token, status, identity(app));
   const managed = popOut.phase !== 'standalone';
   const mounted = popOut.phase === 'standalone' || popOut.phase === 'active' || popOut.phase === 'requesting' || popOut.phase === 'returning';
   return (
@@ -43,6 +44,7 @@ function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | 
             </Button>
           )}
         </div>
+        {notice && <div role="alert" className="catalog-notice">{notice}</div>}
         {popOut.notice && <div className="muted" role="status">{popOut.notice}</div>}
         <section className="app-host" aria-label={app.name} inert={popOut.phase === 'returning'}>
           {mounted && (
@@ -63,27 +65,38 @@ function StandaloneApp({ app, token }: { app: ScopeAppManifest; token: string | 
   );
 }
 
-function SelectApp({ requestedId }: { requestedId: string | null }) {
+function SelectApp({ requestedId, apps }: { requestedId: string | null; apps: readonly ScopeAppManifest[] }) {
   return (
     <main className="query-state full">
-      <strong>{requestedId ? `No bundled application is named “${requestedId}”.` : 'Choose a SCOPE application'}</strong>
-      {defaultApps.map((app) => <a key={app.id} href={`?app=${encodeURIComponent(app.id)}`}>{app.name}</a>)}
+      <strong>{requestedId ? `No enabled application is named “${requestedId}”.` : 'Choose a SCOPE application'}</strong>
+      {apps.map((app) => <a key={app.id} href={`?app=${encodeURIComponent(app.id)}`}>{app.name}</a>)}
     </main>
   );
 }
 
 const params = new URLSearchParams(window.location.search);
 const requestedId = params.get('app');
-const app = findBundledApp(requestedId ?? undefined);
-if (app) document.title = `${app.name} | SCOPE`;
+function CatalogEntry() {
+  const registration = useRegisteredApps();
+  const app = registration?.current.apps.find(entry => entry.id === requestedId);
+  useEffect(() => { if (app) document.title = app.name + ' | SCOPE'; }, [app]);
+  if (!registration) return <div role="status">Loading applications...</div>;
+  const pending = registration.affected.includes(requestedId ?? '');
+  if (app) {
+    const notice = registration.error || (pending ? 'Configuration changed. Save and return or close this window before reopening.' : '');
+    return <StandaloneApp key={identity(app)} app={app} token={params.get('popout')} notice={notice} />;
+  }
+  return <>
+    {registration.error && <div className="catalog-notice" role="alert">{registration.error}</div>}
+    <SelectApp apps={registration.current.apps} requestedId={requestedId} />
+  </>;
+}
 
 const root = createRoot(document.getElementById('root')!);
 import.meta.hot?.dispose(() => root.unmount());
 
 root.render(
   <StrictMode>
-    {app ? (
-      <ShellProvider><StandaloneApp app={app} token={params.get('popout')} /></ShellProvider>
-    ) : <SelectApp requestedId={requestedId} />}
+    <ShellProvider><CatalogEntry /></ShellProvider>
   </StrictMode>,
 );

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { API_MODE } from '../../api/client';
+import { networkMode } from '../../api/profiles';
 import { errorMessage } from '../../api/errors';
 import type { NetworkGroup } from '../../shared/api/network';
 import type { NodeRecord } from '../../shared/api/nodes';
@@ -25,7 +25,7 @@ export function ExistingNodeControls({ inventory, groups, selection, onSelection
   const node = inventory.find((entry) => entry.id === selection.nodeId);
   const group = groups.find((entry) => entry.members.includes(selection.nodeId));
   const destination = groups.find((entry) => entry.id === selection.groupId);
-  const canEdit = API_MODE === 'mock';
+  const canEdit = networkMode === 'mock';
   const blosActive = node?.layers?.blos === true;
 
   async function update(action: () => Promise<string | void>, success: string) {

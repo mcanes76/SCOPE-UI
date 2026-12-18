@@ -14,6 +14,8 @@ import type { HealthLevel } from '../shared/status';
 export type AppLoader = () => Promise<{ default: ComponentType<ScopeAppProps> }>;
 
 interface ManifestBase {
+  /** Runtime identity for safe implementation changes. */
+  implementation?: string;
   /** Stable id, used in the URL: /apps/<id>. */
   id: string;
   /** Label in the navigation. */
@@ -56,9 +58,10 @@ export interface AdapterContext extends Pick<ShellApi, 'setStatus' | 'logEvent'>
   readonly initialState: unknown;
   readonly active: boolean;
   readonly apiBaseUrl: string;
+  apiBaseFor(path: string): string;
   confirm(options: ConfirmOptions): Promise<boolean>;
   reportError(message: string): void;
-  setState(state: unknown, busy?: boolean): void;
+  setState(state: unknown, busy?: boolean, dirty?: boolean): void;
   dataChanged(...resources: ChangedResource[]): void;
 }
 

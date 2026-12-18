@@ -7,7 +7,7 @@ import type { useDetachedApps } from './useDetachedApps';
 export interface DiagnosticInput {
   apps: readonly ScopeAppManifest[];
   activeId?: string;
-  source: 'mock' | 'live';
+  source: 'mock' | 'live' | 'mixed';
   system: ReturnType<typeof useSystemStatus>;
   windows: ReturnType<typeof useDetachedApps>['windows'];
 }

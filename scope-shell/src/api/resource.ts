@@ -32,7 +32,8 @@ async function readWithRetry<T>(read: (signal: AbortSignal) => Promise<T>, signa
 }
 
 /** One cache and one in-flight read per resource in this browser document. */
-export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pollInterval?: number): Resource<T> {
+export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pollInterval?: number, sourceKey?: () => string): Resource<T> {
+  let source = sourceKey?.();
   const listeners = new Set<() => void>();
   const loading: ResourceSnapshot<T> = { data: undefined, error: null, isError: false, isLoading: true };
   let snapshot = loading;
@@ -56,17 +57,27 @@ export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pol
     discarded?.controller.abort();
   }
 
+  function resetSource() {
+    const next = sourceKey?.();
+    if (next === source) return;
+    discardPendingRead();
+    source = next;
+    updatedAt = -Infinity;
+    publish(loading);
+  }
+
   function refetch() {
+    resetSource();
     if (pending) return pending.promise;
 
     const controller = new AbortController();
     const { signal } = controller;
     const promise = readWithRetry(read, signal).then(
       (data) => {
-        if (!signal.aborted) publishData(data);
+        if (!signal.aborted && source === sourceKey?.()) publishData(data);
       },
       (error: unknown) => {
-        if (!signal.aborted) publish({ ...snapshot, error, isError: true, isLoading: false });
+        if (!signal.aborted && source === sourceKey?.()) publish({ ...snapshot, error, isError: true, isLoading: false });
       },
     ).finally(() => {
       if (pending?.controller === controller) pending = undefined;
@@ -84,6 +95,7 @@ export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pol
 
   return {
     subscribe(listener) {
+      resetSource();
       listeners.add(listener);
       if (Date.now() - updatedAt >= STALE_TIME) void refetch();
       if (pollInterval !== undefined && pollTimer === undefined) {
@@ -99,10 +111,11 @@ export function createResource<T>(read: (signal: AbortSignal) => Promise<T>, pol
         }
       };
     },
-    getSnapshot: () => snapshot,
+    getSnapshot: () => source === sourceKey?.() ? snapshot : loading,
     refetch,
     invalidate,
     update(updater) {
+      if (source !== sourceKey?.()) return invalidate();
       if (snapshot.data === undefined) return invalidate();
       const data = updater(snapshot.data);
       if (Object.is(data, snapshot.data)) return Promise.resolve();

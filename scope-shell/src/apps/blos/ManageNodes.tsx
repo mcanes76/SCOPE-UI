@@ -1,6 +1,6 @@
 import { Button } from '../../shared/ui';
 import { useEffect, type Dispatch, type FormEvent, type SetStateAction } from 'react';
-import { API_MODE } from '../../api/client';
+import { networkMode } from '../../api/profiles';
 import type { AddNetworkNode, NetworkGroup, UpdateNetworkNode } from '../../shared/api/network';
 import type { NetworkNode } from '../../shared/api/nodes';
 import { isValidNodeId, MAX_NODE_ID, MIN_NODE_ID, nodesInGroup, supportsBlosLink } from './topologyNodes';
@@ -36,7 +36,7 @@ interface Props {
 }
 
 export function ManageNodes({ groups, group, inventory, selectGroup, draft, setDraft, busy, add, update, remove }: Props) {
-  const canEdit = API_MODE === 'mock';
+  const canEdit = networkMode === 'mock';
   const configured = groups.flatMap((owner) => (owner.managedNodes ?? []).map((node) => ({ owner, node })));
   const selected = configured.find(({ node }) => node.id === draft.configuredId);
   const targets = group && draft.layer === 'blos' && draft.layers.blos ? nodesInGroup(group, inventory).filter(supportsBlosLink) : [];
@@ -131,6 +131,7 @@ export function ManageNodes({ groups, group, inventory, selectGroup, draft, setD
               {draft.layer === 'blos' && <p className="note node-field-wide">Both nodes must have BLOS set to Active.</p>}
             </>
           )}
+          <Button type="button" className="node-field-wide" onClick={() => setDraft(initialNodeDraft)}>Clear node draft</Button>
           <Button variant="primary" className="node-field-wide" type="submit" disabled={!selected && draft.layer === 'blos' && !targetId}>
             {selected ? 'Update Node' : 'Add Node'}
           </Button>

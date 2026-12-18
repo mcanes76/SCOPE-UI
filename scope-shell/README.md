@@ -4,6 +4,43 @@ React + TypeScript + Vite front end for SCOPE. The shell is the container: heade
 
 The look follows the DISCO reference in `../_Architecture/SCOPE-Operator-Standalone-DISCO.html`. The full architecture and developer notes are in `../_Architecture/SCOPE-Reference-Architecture.html` (Architecture, Developer Notes, Testing & Diagnostics, [App Integration](../_Architecture/SCOPE-Reference-Architecture.html#integration), [Hosting Models](../_Architecture/SCOPE-Reference-Architecture.html#hosting) and [Application Templates](../_Architecture/SCOPE-Reference-Architecture.html#templates)). This README is the short version. When the two disagree, fix both.
 
+## Quick start for app integration
+
+Open the [offline integration guide](../_Architecture/SCOPE-Application-Integration-Guide.html), [reference walkthrough](../_Architecture/SCOPE-Reference-Architecture.html#i-quick-start) or [Application Integration ICD v1](../_Architecture/SCOPE-Application-Integration-ICD.md). Commands below run in `scope-shell/` after installation.
+
+| Deliverable | Command |
+|---|---|
+| Bundled React view | `npm run create:app -- my-view "My View" --hosting react` |
+| Trusted DOM module | `npm run create:app -- my-module "My Module" --hosting adapter` |
+| New bridged page and bundled manifest | `npm run create:app -- my-page "My Page" --hosting embedded` |
+| Existing approved page, catalog JSON on stdout | `node scripts/create-app.mjs native-los "Native-LOS" --catalog --url integration/native-los.html --bridge` |
+
+The first three require a build for deployment. The last prints a draft. Use **Applications** in the header to import, validate, edit and export a catalog. Only an authorized deployment engineer can install the file. A browser download leaves the running deployment unchanged.
+
+### Try a catalog without rebuilding
+
+Start `npm run dev`. In a second PowerShell terminal in `scope-shell/`, use the following commands **one at a time** against a local stock checkout. Each example replaces the whole file. Keep your backup and merge entries in Application Manager for customized deployments.
+
+```powershell
+$backup = New-TemporaryFile
+Copy-Item public/scope-apps.json $backup.FullName
+Copy-Item examples/catalog/native-los.json public/scope-apps.json
+# Refocus SCOPE. Visit /apps/native-los and /standalone.html?app=native-los.
+Copy-Item examples/catalog/replace-blos.json public/scope-apps.json
+# Refocus, choose Review applications, then Activate deployed changes.
+# Visit /apps/blos and /standalone.html?app=blos.
+Copy-Item examples/catalog/native-los.json public/scope-apps.json
+# Repeat review to restore bundled BLOS while keeping Native-LOS.
+Copy-Item $backup.FullName public/scope-apps.json
+# Refocus and review removal of the fixture.
+```
+
+Save drafts and return managed windows before activation. Reopen direct standalone windows. [All fixtures](examples/catalog/all-fixtures.json) also replaces Display and Sensor Alignment. These pages exercise integration only. They do not control devices.
+
+For a local mixed environment start `npm run fixture:service`, then `npm run dev:mixed` in another terminal. System status uses the local REST fixture through `/scope-live`. Network and sensors stay on mock `/api`. Stop the fixture to exercise failure. See the ICD for profiles, HTTPS policy, shared data and rollback.
+
+Run `npm run test:browser` for an optional local browser check. It starts a temporary loopback Vite server, uses a separate headless Chrome profile and serves test catalogs from memory. Set `CHROME_BIN` to your Chrome executable if needed. The smoke test checks the bridge, keyboard pane controls, pop-out draft transfer, manager preview and cancellation, blocked activation, restoration and standalone launch.
+
 ## Prerequisites
 
 - **Node.js 22.12 or later** (current LTS recommended), which includes npm 10 or later. `package.json` declares `"engines": { "node": ">=22.12.0" }`. Vite 8 itself also accepts Node 20.19, but Node 20 is end of life and the project is not tested on it.
@@ -97,11 +134,11 @@ The shell discovers bundled apps through their manifests. To enable, disable, or
 
 The shell loads the active app and starts lightweight health monitors for the other bundled apps. On first visit, the full view replaces its monitor and reuses the same data resources. Opened views stay mounted when hidden so drafts and selections survive navigation. Returning a pop-out also restores its view, even in the background.
 
-Unlisted apps use their manifest order and are enabled by default. The shell reads the file at startup and when its window regains focus. Ranking uses the lowest order first, then the app name. If the active app is disabled, the first enabled app opens. Reordering keeps enabled apps mounted. Disabling an app unmounts it, clears its status, and cancels any open confirmation it owns. Configuration errors appear in Recent activity. A failed read keeps the last valid list, or uses the bundled defaults on first load. A missing file uses the bundled defaults.
+Unlisted apps use their manifest order and are enabled by default. The shell reads the file at startup and when its window regains focus. Ranking uses the lowest order first, then the app name. After activation, if the active app is disabled, the first enabled app opens. Reordering keeps enabled apps mounted. Disabling an app unmounts it, clears its status, and cancels any open confirmation it owns. Configuration errors appear in Recent activity. A failed read keeps the last valid list, or uses the bundled defaults on first load. A missing file (404) requests bundled defaults. Changes that would unmount a running view wait for review.
 
 ### Standalone apps
 
-Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalone.html?app=calibration`. Each URL runs one app with its own React root, page-local resource cache, status, and confirmation dialog. `/standalone.html` lists the available apps. Standalone entries use the same REST configuration as the shell. `scope-apps.json` controls shell visibility. Authorization belongs to the API or deployment host.
+Open `/standalone.html?app=blos`, `/standalone.html?app=display`, or `/standalone.html?app=calibration`. Each URL runs one app with its own React root, page-local resource cache, status, and confirmation dialog. `/standalone.html` lists the available apps. Standalone entries use the same REST configuration as the shell. `scope-apps.json` controls visibility in both entry points. Disabled IDs are unavailable in standalone. Authorization belongs to the API or deployment host.
 
 ### Pop out and return
 

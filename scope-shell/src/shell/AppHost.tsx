@@ -65,11 +65,12 @@ function AppSlot({ active, returned, ...props }: HostedAppProps & { active: bool
     monitor={!opened && !!props.app.loadMonitor} />;
 }
 
-function DetachedApp({ app, status }: { app: ScopeAppManifest; status?: AppStatus }) {
+function DetachedApp({ app, status, conflict }: { conflict: boolean; app: ScopeAppManifest; status?: AppStatus }) {
   const shellApi = useAppShellApi(app.id, app.name);
   useEffect(() => {
     shellApi.setStatus(status ?? initializing);
   }, [shellApi, status]);
+  if (conflict) return <div className="query-state" role="alert">Save your work and close the previous {app.name} window before using this version.</div>;
   if (status?.level === 'reconnecting') return <div className="query-state" role="status">Reconnecting to {app.name}...</div>;
   return <div className="query-state"><strong>{app.name} is open in another window.</strong><span>Use Return to shell in that window to bring it back.</span></div>;
 }
@@ -88,9 +89,9 @@ export function AppHost({ apps, activeId, popOut }: {
       {apps.map((app) => {
         const windowState = popOut.windows.get(app.id);
         return (
-          <section key={app.id} className="app-host" hidden={app.id !== activeId} inert={windowState?.phase === 'opening'} aria-label={app.name}>
-            {windowState?.phase === 'detached' || windowState?.phase === 'reconnecting'
-              ? <DetachedApp app={app} status={windowState.phase === 'reconnecting' ? reconnecting : windowState.status} />
+          <section key={app.implementation ?? app.id} className="app-host" hidden={app.id !== activeId} inert={windowState?.phase === 'opening'} aria-label={app.name}>
+            {windowState?.phase === 'detached' || windowState?.phase === 'reconnecting' || windowState?.phase === 'conflict'
+              ? <DetachedApp conflict={windowState.phase === 'conflict'} app={app} status={windowState.phase === 'reconnecting' ? reconnecting : windowState.status} />
               : <AppSlot app={app} active={app.id === activeId && !windowState}
                   returned={popOut.returnedViews.has(app.id)} initialState={popOut.returnedViews.get(app.id)}
                   registerView={popOut.registerView} />}

@@ -7,7 +7,7 @@ Use the header’s Appearance dropdown to switch between DISCO Dark and neutral-
 | Folder | What it is |
 | --- | --- |
 | [`scope-shell/`](scope-shell/README.md) | The application. React 19, TypeScript, Vite 8. Start here. |
-| [`_Architecture/`](_Architecture/) | [Reference architecture and Developer Notes](_Architecture/SCOPE-Reference-Architecture.html) for the running shell, and the [DISCO visual prototype](_Architecture/SCOPE-Operator-Standalone-DISCO.html). |
+| [`_Architecture/`](_Architecture/) | [Reference architecture and Developer Notes](_Architecture/SCOPE-Reference-Architecture.html) for the running shell, [application integration guide](_Architecture/SCOPE-Application-Integration-Guide.html), [ICD v1](_Architecture/SCOPE-Application-Integration-ICD.md) and the [DISCO visual prototype](_Architecture/SCOPE-Operator-Standalone-DISCO.html). |
 | [`design-studio-shell/`](design-studio-shell/README.md) | The earlier SCOPE Design Studio used for design exploration. Separate from `scope-shell`; nothing in the application depends on it. |
 
 ## Quick start

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { API_MODE } from '../../api/client';
+import { networkMode } from '../../api/profiles';
 import type { ScopeAppProps } from '../../shell/contracts';
 import NodeInventory from './NodeInventory';
 import { useVisited } from '../../shared/useVisited';
@@ -25,7 +25,7 @@ interface DisplayView {
   showRoads: boolean;
 }
 
-const INITIAL_VIEW: GlobeView = API_MODE === 'mock'
+const INITIAL_VIEW: GlobeView = networkMode === 'mock'
   ? { lat: 34.0, lon: -84.3, zoom: 8 }
   : { lat: 30.5, lon: -86, zoom: 4.2 };
 const NATIVE_LOS_FOCUS_ZOOM = 72;
@@ -107,7 +107,7 @@ export default function DisplayApp({ shell, viewTransfer }: ScopeAppProps) {
             showRivers={showRivers}
             showRoads={showRoads}
             initialView={INITIAL_VIEW}
-            fitOnReset={API_MODE === 'mock'}
+            fitOnReset={networkMode === 'mock'}
             restoredView={initial?.camera}
             focus={focus}
           />

@@ -1,0 +1,5 @@
+body { font: 1rem/1.6 system-ui; background: #0d1727; color: #eef4ff; padding: 1rem; }
+main { max-width: 38rem; margin: auto; }
+p { color: #62dfd0; }
+input, button { font: inherit; padding: .5rem; border-radius: .45rem; border: 1px solid #617492; color: inherit; background: #192940; margin: .3rem; }
+button { cursor: pointer; }

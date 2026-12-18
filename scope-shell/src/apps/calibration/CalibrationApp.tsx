@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { API_MODE } from '../../api/client';
+import { sensorMode } from '../../api/profiles';
 import { errorMessage } from '../../api/errors';
 import type { ScopeAppProps } from '../../shell/contracts';
 import { useAppView } from '../../shared/appView';
@@ -24,7 +24,7 @@ export default function CalibrationApp({ shell, viewTransfer }: ScopeAppProps) {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const sensors = useSensorData(shell, pending);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const canAlign = API_MODE === 'mock';
+  const canAlign = sensorMode === 'mock';
 
   useAppView(viewTransfer, () => ({ state: null, busy: inFlight.current.size > 0 }));
 

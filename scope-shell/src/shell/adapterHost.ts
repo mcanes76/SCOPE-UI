@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api/client';
+import { appProfile, owner, profile } from '../api/profiles';
 import { publishHostedChanges, resourceNames, subscribeDataChanges } from '../api/dataChanges';
 import type { AdapterAppManifest, AdapterInstance, ScopeAppProps } from './contracts';
 import { initializing } from './health';
@@ -69,7 +69,8 @@ export function mountAdapter(container: HTMLElement, options: AdapterOptions) {
     clearTimeout(timer);
     active = options.active();
     const view = mount(root, {
-      signal, active, apiBaseUrl: API_BASE_URL,
+      signal, active, apiBaseUrl: appProfile(app.id).base,
+      apiBaseFor: path => profile(owner(path) ?? `app:${app.id}`).base,
       initialState: structuredClone(viewTransfer?.initialState),
       reportError: fail,
       setStatus(status) {
@@ -91,8 +92,8 @@ export function mountAdapter(container: HTMLElement, options: AdapterOptions) {
           return !signal.aborted && result;
         } finally { confirming = false; }
       },
-      setState(state, busy) {
-        if (!signal.aborted) checkpoint.update(state, busy);
+      setState(state, busy, dirty) {
+        if (!signal.aborted) checkpoint.update(state, busy, dirty);
       },
       dataChanged(...resources) {
         if (!signal.aborted && resources.length && resources.every(name => allowed.includes(name))) {

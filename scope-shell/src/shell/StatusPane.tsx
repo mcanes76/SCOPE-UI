@@ -3,7 +3,7 @@ import { Diagnostics } from './SystemDiagnostics';
 import type { DiagnosticInput } from './diagnostics';
 import { ActivityLog, LocalTime } from './ActivityLog';
 import { connectionLabel, initializing, inventory } from './health';
-import { API_BASE_URL, API_MODE } from '../api/client';
+import { mixed, sourceLabel, systemProfile } from '../api/profiles';
 import { statusTone, type HealthLevel } from '../shared/status';
 import { Button, StatusTag } from '../shared/ui';
 import type { ScopeAppManifest } from './contracts';
@@ -71,21 +71,21 @@ export function StatusPane({ apps, pane, active, windows }: { windows: Diagnosti
               </StatusTag>}
           </div>
           <dl className="kv">
-            <dt>Source</dt><dd>{API_MODE === 'mock' ? 'Mock API' : 'Live REST'}</dd>
+            <dt>Source</dt><dd>{sourceLabel + ' / system ' + systemProfile.mode}</dd>
             <dt>Last response</dt><dd>{system.updatedAt !== undefined ? <LocalTime time={new Date(system.updatedAt)} /> : system.isError ? 'None' : 'Pending'}</dd>
           </dl>
           {system.isError && <p className="card-note error-text">Status check failed. {system.data && 'Showing the last successful response.'}</p>}
           <details className="status-details">
             <summary>Connection details</summary>
             <dl className="kv">
-              <dt>API root</dt><dd className="mono">{API_BASE_URL}</dd>
+              <dt>API root</dt><dd className="mono">{systemProfile.base}</dd>
               {system.data?.environment && <><dt>Environment</dt><dd>{system.data.environment}</dd></>}
             </dl>
             {!system.isError && system.data?.message && <p className="card-note">{system.data.message}</p>}
           </details>
           <div className="actions">
             {system.isError && <Button small onClick={() => void system.refetch()}>Retry connection</Button>}
-            <Diagnostics apps={apps} activeId={active?.id} source={API_MODE} system={system} windows={windows} />
+            <Diagnostics apps={apps} activeId={active?.id} source={mixed ? 'mixed' : systemProfile.mode} system={system} windows={windows} />
           </div>
         </section>
 
