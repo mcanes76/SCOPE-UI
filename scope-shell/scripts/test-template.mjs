@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { createServer } from 'vite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { resolveConfig } from '../src/templates/common/config.mjs';
 
 test('shared configuration derives a name and preserves the React defaults', () => {
@@ -28,11 +30,20 @@ test('invalid settings and unavailable hosts cannot fall back to a React templat
   assert.throws(() => resolve({ identityColor: 'blue' }), /hex color/);
 });
 
+function openProject(root) {
+  return createServer({
+    root, configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+}
+
 async function project(t) {
   // Keep the fixture beside src so it can use the installed packages without entering the catalog.
   const root = await mkdtemp(join(import.meta.dirname, '..', '.template-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await cp('src', join(root, 'src'), { recursive: true });
+  await cp('tsconfig.json', join(root, 'tsconfig.json'));
   await cp('scripts/create-app.mjs', join(root, 'scripts/create-app.mjs'));
   await cp('scripts/prompt-app.mjs', join(root, 'scripts/prompt-app.mjs'));
   const generate = (...args) => promisify(execFile)(process.execPath, ['scripts/create-app.mjs', ...args], { cwd: root });
@@ -47,29 +58,32 @@ async function project(t) {
 test('interactive generator derives defaults and waits for explicit approval', async t => {
   const { apps, interactive } = await project(t);
   const initial = await readdir(apps);
-  for (const answers of [['/cancel'], ['Mission Board'], ['Mission Board', '', '', '', '', '']]) {
+  for (const answers of [['/cancel'], ['Mission Board'], ['Mission Board', '', '', '', '', '', '']]) {
     const { stdout } = await interactive(...answers);
     assert.match(stdout, /Cancelled. No files created/);
     assert.deepEqual(await readdir(apps), initial);
   }
-  const { stdout } = await interactive('Mission Board', '', '', '', '', 'yes');
+  const { stdout } = await interactive('Mission Board', '', '', '', '', '', 'yes');
   assert.match(stdout, /Mission Board \(React\)/);
   assert.match(stdout, /standalone.html\?app=mission-board/);
   const manifest = await readFile(join(apps, 'mission-board/manifest.ts'), 'utf8');
   assert.match(manifest, /id: "mission-board"/);
   assert.match(manifest, /identityColor: "#49E2CD"/);
   assert.match(manifest, /order: 40,/);
+  assert.match(stdout, /Local only/);
+  const health = await readFile(join(apps, 'mission-board/health.ts'), 'utf8');
+  assert.doesNotMatch(health, /api\/|fetch\(/);
 });
 
 test('interactive generator retries invalid answers and applies custom settings', async t => {
-  const { apps, interactive } = await project(t);
+  const { root, apps, interactive } = await project(t);
   await mkdir(join(apps, 'reserved'));
   const { stdout } = await interactive(
     '', 'Team "A"', '../bad', 'session-notes', 'reserved', 'team-workspace',
-    'unknown', 'react', 'red', '#aabbcc', '1.5', '0', 'maybe', 'Y',
+    'unknown', 'react', 'https://invalid.example', '/reports/daily', 'red', '#aabbcc', '1.5', '0', 'maybe', 'Y',
   );
   for (const message of ['display name', 'portable folder', 'already registered', 'Folder already exists',
-    'listed hosting model', 'hex color', 'whole number', 'yes or no']) {
+    'listed hosting model', 'API path', 'hex color', 'whole number', 'yes or no']) {
     assert.ok(stdout.includes(message), message);
   }
   const manifest = await readFile(join(apps, 'team-workspace/manifest.ts'), 'utf8');
@@ -77,6 +91,26 @@ test('interactive generator retries invalid answers and applies custom settings'
   assert.match(manifest, /order: 0,/);
   assert.match(manifest, /identityColor: "#aabbcc"/);
   assert.deepEqual(await readdir(join(apps, 'reserved')), []);
+  const health = await readFile(join(apps, 'team-workspace/health.ts'), 'utf8');
+  assert.ok(health.includes('const endpoint = "/reports/daily";'));
+  assert.doesNotMatch(health, /\/items|useNodes/);
+  const vite = await openProject(root);
+  try {
+    const { readRecordCount } = await vite.ssrLoadModule('/src/apps/team-workspace/health.ts');
+    const responses = [[], [{ key: 'a' }, { key: 'b' }], { unexpected: true }];
+    const signal = new AbortController().signal;
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+      assert.ok(url.endsWith('/reports/daily'));
+      assert.equal(options.method, 'GET');
+      assert.equal(options.signal, signal);
+      return Response.json(responses.shift());
+    });
+    assert.equal(await readRecordCount(signal), 0);
+    assert.equal(await readRecordCount(signal), 2);
+    await assert.rejects(readRecordCount(signal), /Expected a JSON array/);
+  } finally {
+    await vite.close();
+  }
 });
 
 test('create:app generates a discoverable React app without overwriting an existing folder or ID', async t => {
@@ -99,11 +133,7 @@ test('create:app generates a discoverable React app without overwriting an exist
   }, () => false);
   assert.doesNotMatch(before, /app-identity|app-template|templates\//);
 
-  const vite = await createServer({
-    root, configFile: false,
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
+  const vite = await openProject(root);
   try {
     const { findBundledApp } = await vite.ssrLoadModule('/src/apps/registry.ts');
     assert.equal(findBundledApp('app-template'), undefined);
@@ -115,7 +145,18 @@ test('create:app generates a discoverable React app without overwriting an exist
     assert.equal(app.name, name);
     assert.equal(typeof app.icon, 'function');
     assert.equal(typeof (await app.loadMonitor()).default, 'function');
-    assert.equal(typeof (await app.load()).default, 'function');
+    const { default: App } = await app.load();
+    const render = initialState => renderToStaticMarkup(createElement(App, {
+      shell: {}, viewTransfer: { initialState },
+    }));
+    const restored = render({ count: 7 });
+    assert.match(restored, /Local workspace/);
+    assert.match(restored, /Actions completed: 7/);
+    assert.match(restored, /Run sample action/);
+    assert.doesNotMatch(restored, /nodes|Refresh/i);
+    for (const state of [undefined, { count: -1 }, { count: '5' }, { count: 1.5 }]) {
+      assert.match(render(state), /Actions completed: 0/);
+    }
   } finally {
     await vite.close();
   }

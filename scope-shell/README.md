@@ -238,7 +238,7 @@ For a trusted DOM module, see [Direct DOM hosting](../_Architecture/SCOPE-Refere
 
 ### Generate a React application
 
-From `scope-shell`, run **`npm run create:app`** for interactive setup. Enter a display name such as Mission Board, accept or change the suggested ID, then choose the hosting model, color and navigation order. Press Enter to accept a displayed default. Review the folder and settings, then enter `yes` to create the app. Type `/cancel` at any prompt to stop without writing files.
+From `scope-shell`, run **`npm run create:app`** for interactive setup. Enter a display name such as Mission Board, accept or change the suggested ID, then choose the hosting model, optional REST path, color and navigation order. Press Enter to accept a displayed default. Review the folder and settings, then enter `yes` to create the app. Type `/cancel` at any prompt to stop without writing files.
 
 For scripts, pass an unused app ID and an optional display name to generate the app immediately with the default settings. Choose one method per app.
 
@@ -248,7 +248,9 @@ npm run create:app -- mission-board "Mission Board"
 
 After generating the app, start the server with `npm run dev` if needed. Open `/apps/mission-board` or `/standalone.html?app=mission-board`. The command copies [the React template](src/templates/react) into `src/apps/mission-board`. The generated manifest registers the app automatically. The template stays outside the catalog.
 
-The starter reads the shared node inventory. Customize the icon and manifest, then update `health.ts` and `App.tsx` together when you change the data source. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
+The default React starter works without a service. Run the sample action to log an event, transfer the count to a pop-out and back, then try the confirmation dialog on Reset. The direct command always generates this local starter.
+
+To read data, enter a path such as `/items` at the REST prompt. The generated `health.ts` requests a JSON array under the configured API base and reports its count. Supply the endpoint through your mock or live service. The generator creates no fixture and sends no writes. See [Application template](../_Architecture/SCOPE-Reference-Architecture.html#i-template) for the step-by-step guide and verification checklist.
 
 The generator uses [shared configuration](src/templates/common/config.mjs) and [file generation](src/templates/common/generate.mjs). React is the current generator default and the only starter available through this command. The shell can also host adapters and embedded pages using the examples above.
 

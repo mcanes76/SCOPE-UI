@@ -50,6 +50,10 @@ export async function promptApp(checkId, input = process.stdin, output = process
     });
 
     const options = { id, name, hosting };
+    if (hosting === 'react') {
+      options.endpoint = await ask('REST list path (e.g. /items) or none', 'none', value =>
+        value.toLowerCase() === 'none' ? undefined : resolveConfig({ ...options, endpoint: value }).endpoint);
+    }
     const defaults = resolveConfig(options).identity;
     options.identityColor = await ask('Application color', defaults.identityColor, identityColor =>
       resolveConfig({ ...options, identityColor }).identity.identityColor);
@@ -59,6 +63,7 @@ export async function promptApp(checkId, input = process.stdin, output = process
     });
 
     output.write('\n' + name + ' (' + label + ')\n  Folder: src/apps/' + id +
+      (hosting === 'react' ? '\n  Data: ' + (options.endpoint ? 'GET ' + options.endpoint : 'Local only') : '') +
       '\n  Color: ' + options.identityColor + '\n  Order: ' + options.order + '\n\n');
     const confirmed = await ask('Create application? (yes/no)', 'no', value => {
       if (/^y(es)?$/i.test(value)) return true;

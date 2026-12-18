@@ -809,22 +809,23 @@ npm run build</code></pre>
       <tr><td>Host an independent web page</td><td><a href="#i-embedded">Embedded host and bridge</a></td><td>Use the embedded manifest and optional JavaScript bridge.</td></tr>
       <tr><td>Replace the current BLOS application</td><td><a href="#i-blos">BLOS replacement procedure</a></td><td>Keep one <code>blos</code> registration. Connect the incoming UI and service to the shell and Display.</td></tr>
       <tr><td>Keep the current UI and consume real responses</td><td><a href="#i-live">Live API setup</a></td><td>Configure the backend and map any response differences. The existing manifest can stay in place.</td></tr>
-      <tr><td>Generate a React application</td><td><a href="#i-template">Application template</a></td><td>Start with a working node table, health monitor and pop-out support.</td></tr>
+      <tr><td>Generate a React application</td><td><a href="#i-template">Application template</a></td><td>Start with a local action, health monitoring, pop-out support and an optional REST read.</td></tr>
       <tr><td>Build a React application manually</td><td><a href="#i-plan">New app walkthrough</a></td><td>Use the five source files in the Service Board example. A local fixture is optional.</td></tr>
     </tbody>
   </table></div>
 
   <h2 id="i-template">Start from the React application template</h2>
-  <p>Use this starter for a new React and TypeScript workspace. It displays a searchable, read-only list using the same node service as BLOS and Display. You can try the shell integration before you have a new service. For an existing web page or JavaScript module, compare the <a href="#h-choose">hosting models</a>.</p>
+  <p>Use this starter for a new React and TypeScript workspace. The default app runs without a backend. Its sample action updates a session count and logs an activity event. An optional REST read demonstrates how to report service health. For an existing web page or JavaScript module, compare the <a href="#h-choose">hosting models</a>.</p>
   <h3>1. Generate and run your app</h3>
   <p>From <code>scope-shell</code> with project dependencies installed, run <code>npm run create:app</code> to start the interactive generator. Press Enter to accept any displayed default.</p>
   <ol class="steps">
     <li>Enter a display name such as <strong>Mission Board</strong>. Accept the suggested ID <code>mission-board</code> or enter a different unused ID. This ID determines the folder and URL.</li>
     <li>Choose a hosting model by number or name. The menu lists only implemented templates. React is currently the only choice.</li>
+    <li>At the REST prompt, accept <code>none</code> for a local workspace or supply a list path such as <code>/items</code>. The monitor starts reading a configured endpoint when the shell starts.</li>
     <li>Choose a six-digit hex color such as <code>#49E2CD</code> and an integer navigation order such as <code>40</code>. Lower values appear first.</li>
     <li>Review the destination and settings. Enter <code>yes</code> to generate the files. Entering <code>no</code> or pressing Enter at confirmation cancels. You can also type <code>/cancel</code> at any prompt.</li>
   </ol>
-  <p>For automation, use the direct command below instead of the prompts. It writes immediately using the default color and order. Run only one generation command per app.</p>
+  <p>For automation, use the direct command below instead of the prompts. It creates a local workspace immediately using the default color and order. Run only one generation command per app.</p>
 <pre><code>npm run create:app -- mission-board "Mission Board"</code></pre>
   <p>After either method, start the development server with <code>npm run dev</code>.</p>
   <p>Open <code>/apps/mission-board</code> at the address Vite prints. The generator copies the starter from <code>src/templates/react</code> to <code>src/apps/mission-board</code> and fills in its ID and name. Omit the quoted name to derive it from the ID. Use lowercase letters and digits separated by single hyphens. Existing folders, registered IDs, example IDs and reserved device names are rejected.</p>
@@ -841,21 +842,23 @@ npm run build</code></pre>
     <tbody>
       <tr><td><code>manifest.ts</code></td><td>Registers the app, icon, monitor and lazy view.</td><td>Choose the display order and identity color. Keep the ID stable so links and workspace preferences continue to work.</td></tr>
       <tr><td><code>icon.tsx</code></td><td>Draws a 24 by 24 outline icon.</td><td>Replace the SVG shapes. Preserve the supplied class name and decorative icon semantics.</td></tr>
-      <tr><td><code>health.ts</code></td><td>Reports loading, failure, node warnings and the last update time before the first visit.</td><td>Change the resource in <code>useAppData</code> and define health in terms of your service. Keep the monitor and view on the same hook.</td></tr>
-      <tr><td><code>App.tsx</code></td><td>Provides search, refresh, retry, empty results, status tags and a transferable filter.</td><td>Replace the labels, columns, row key and filter logic. Validate any additional restored state before rendering it.</td></tr>
+      <tr><td><code>health.ts</code></td><td>Reports local readiness or the optional service read, record count and last successful update.</td><td>Define service health in <code>useAppHealth</code>. Both the monitor and view call this hook.</td></tr>
+      <tr><td><code>App.tsx</code></td><td>Shows status, logs sample actions and asks before resetting the transferable count.</td><td>Replace the sample action and count with your workflow. Validate restored state and mark the view busy during pending operations.</td></tr>
     </tbody>
   </table></div>
-  <h3>3. Connect your service</h3>
+  <h3>3. Connect an optional service</h3>
   <ol class="steps">
-    <li>If the app consumes the shared node inventory, keep <code>useNodes()</code>. The starter uses <code>GET /nodes</code> under the configured API base. It creates no fixtures and performs no writes.</li>
-    <li>For a different endpoint, add <code>api.ts</code> in the generated folder. Follow <a href="#i-data">Connect the service</a> to validate the response and expose a resource hook. Import it in <code>health.ts</code> and update the view to match its data. Use <a href="#i-live">Live API setup</a> for the backend connection.</li>
+    <li>With <code>none</code>, the generated app makes no service requests. Other enabled apps still use their own services. The local action and reset do not modify backend data.</li>
+    <li>For a REST list, enter a path relative to the API base with a leading slash. For example, <code>/items</code> becomes <code>GET /api/items</code> with the default base. Use letters, digits, underscores and hyphens in each segment. Omit hosts, credentials and query strings.</li>
+    <li>Supply a JSON array through your mock or live service. The generator creates no endpoint or fixture. For a local example using the default mock API, create <code>mock-api/items.json</code> containing <code>[{"id":"one"},{"id":"two"}]</code>. Expect a count of two. Use <a href="#i-live">Live API setup</a> to switch to your real backend.</li>
+    <li>The REST variant uses <code>restHealth.ts</code> as the generated <code>health.ts</code>. Adapt <code>readRecordCount</code> for other response formats. To display individual records, follow <a href="#i-data">Connect the service</a> and validate the fields your view uses.</li>
     <li>Keep credentials and server records out of <code>useAppView</code>. If you add writes, follow the <a href="#i-writes">write procedure</a> and return <code>busy: true</code> while a save is pending.</li>
   </ol>
   <h3>4. Verify the generated app</h3>
   <ol class="steps">
-    <li>Start on another application and check that Mission Board reports health before its first visit. Open it and compare the node IDs with Display.</li>
-    <li>Search for a node, navigate away and return. Pop out the view and return it to the shell. The filter should survive both trips. Clear the filter and refresh to reload the records.</li>
-    <li>Open <code>/standalone.html?app=mission-board</code> directly. Expect a separate workspace with its own filter. Check the <a href="#i-verify">failure and recovery scenarios</a>.</li>
+    <li>Start on another application and check that Mission Board reports health before its first visit. Expect local readiness or a record count. With REST enabled, try Refresh and check Retry after a failed request.</li>
+    <li>Run the sample action and check recent activity. Navigate away and return, then pop out and return the view. The count should survive both trips. Cancel Reset to keep the count, then confirm Reset to clear it.</li>
+    <li>Open <code>/standalone.html?app=mission-board</code> directly. Expect a separate workspace starting at zero. Check the <a href="#i-verify">failure and recovery scenarios</a>.</li>
     <li>Run <code>npm test</code> and <code>npm run build</code>. Commit the generated folder with your customizations. Later changes to the template apply only to newly generated apps.</li>
   </ol>
 

@@ -11,7 +11,7 @@ export function availableTemplates() {
     .map(([hosting, template]) => ({ hosting, label: template.label }));
 }
 
-export function resolveConfig({ id, name, hosting = 'react', order = 40, identityColor = '#49E2CD' }) {
+export function resolveConfig({ id, name, hosting = 'react', order = 40, identityColor = '#49E2CD', endpoint }) {
   const template = templates.get(hosting);
   if (!template) throw new Error('Unknown hosting model: ' + hosting);
   if (!template.files) throw new Error(template.label + ' template is not available yet.');
@@ -27,8 +27,14 @@ export function resolveConfig({ id, name, hosting = 'react', order = 40, identit
     throw new Error('Provide a six-digit hex color such as #49E2CD.');
   }
 
+  if (endpoint !== undefined && (hosting !== 'react' || typeof endpoint !== 'string' ||
+      !/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(endpoint))) {
+    throw new Error('Enter an API path such as /items or /reports/daily, without a host or query.');
+  }
+
   return {
     hosting,
+    endpoint,
     files: template.files,
     identity: { id, name: name.trim(), order, identityColor },
   };
